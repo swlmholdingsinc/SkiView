@@ -4,7 +4,7 @@
 # internal TestFlight (himself only) once this workflow is dispatched with
 # the input set true. The build number comes from the ios_build_number input.
 #
-# Team NGK9AFWK5C, bundle com.swlm.cutline, marketing 2.0.2.
+# Team NGK9AFWK5C, bundle com.swlm.cutline, marketing 2.0.5 (213 = 6d2n7b; 2.0.4 is live).
 # The build number comes from the ios_build_number input.
 # The export is hosted at the unguessable IOS_EXPORT_URL secret (Cloudflare
 # Worker). IOS_EXPORT_GITHUB_TOKEN may stay empty. Download with curl.
@@ -64,7 +64,7 @@ jobs:
     env:
       BUNDLE_ID: com.swlm.cutline
       SCHEME: Unity-iPhone
-      MARKETING_VERSION: "2.0.4"
+      MARKETING_VERSION: "2.0.5"
       APPLE_TEAM_ID: NGK9AFWK5C
     steps:
       - name: Refuse a checkout of the Unity tree
