@@ -17,6 +17,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: INTERNAL_ONLY_mat_125_Body_WetSkin
+    second: {fileID: 2100000, guid: 43ed25f46663413db4517f8047d62437, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: INTERNAL_ONLY_mat_125_SetA_Head
+    second: {fileID: 2100000, guid: 43ed25f46663413db4517f8047d62437, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: INTERNAL_ONLY_mat_Felderpuss_V3_WadeCox_atlas
     second: {fileID: 2100000, guid: 4bf3ff63708ec6f4f837863409cd788c, type: 2}
   - first:
@@ -71,9 +81,12 @@ ModelImporter:
     extraExposedTransformPaths: []
     extraUserProperties: []
     clipAnimations: []
-    isReadable: 0
+    isReadable: 1
   meshes:
-    lODScreenPercentages: []
+    lODScreenPercentages:
+    - 0.15
+    - 0.07
+    - 0.01
     globalScale: 1
     meshCompression: 0
     addColliders: 0
@@ -81,7 +94,7 @@ ModelImporter:
     sortHierarchyByName: 1
     importPhysicalCameras: 1
     importVisibility: 1
-    importBlendShapes: 0
+    importBlendShapes: 1
     importCameras: 0
     importLights: 0
     nodeNameCollisionStrategy: 1
@@ -562,19 +575,24 @@ ModelImporter:
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
-    - name: INTERNAL_ONLY_Felderpuss_V3_WadeCox_LOD0
+    - name: INTERNAL_ONLY_125_Body_LOD0
       parentName: INTERNAL_ONLY_Felderpuss_V3_WadeCox(Clone)
       position: {x: -0, y: 0, z: 0}
       rotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
       scale: {x: 1, y: 1, z: 1}
-    - name: INTERNAL_ONLY_FP_Hair_V3_WadeCox
+    - name: INTERNAL_ONLY_125_Body_LOD1
+      parentName: INTERNAL_ONLY_Felderpuss_V3_WadeCox(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+      scale: {x: 1, y: 1, z: 1}
+    - name: INTERNAL_ONLY_125_Body_LOD2
       parentName: INTERNAL_ONLY_Felderpuss_V3_WadeCox(Clone)
       position: {x: -0, y: 0, z: 0}
       rotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
       scale: {x: 1, y: 1, z: 1}
     - name: Armature
       parentName: INTERNAL_ONLY_Felderpuss_V3_WadeCox(Clone)
-      position: {x: -0, y: 0, z: 0}
+      position: {x: -0, y: -0.048360847, z: 0}
       rotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
       scale: {x: 1, y: 1, z: 1}
     - name: mixamorig:Hips

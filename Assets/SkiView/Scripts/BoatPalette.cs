@@ -25,7 +25,7 @@ namespace SkiView
                 {
                     if (mats[i] == null) continue;
                     string n = mats[i].name;
-                    Color? c = n.StartsWith("M_Gelcoat_Deck") ? deck : n.StartsWith("M_Gelcoat_Band") ? band
+                    Color? c = n.StartsWith("M_Gelcoat_Deck") ? deck : (n.StartsWith("M_Gelcoat_Band") || n.StartsWith("M_Driver_SWLM")) ? band
                              : n.StartsWith("M_Gelcoat_Accent") ? accent : n.StartsWith("M_Livery") ? livery : (Color?)null;
                     if (c == null) continue;
                     r.GetPropertyBlock(mpb, i); mpb.SetColor("_BaseColor", c.Value);

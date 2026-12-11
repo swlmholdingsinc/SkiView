@@ -19,17 +19,21 @@ namespace SkiView
     ///   vol=0..1                master volume for this session
     ///   ui=graphics|audio|controls|credits|license|help|pause|setup|ski|lakes|lakes_downloading|lakes_failed|lakes_offline
     ///   tutorial=0..10          show that tutorial step (tutorial=1 runs the whole flow from the start)
+    ///   quality=low|high|med|auto  graphics preset for this session (alias: preset=). auto re-detects a weak GPU
+    ///   fps=1                   frame-time overlay + console log (mean / p95 ms)
     ///   seed=&lt;int&gt;             Random seed (audio jitter, crane / osprey timers)</summary>
     public static class SkiViewArgs
     {
         static Dictionary<string, string> map;
+        static string mapUrl;
         static Dictionary<string, string> Map
         {
             get
             {
-                if (map != null) return map;
-                map = new Dictionary<string, string>();
-                string url = Application.absoluteURL ?? ""; int q = url.IndexOf('?');
+                string url = Application.absoluteURL ?? "";
+                if (map != null && mapUrl == url) return map;
+                map = new Dictionary<string, string>(); mapUrl = url;
+                int q = url.IndexOf('?');
                 if (q >= 0)
                 {
                     string qs = url.Substring(q + 1); int h = qs.IndexOf('#'); if (h >= 0) qs = qs.Substring(0, h);

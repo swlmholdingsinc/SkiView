@@ -82,6 +82,7 @@ namespace SkiView
         {
             float L = Length;
             s %= L; if (s < 0) s += L;
+            if (s >= L) s = 0f;   // C: a tiny negative s rounds up to exactly L after += L, and Position() then reads index Count (crashed the 36 mph Marrowind harness run at the path seam)
             return s;
         }
 
@@ -128,20 +129,29 @@ namespace SkiView
 
         public Vector3 CourseFwd(int dir) => new Vector3(courseFwdSouth.x, 0, courseFwdSouth.y) * dir;
 
-        /// <summary>First sample where the boat runs dir and is |progress| from the course centre (used for spawning).</summary>
+        /// <summary>First sample where the boat runs dir and is |progress| from the course centre (used for spawning).
+        /// Prefer an on-line (|lat|&lt;=6) sample, but if that sample is far from the requested progress
+        /// (Harrow / Heron / Saltwhite run-ins come off a wide turn), use the true-progress match so
+        /// DeepStart is not consumed already inside the pass window, which left the skier unsteerable
+        /// for the first 3.2 s on those lakes.</summary>
         public float FindS(int dir, float progress)
         {
-            float best = 0; float bd = float.MaxValue;
+            float best = 0, bd = float.MaxValue;
+            float bestAny = 0, bdAny = float.MaxValue;
             for (int i = 0; i < Count; i++)
             {
                 if (rd[i] != dir) continue;
                 Vector3 p = new Vector3(rx[i], 0, rz[i]);
                 Vector3 f = CourseFwd(dir);
                 float lat = Vector3.Cross(f, p).y;
-                if (Mathf.Abs(lat) > 6f) continue;
                 float d = Mathf.Abs(ra[i] * rd[i] - progress);
+                if (d < bdAny) { bdAny = d; bestAny = i * step; }
+                if (Mathf.Abs(lat) > 6f) continue;
                 if (d < bd) { bd = d; best = i * step; }
             }
+            // 8 m slack: a slightly early on-line sample is fine; jumping ~20 m into the
+            // window is not (Harrow dir=1 intended -232 lands at -208 with the old filter).
+            if (bd > 8f && bdAny < bd) return bestAny;
             return best;
         }
     }

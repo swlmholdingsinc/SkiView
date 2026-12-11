@@ -127,7 +127,7 @@ public static partial class SkiViewBuilder
                 case 2: return AB(fr, "fan_palm", 0.6f);
                 case 3: { var id = AB(fr, "saguaro", 0.65f); return id; }
                 case 5: return "veg_date_palm_a";
-                case 7: vs = (0.75f + 0.35f * s) * (0.9f + fr() * 0.2f); return AB(fr, "ponderosa_pine", 0.5f);   // higher ground
+                case 7: vs = (0.75f + 0.35f * s) * (0.9f + fr() * 0.2f); return fr() < 0.55f ? "veg_palo_verde_a" : "veg_ocotillo_a";   // lakes-bar
                 case 6: return "veg_ocotillo_a";
                 default: return null;
             }
@@ -136,7 +136,7 @@ public static partial class SkiViewBuilder
             {
                 case 0: case 1:   // pine flatwoods: slash pine (+ longleaf at Saltwhite) over saw palmetto
                     vs = s * (0.85f + fr() * 0.2f);
-                    return lid == "saltwhite" && fr() < 0.45f ? AB(fr, "longleaf_pine", 0.65f) : AB(fr, "slash_pine", 0.6f);
+                    return lid == "saltwhite" && fr() < 0.15f ? AB(fr, "longleaf_pine", 0.65f) : AB(fr, "slash_pine", 0.6f);   // lakes-bar
                 case 2: return AB(fr, "sabal_palm", 0.55f);
                 case 3: return AB(fr, "royal_palm", 0.5f);
                 case 4: return AB(fr, "saw_palmetto", 0.5f);
@@ -147,10 +147,13 @@ public static partial class SkiViewBuilder
             case 0: if (lid != "cedarbend") return null; { bool cedar = fr() < 0.3f; vs = (cedar ? 1.15f : 0.95f) + fr() * 0.4f; return cedar ? "veg_western_red_cedar_a" : "veg_douglas_fir_a"; }
             case 2: if (lid != "cedarbend") return null; vs = s * (0.95f + fr() * 0.4f); return "veg_douglas_fir_b";
             case 1: if (lid != "cedarbend" || fr() < 0.5f) return null; return "veg_maple_a";   // the alder half stays procedural
-            case 4:   // pines behind the banks: loblolly (southeast), slash / longleaf in the Gulf woodland; Cedar Bend's PNW interior stays procedural
+            case 4:   // lakes-bar species corrections (Christopher)
                 if (lid == "cedarbend" || lid == "skiview") return null;
                 vs = (0.7f + 0.4f * s) * (0.9f + fr() * 0.2f);
-                if (lid == "gulfwind") return fr() < 0.6f ? AB(fr, "slash_pine", 0.6f) : AB(fr, "longleaf_pine", 0.6f);
+                if (lid == "harrowpond") return fr() < 0.55f ? "veg_western_red_cedar_b" : "veg_douglas_fir_b";
+                if (lid == "tallpine") return fr() < 0.65f ? "veg_ponderosa_pine_b" : "veg_oak_a";
+                if (lid == "gulfwind") return AB(fr, "loblolly_pine", 0.55f);
+                if (lid == "marrowind") return fr() < 0.55f ? AB(fr, "slash_pine", 0.6f) : AB(fr, "longleaf_pine", 0.6f);
                 return AB(fr, "loblolly_pine", 0.55f);
             case 10:   // Tall Pine windbreak: redwoods with fuller crowns (VegWidth), every 4th a red cedar so the row reads as a dense green wall, not poles
             {
@@ -160,7 +163,9 @@ public static partial class SkiViewBuilder
             case 11: return "veg_live_oak_a";
             case 12: vs = s * (0.8f + fr() * 0.2f); return AB(fr, "bald_cypress", 0.6f);
             case 13: return AB(fr, "sabal_palm", 0.55f);
-            case 14: vs = s * (0.9f + fr() * 0.4f); return AB(fr, "saw_palmetto", 0.4f);
+            case 14:
+                if (lid == "gulfwind") { vs = s * (0.45f + fr() * 0.25f); return "veg_saw_palmetto_b"; }
+                vs = s * (0.9f + fr() * 0.4f); return AB(fr, "saw_palmetto", 0.4f);
             case 15: return "veg_maple_a";
             case 16: return "veg_oak_a";
             case 17: return AB(fr, "willow", 0.5f);

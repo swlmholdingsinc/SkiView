@@ -29,10 +29,12 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _FogDensity: 0.00045
+    - _HazeScaleY: 180
     - _Light: 1
     m_Colors:
     - _BaseColor: {r: 0.36, g: 0.42, b: 0.32, a: 1}
-    - _HazeColor: {r: 0.86, g: 0.78, b: 0.7, a: 1}
-    - _SunDir: {r: 0.92669356, g: 0.10973431, b: 0.35944077, a: 0}
+    - _HazeColor: {r: 0.83, g: 0.77, b: 0.7, a: 1}
+    - _SunDir: {r: 0.9181597, g: 0.17364818, b: 0.3561307, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

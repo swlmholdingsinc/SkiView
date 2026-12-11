@@ -1,0 +1,9 @@
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.swlm.cutline.svauthlinks'
+    compileSdk 36
+    defaultConfig {
+        minSdk 25
+    }
+}

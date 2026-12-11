@@ -18,8 +18,8 @@ namespace SkiView.UI
             { "Start your lean before the wakes, not at the buoy.", "Start your lean before the wakes, not at the buoy." },
             { "Round the outside of each orange buoy. Half a buoy still counts.", "Round the outside of each orange buoy. Half a buoy still counts." },
             { "Let go to ride flat. Hold left or right to lean.", "Let go to ride flat. Hold A / D or the arrow keys to lean." },
-            { "Tap CAM to switch views: HIGH, CLOSE, 1ST, BOAT. Your choice is remembered.", "Press C to switch views: HIGH, CLOSE, 1ST, BOAT. Your choice is remembered." },
-            { "In first person, the handle and your hands show your lean.", "In first person, press S or the down arrow to look down at your skis." },
+            { "Close chase is the default view. Tap CAM to switch between close and high chase.", "Close chase is the default view. Press C to switch between close and high chase." },
+            { "High chase sits farther back and above; close chase stays at shoulder height.", "High chase sits farther back and above; close chase stays at shoulder height." },
             { "Jump: wait wide, tap on CUT NOW, then tap again to POP near the top of the ramp.", "Jump: wait wide, press Space on CUT NOW, then again to POP near the top." },
             { "Late cuts arrive faster and steeper. Early pops fall back; late pops go out the front.", "Late cuts arrive faster and steeper. Early pops fall back; late pops go out the front." },
             { "No cut by about 2.6 s before the ramp means you miss it.", "No cut by about 2.6 s before the ramp means you miss it." },
@@ -32,7 +32,8 @@ namespace SkiView.UI
 
         void Start()
         {
-            var ps = Resources.Load<PanelSettings>("SkiViewUI/SV_Panel"); if (ps == null) return;
+            var ps = Resources.Load<PanelSettings>("SkiViewUI/SV_Panel");
+            if (ps == null) { SkiViewBoot.Note("loading-ui-missing", "Resources/SkiViewUI/SV_Panel is missing. The loading screen did not start."); return; }
             doc = gameObject.AddComponent<UIDocument>(); doc.panelSettings = ps; doc.sortingOrder = 50;
             root = doc.rootVisualElement; root.pickingMode = PickingMode.Ignore;
             foreach (var n in new[] { "sv-tokens", "sv-components", "sv-game" }) { var ss = Resources.Load<StyleSheet>("SkiViewUI/" + n); if (ss != null) root.styleSheets.Add(ss); }

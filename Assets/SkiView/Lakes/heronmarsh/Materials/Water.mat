@@ -35,7 +35,7 @@ Material:
     - _ReflDistort: 0.22
     - _RippleStrength: 0.08
     - _SunSharpness: 1400
-    - _SunSpec: 1
+    - _SunSpec: 0.35
     - _TreeLineHeight: 0.16
     - _WakeHeight: 0.8
     m_Colors:

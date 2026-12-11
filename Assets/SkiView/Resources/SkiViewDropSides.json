@@ -1,0 +1,50 @@
+{
+  "skiview": [
+    1,
+    -1,
+    192,
+    192,
+    12,
+    12
+  ],
+  "cedarbend": [
+    1,
+    -1
+  ],
+  "gulfwind": [
+    1,
+    -1,
+    0,
+    192,
+    0,
+    8
+  ],
+  "harrowpond": [
+    1,
+    -1
+  ],
+  "heronmarsh": [
+    -1,
+    -1
+  ],
+  "marrowind": [
+    -1,
+    -1
+  ],
+  "saguaro": [
+    1,
+    -1
+  ],
+  "saltwhite": [
+    1,
+    1
+  ],
+  "tallpine": [
+    -1,
+    1
+  ],
+  "villaserena": [
+    1,
+    -1
+  ]
+}

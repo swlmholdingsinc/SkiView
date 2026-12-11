@@ -159,10 +159,13 @@ public static partial class SkiViewBuilder
         { int nr = 0; foreach (Transform c in root) if (c != game.skier && c.name != "SlalomCourse" && c.name != "Rope") nr += TagNoReflect(c); Debug.Log($"[SkiView] lake {id}: no-reflect layer {nr} small renderers"); }
         game.lakeId = id; game.lakeName = lv.lake.name.Replace(" Lake", "");
         game.ambientClip = SkiViewBuilderAudio.Ambient(id);   // pass 18: the lake's baked ambient bed (ships in Lake_<id>)
-        game.jumpOnly = lv.jumpOnly && game.jumpRamp != null;
-        game.rampJumpModeOnly = lv.rampJumpModeOnly && game.jumpRamp != null;
+        // r6b21 (Scott Nov 10, Heron Marsh): no lake is jump-only any more. Every lake offers SLALOM; a lake whose venue still says
+        // jumpOnly (Heron Marsh: the permanent ramp sits 6.2 m off the slalom line) shows its ramp in jump mode only, like T26.
+        game.jumpOnly = false;
+        game.rampJumpModeOnly = (lv.rampJumpModeOnly || lv.jumpOnly) && game.jumpRamp != null;
         game.playBox = lv.playBox != null && lv.playBox.Length >= 8 ? new[] { new Vector2(lv.playBox[0], lv.playBox[1]), new Vector2(lv.playBox[2], lv.playBox[3]), new Vector2(lv.playBox[4], lv.playBox[5]), new Vector2(lv.playBox[6], lv.playBox[7]) } : null;   // pass 19
         { var sc = root.Find("SlalomCourse"); if (sc != null) sc.gameObject.SetActive(!game.jumpOnly); }   // pass 18: jump-only lake: no slalom buoys
+        if (game.jumpCourse != null && !game.jumpOnly) game.jumpCourse.SetActive(false);   // r6b21: jump buoys only in jump mode (SetJumpGear)
         game.lakeScenes = LakeSceneNames(); game.lakeNames = LakeDisplayNames();
         var pal = game.boat.GetComponentInChildren<BoatPalette>() ?? game.boat.GetComponentInParent<BoatPalette>();
         if (pal != null && lv.lake.boat != null)
@@ -173,6 +176,9 @@ public static partial class SkiViewBuilder
         }
         LakeLivery(game.boat, lv.lake.boat != null ? lv.lake.boat.decal : null);
         game.Init();
+        if (!lv.farWater) BuildHorizonSkirt(lv, terrain, root);
+        BuildLakeProbes(lv, root, terrain, game);
+        StripBakedGear125(game);   // DUP-VEST builder fix: the opened home scene and this Init must not leave #125 gear in the lake scene
         EditorSceneManager.SaveScene(scene, LakeScenePath(id));
         AssetDatabase.SaveAssets();
         Debug.Log($"[SkiView] lake {id} ({lv.lake.name}) scene saved {LakeScenePath(id)} in {(DateTime.Now - t0).TotalSeconds:0.0}s; boat band {(pal != null ? ColorUtility.ToHtmlStringRGB(pal.band) : "-")} accent {(pal != null ? ColorUtility.ToHtmlStringRGB(pal.accent) : "-")} deck {(pal != null ? ColorUtility.ToHtmlStringRGB(pal.deck) : "-")}");
@@ -247,26 +253,45 @@ public static partial class SkiViewBuilder
         return AssetDatabase.LoadAssetAtPath<Cubemap>(p);
     }
 
+    static void EnsureReflCubeCopy(string bgFile, string reflSrc)
+    {
+        string src = ENV + "Sky/" + bgFile, dst = ENV + "Sky/" + reflSrc;
+        if (!File.Exists(dst) && File.Exists(src)) { File.Copy(src, dst); AssetDatabase.ImportAsset(dst); }
+    }
+
     static void LakeSky(LakeMood m, Light sun)
     {
         bool overcast = m.hdri.Contains("overcast"), clear = m.hdri.Contains("syferfontein"), sunset = m.hdri.Contains("sunset");
-        // Phase 1 review #3: tamed sky variants (Tools/sky_suncap.py). Villa Serena is noon (sun 79.9 deg, out of frame), so its
-        // clear sky has the low HDRI sun painted out; Tall Pine's sunset disc/glow is soft-capped. Other lakes unchanged.
-        string bgFile = overcast ? "overcast_bg_cube.hdr" : sunset ? "sunset_bg_cube.hdr" : clear ? "clear_bg_cube.hdr" : "sky_bg_cube.hdr";
-        if (LakeIs("villaserena") && clear) bgFile = "clear_bg_nosun.hdr";
-        if (LakeIs("tallpine") && sunset) bgFile = "sunset_bg_cap.hdr";
-        var bg = HdrCube(bgFile, 2048, false);   // pass 17: clear Gulf sky; pass 18: golden-hour sky (CC0)
-        var refl = HdrCube(overcast ? "overcast_reflection_cube.hdr" : sunset ? (LakeIs("tallpine") ? "sunset_reflection_cap.hdr" : "sunset_reflection_cube.hdr") : "sky_reflection_cube.hdr", 512, true);   // review #3: capped for Tall Pine
-        float el = m.sunEl * Mathf.Deg2Rad, az = m.sunAz * Mathf.Deg2Rad;   // compass azimuth (0 = north, 90 = east)
+        string bgFile = overcast ? "overcast_bg_cube.hdr"
+            : sunset ? (LakeIs("tallpine") ? "sunset_bg_cap.hdr" : "sunset_bg_cube.hdr")
+            : clear ? (LakeIs("villaserena") ? "clear_bg_nosun.hdr" : "clear_bg_cube.hdr")
+            : "sky_bg_cube.hdr";
+        string reflSrc = overcast ? "overcast_reflection_cube.hdr"
+            : sunset ? (LakeIs("tallpine") ? "sunset_reflection_cap.hdr" : "sunset_reflection_cube.hdr")
+            : clear ? (LakeIs("villaserena") ? "clear_nosun_reflection_cube.hdr" : "clear_reflection_cube.hdr")
+            : "sky_reflection_cube.hdr";
+        EnsureReflCubeCopy(bgFile, reflSrc);
+        var bg = HdrCube(bgFile, 2048, false);
+        var refl = HdrCube(reflSrc, 512, true);
+        float el = m.sunEl * Mathf.Deg2Rad, az = m.sunAz * Mathf.Deg2Rad;
         Vector3 toSun = new Vector3(Mathf.Cos(el) * Mathf.Sin(az), Mathf.Sin(el), Mathf.Cos(el) * Mathf.Cos(az));
         sun.transform.rotation = Quaternion.LookRotation(-toSun, Vector3.up);
         sun.color = C3(m.sunColor); sun.intensity = m.sunIntensity;
-        sun.shadows = LightShadows.Soft; sun.shadowStrength = m.shadowStrength; sun.shadowBias = 0.05f; sun.shadowNormalBias = 0.4f;
+        sun.shadows = LightShadows.Soft; sun.shadowStrength = m.shadowStrength;
+        if (m.sunEl <= 15f) { sun.shadowBias = 0.03f; sun.shadowNormalBias = 0.28f; }
+        else { sun.shadowBias = 0.05f; sun.shadowNormalBias = 0.4f; }
         string sp = LD + "Materials/Sky.mat";
         var sky = AssetDatabase.LoadAssetAtPath<Material>(sp);
         if (sky == null) { sky = new Material(Shader.Find("Skybox/Cubemap")); AssetDatabase.CreateAsset(sky, sp); }
         sky.shader = Shader.Find("Skybox/Cubemap");
-        sky.SetTexture("_Tex", bg); sky.SetFloat("_Rotation", Mathf.Repeat(180f - m.sunAz, 360f)); sky.SetFloat("_Exposure", m.skyExposure); sky.SetColor("_Tint", m.skyTint != null && m.skyTint.Length == 3 ? new Color(m.skyTint[0], m.skyTint[1], m.skyTint[2], 0.5f) : new Color(0.5f, 0.5f, 0.5f, 0.5f));
+        float skyU = bgFile == "sunset_bg_cap.hdr" ? 0.4983f
+            : bgFile == "sunset_bg_cube.hdr" ? 0.6086f
+            : bgFile == "overcast_bg_cube.hdr" ? 0.5823f
+            : bgFile.StartsWith("clear_") ? 0.5999f
+            : 0.5950f;
+        float cubeRot = Mathf.Repeat(360f * skyU - 180f - m.sunAz, 360f);
+        sky.SetTexture("_Tex", bg); sky.SetFloat("_Rotation", cubeRot); sky.SetFloat("_Exposure", m.skyExposure);
+        sky.SetColor("_Tint", m.skyTint != null && m.skyTint.Length == 3 ? new Color(m.skyTint[0], m.skyTint[1], m.skyTint[2], 0.5f) : new Color(0.5f, 0.5f, 0.5f, 0.5f));
         EditorUtility.SetDirty(sky);
         RenderSettings.skybox = sky; RenderSettings.sun = sun;
         RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -275,7 +300,7 @@ public static partial class SkiViewBuilder
         if (refl != null) { RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.customReflectionTexture = refl; }
         RenderSettings.reflectionIntensity = 1f;
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = m.fogDensity; RenderSettings.fogColor = C3(m.fogColor);
-        Debug.Log($"[SkiView] lake sky: {m.hdri}, sun el {m.sunEl} az {m.sunAz} -> euler {sun.transform.eulerAngles}");
+        Debug.Log($"[SkiView] lake sky: {m.hdri}, sun el {m.sunEl} az {m.sunAz} cubeRot {cubeRot:0.1} -> euler {sun.transform.eulerAngles}");
     }
 
     static void LakeVolume(LakeMood md, Transform root)
@@ -284,9 +309,18 @@ public static partial class SkiViewBuilder
         if (File.Exists(p)) AssetDatabase.DeleteAsset(p);
         var prof = ScriptableObject.CreateInstance<VolumeProfile>();
         AssetDatabase.CreateAsset(prof, p);
-        prof.Add<Tonemapping>(true).mode.Override(TonemappingMode.ACES);
-        var bl = prof.Add<Bloom>(true); bl.intensity.Override(LakeIs("villaserena") || LakeIs("tallpine") ? 0.10f : 0.18f); bl.threshold.Override(LakeIs("villaserena") || LakeIs("tallpine") ? 1.5f : 1.2f);   // review #3: smaller sun bloom on the two flagged lakes
-         bl.scatter.Override(0.6f); bl.highQualityFiltering.Override(false);
+        prof.Add<Tonemapping>(true).mode.Override(LakeIs("cedarbend") ? TonemappingMode.Neutral : TonemappingMode.ACES);
+        var bl = prof.Add<Bloom>(true);
+        float bThresh = LakeIs("villaserena") || LakeIs("tallpine") ? 1.35f
+            : LakeIs("cedarbend") || LakeIs("saltwhite") ? 1.30f
+            : LakeIs("heronmarsh") || LakeIs("marrowind") || LakeIs("saguaro") ? 1.25f : 1.20f;
+        float bInt = LakeIs("cedarbend") || LakeIs("villaserena") ? 0.12f
+            : LakeIs("tallpine") || LakeIs("saguaro") || LakeIs("saltwhite") ? 0.14f : 0.16f;
+        bl.threshold.Override(bThresh); bl.intensity.Override(bInt);
+        bl.scatter.Override(0.6f); bl.highQualityFiltering.Override(false);
+        var smh = prof.Add<ShadowsMidtonesHighlights>(true);
+        smh.shadows.Override(new Vector4(0.96f, 1.0f, 1.03f, 0f));
+        smh.highlights.Override(new Vector4(1.02f, 1.0f, 0.97f, 0f));
         var ca = prof.Add<ColorAdjustments>(true); ca.postExposure.Override(md.postExposure); ca.contrast.Override(md.contrast); ca.saturation.Override(md.saturation);
         var wb = prof.Add<WhiteBalance>(true); wb.temperature.Override(md.temperature); wb.tint.Override(md.tint);
         var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.14f); vg.smoothness.Override(0.45f);
@@ -382,7 +416,7 @@ public static partial class SkiViewBuilder
         var r = g.GetComponent<MeshRenderer>(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = true;
         WaterV5(g, wm, cam);
         wm.SetColor("_ShallowColor", C3(v.lake.water.shallow)); wm.SetColor("_DeepColor", C3(v.lake.water.deep)); wm.SetColor("_ReflTint", C3(v.lake.water.refl));
-        wm.SetFloat("_SunSpec", LakeIs("tallpine") ? 0.08f : 1f);   // review #3: Tall Pine low-sun glare streak
+        wm.SetFloat("_SunSpec", LakeIs("tallpine") ? 0.08f : (LakeIs("heronmarsh") || LakeIs("marrowind") ? 0.35f : 1f));   // lakes-bar
         EditorUtility.SetDirty(wm); AssetDatabase.SaveAssetIfDirty(wm);
         if (v.farWater) FarWater(v, root, wm);   // pass 19
     }
@@ -527,13 +561,23 @@ public static partial class SkiViewBuilder
         foreach (int cnt in v.islandCounts ?? new int[0]) { var r = new List<Vector2>(); for (int i = 0; i < cnt; i++) r.Add(new Vector2(v.islandPolys[(o + i) * 2], v.islandPolys[(o + i) * 2 + 1])); o += cnt; rings.Add(r); }
         var rockM = ShoreRockMat();   // b9: shared definition (this line used to undo the home bank fix)
         bool gulfS = v.lake.style == "gulf";
-        var grassM = gulfS ? EnvMat("ShoreSandWet", EnvTex("sand_white_color.jpg", false, 1024, false, 512), EnvTex("sand_white_normal.png", true, 512, false, 256), new Color(0.80f, 0.72f, 0.58f), 0.08f, new Vector2(0.35f, 0.35f))   // b10.7: matte match disk
-            : EnvMat("ShoreMud", EnvTex("shore_strip_grass.png", false, 1024, true, 512, true), EnvTex("lawn_normal.png", true, 512, false, 256), new Color(0.50f, 0.38f, 0.27f), 0.12f, Vector2.one, true, 0.5f, false, 0.6f);
+        bool desertS = v.lake.style == "desert";   // lakes-bar
+        Material grassM;
+        if (desertS)
+            grassM = EnvMat("ShoreDesertDry", EnvTex("shore_strip_rock.png", false, 1024, true, 512, true), EnvTex("gravel_normal.png", true, 512, false, 256), new Color(0.76f, 0.63f, 0.50f), 0.05f, Vector2.one, true, 0.5f, false, 0.80f);
+        else if (gulfS)
+            grassM = EnvMat("ShoreSandWet", EnvTex("sand_white_color.jpg", false, 1024, false, 512), EnvTex("sand_white_normal.png", true, 512, false, 256),
+                LakeIs("gulfwind") ? new Color(0.62f, 0.56f, 0.44f) : new Color(0.80f, 0.72f, 0.58f),
+                LakeIs("gulfwind") ? 0.07f : 0.08f, new Vector2(0.35f, 0.35f));
+        else
+            grassM = ShoreMudMat();   // COLIN-SHOREMUD-206: shared owner; do not rewrite ShoreMud.mat with the pale 0.50/0.12/env-on values
+        if (desertS)
+            rockM = EnvMat("ShoreDesertWet", EnvTex("sand_white_color.jpg", false, 1024, false, 512), EnvTex("sand_white_normal.png", true, 512, false, 256), new Color(0.46f, 0.37f, 0.29f), 0.22f, new Vector2(0.35f, 0.35f));
         var rip = new List<Vector2>(); if (v.riprap != null) for (int i = 0; i + 1 < v.riprap.Length; i += 2) rip.Add(new Vector2(v.riprap[i], v.riprap[i + 1]));
         bool NearRip(Vector2 p) { foreach (var q in rip) if ((q - p).sqrMagnitude < 9f) return true; return false; }
         var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var tRock = new List<int>(); var tGrass = new List<int>();
         var rockPts = new List<Vector4>();
-        float[] off = gulfS ? new[] { -1.4f, 0f, 0.6f, 1.4f } : new[] { -0.9f, 0f, 0.9f, 2.4f }, vv = { 0f, 0.33f, 0.62f, 1f };
+        float[] off = desertS ? new[] { -1.1f, 0f, 0.55f, 1.85f } : gulfS ? new[] { -1.4f, 0f, 0.6f, 1.4f } : new[] { -0.9f, 0f, 0.9f, 2.4f }, vv = { 0f, 0.33f, 0.62f, 1f };
         foreach (var ring in rings)
         {
             int N = ring.Count; if (N < 3) continue;
@@ -568,6 +612,22 @@ public static partial class SkiViewBuilder
         var g = MeshObj("ShorelineEdging", root, m, rockM, grassM);
         var mr = g.GetComponent<MeshRenderer>(); mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = true; g.isStatic = true;
         if (gulfS) { Debug.Log($"[SkiView] lake shore (gulf sand lip): {rings.Count} rings, {verts.Count} verts"); return; }
+        if (desertS && rockPts.Count == 0)
+        {
+            var rndD = new System.Random(1919); float Fd() => (float)rndD.NextDouble();
+            foreach (var ring in rings)
+            {
+                int N = ring.Count; if (N < 3) continue;
+                for (int i = 0; i < N; i++)
+                {
+                    if (Fd() > 0.35f) continue;
+                    Vector2 a = ring[i], b = ring[(i + 1) % N];
+                    Vector2 pt = Vector2.Lerp(a, b, Fd()); Vector2 tt = (b - a).normalized; Vector2 nn = new Vector2(-tt.y, tt.x);
+                    if (H(pt.x + nn.x * 4f, pt.y + nn.y * 4f) < H(pt.x - nn.x * 4f, pt.y - nn.y * 4f)) nn = -nn;
+                    rockPts.Add(new Vector4(pt.x, pt.y, nn.x, nn.y));
+                }
+            }
+        }
         // riprap rocks at the moorage: shared rock prefabs as terrain tree prototypes (no regeneration)
         var td = terrain.terrainData; var protos = new List<TreePrototype>(td.treePrototypes); int first = protos.Count;
         for (int k = 0; k < 4; k++) protos.Add(new TreePrototype { prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ENVPRE + "RipRapRock_" + (char)('A' + k) + ".prefab") });
@@ -751,4 +811,118 @@ public static partial class SkiViewBuilder
         }
         Debug.Log($"[SkiView] lake buildings: {v.buildings.Length} ({string.Join(", ", v.buildings.Select(b => b.kind))})");
     }
+
+    // ------------------------------------------------------------------ lakes-bar: horizon skirt + reflection probes (Colin)
+    static void BuildHorizonSkirt(LakeVenue v, Terrain terrain, Transform root)
+    {
+        float size = v.terrain.size;
+        Vector3 tp = terrain.transform.position;
+        float cx = tp.x + size * 0.5f, cz = tp.z + size * 0.5f;
+        float x0 = tp.x, x1 = tp.x + size, z0 = tp.z, z1 = tp.z + size;
+        int seg = 360, rings = 8;
+        float[] tt = { 0f, 0.04f, 0.12f, 0.25f, 0.42f, 0.62f, 0.82f, 1f };
+        float Router = 2600f;
+        Color biome = v.lake.style == "desert" ? new Color(0.66f, 0.55f, 0.43f)
+            : v.lake.style == "gulf" ? new Color(0.42f, 0.44f, 0.32f)
+            : LakeIs("heronmarsh") ? new Color(0.28f, 0.35f, 0.23f)
+            : new Color(0.24f, 0.30f, 0.20f);
+        var verts = new List<Vector3>(seg * rings); var uvs = new List<Vector2>(seg * rings); var tris = new List<int>();
+        float H(float x, float z) => terrain.SampleHeight(new Vector3(x, 0, z)) + tp.y;
+        for (int i = 0; i <= seg; i++)
+        {
+            float th = i * Mathf.PI * 2f / seg; float c = Mathf.Cos(th), s = Mathf.Sin(th);
+            float tx = c > 0 ? (x1 - cx) / c : c < 0 ? (x0 - cx) / c : float.PositiveInfinity;
+            float tz = s > 0 ? (z1 - cz) / s : s < 0 ? (z0 - cz) / s : float.PositiveInfinity;
+            float tEdge = Mathf.Min(tx, tz); if (tEdge < 0 || float.IsInfinity(tEdge)) tEdge = size * 0.5f;
+            float ex = cx + c * tEdge, ez = cz + s * tEdge;
+            float yEdge = H(ex, ez) - 0.15f;
+            float yOuter = Mathf.Lerp(-2.5f, yEdge * 0.15f, 0.25f);
+            for (int r = 0; r < rings; r++)
+            {
+                float t = tt[r]; float rr = Mathf.Lerp(tEdge, Router, t);
+                float yy = Mathf.Lerp(yEdge, yOuter, t * t * (3f - 2f * t));
+                verts.Add(new Vector3(cx + c * rr, yy, cz + s * rr));
+                uvs.Add(new Vector2(th / (Mathf.PI * 2f), t));
+            }
+        }
+        for (int i = 0; i < seg; i++)
+            for (int r = 0; r < rings - 1; r++)
+            {
+                int a = i * rings + r, b = a + 1, c2 = (i + 1) * rings + r, d = c2 + 1;
+                tris.Add(a); tris.Add(c2); tris.Add(b); tris.Add(b); tris.Add(c2); tris.Add(d);
+            }
+        var m = new Mesh { name = "horizon_skirt", indexFormat = IndexFormat.UInt32 };
+        m.SetVertices(verts); m.SetUVs(0, uvs); m.SetTriangles(tris, 0); m.RecalculateNormals(); m.RecalculateBounds();
+        LakeMesh(m, m.name);
+        string mp = LD + "Materials/HorizonSkirt.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(mp);
+        if (mat == null) { mat = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(mat, mp); }
+        mat.SetColor("_BaseColor", biome); mat.SetFloat("_Smoothness", 0.05f); mat.SetFloat("_Metallic", 0f);
+        if (mat.HasProperty("_EnvironmentReflections")) mat.SetFloat("_EnvironmentReflections", 0f);
+        EditorUtility.SetDirty(mat);
+        var g = MeshObj("HorizonSkirt", root, m, mat); var mr = g.GetComponent<MeshRenderer>();
+        mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false; g.isStatic = true;
+        Debug.Log($"[SkiView] lakes-bar horizon skirt: {verts.Count} verts out to {Router:0} m");
+    }
+
+    static void BuildLakeProbes(LakeVenue v, Transform root, Terrain terrain, SkiViewGame game)
+    {
+        string id = v.lake.id;
+        (string name, Vector3 pos, Vector3 size, int importance, bool box)[] specs = id switch
+        {
+            "cedarbend" => new[] { ("CourseProbe_0", new Vector3(0, 3.5f, 0), new Vector3(380, 32, 680), 1, false), ("HeroProbe_0", new Vector3(-18.5f, 4f, -172f), new Vector3(70, 28, 110), 2, true) },
+            "gulfwind" => new[] { ("CourseProbe_0", new Vector3(0, 3.5f, 0), new Vector3(640, 32, 160), 1, false), ("HeroProbe_0", new Vector3(-15f, 4f, -20f), new Vector3(220, 28, 120), 2, true), ("HeroProbe_1", new Vector3(162f, 4f, 12f), new Vector3(130, 28, 110), 2, true) },
+            "harrowpond" => new[] { ("CourseProbe_0", new Vector3(0, 3.5f, 0), new Vector3(480, 32, 640), 1, false), ("HeroProbe_0", new Vector3(-64f, 4f, -14f), new Vector3(85, 28, 95), 2, true), ("HeroProbe_1", new Vector3(182f, 4f, 16f), new Vector3(110, 28, 95), 2, true) },
+            "heronmarsh" => new[] { ("CourseProbe_0", new Vector3(65, 3.5f, 22), new Vector3(660, 32, 280), 1, false), ("HeroProbe_0", new Vector3(28f, 4f, 32f), new Vector3(140, 28, 75), 2, true) },
+            "marrowind" => new[] { ("CourseProbe_0", new Vector3(0, 3.5f, 0), new Vector3(620, 32, 680), 1, false), ("HeroProbe_0", new Vector3(238f, 4f, -36f), new Vector3(110, 28, 220), 2, true), ("HeroProbe_1", new Vector3(168f, 4f, -478f), new Vector3(180, 80, 180), 2, true) },
+            "saguaro" => new[] { ("CourseProbe_0", new Vector3(0, 3.5f, 0), new Vector3(290, 32, 780), 1, false), ("HeroProbe_0", new Vector3(-28f, 4f, -35f), new Vector3(125, 28, 260), 2, true), ("HeroProbe_1", new Vector3(124f, 4f, 14f), new Vector3(135, 28, 240), 2, true) },
+            "saltwhite" => new[] { ("CourseProbe_0", new Vector3(0, 3.5f, 0), new Vector3(540, 32, 490), 1, false), ("HeroProbe_0", new Vector3(42f, 4f, 28f), new Vector3(260, 28, 240), 2, true), ("HeroProbe_1", new Vector3(108f, 4f, -172f), new Vector3(130, 28, 120), 2, true) },
+            "tallpine" => new[] { ("CourseProbe_0", new Vector3(0, 3.5f, 0), new Vector3(780, 32, 160), 1, false), ("HeroProbe_0", new Vector3(224f, 4f, 28f), new Vector3(110, 28, 140), 2, true) },
+            "villaserena" => new[] { ("CourseProbe_0", new Vector3(0, 3.5f, 0), new Vector3(240, 32, 600), 1, false), ("HeroProbe_0", new Vector3(-18f, 4f, 0f), new Vector3(165, 28, 320), 2, true), ("HeroProbe_1", new Vector3(136f, 4f, 0f), new Vector3(95, 28, 320), 2, true) },
+            _ => Array.Empty<(string, Vector3, Vector3, int, bool)>()
+        };
+        if (specs.Length == 0) return;
+        string probeDir = LD + "Probes/"; Directory.CreateDirectory(probeDir);
+        var parent = new GameObject("LakeReflectionProbes").transform; parent.SetParent(root, false);
+        var hide = new List<GameObject>();
+        void Hide(GameObject go) { if (go != null && go.activeSelf) { hide.Add(go); go.SetActive(false); } }
+        if (game != null) { Hide(game.boat != null ? game.boat.gameObject : null); Hide(game.skier != null ? game.skier.gameObject : null); }
+        Hide(root.Find("Rope")?.gameObject); Hide(root.Find("Handle")?.gameObject); Hide(root.Find("SkierWaterFx")?.gameObject);
+        Hide(root.Find("SlalomCourse")?.gameObject); Hide(root.Find("JumpRamp")?.gameObject);
+        Hide(root.Find("Water")?.gameObject); Hide(root.Find("FarWater")?.gameObject);
+        int n = 0;
+        foreach (var (name, pos, size, importance, box) in specs)
+        {
+            var go = new GameObject(name); go.transform.SetParent(parent, false); go.transform.position = pos;
+            var rp = go.AddComponent<ReflectionProbe>();
+            rp.mode = ReflectionProbeMode.Custom; rp.resolution = 128; rp.hdr = true; rp.boxProjection = box;
+            rp.blendDistance = box ? 8f : 15f; rp.importance = importance; rp.nearClipPlane = 0.5f; rp.farClipPlane = box ? 2500f : 3000f;
+            rp.clearFlags = ReflectionProbeClearFlags.Skybox; rp.intensity = 1f; rp.size = size; rp.center = Vector3.zero;
+            string exr = probeDir + name + ".exr";
+            Lightmapping.BakeReflectionProbe(rp, exr);
+            if (AssetImporter.GetAtPath(exr) is TextureImporter ti)
+            {
+                ti.textureShape = TextureImporterShape.TextureCube; ti.mipmapEnabled = true; ti.sRGBTexture = false;
+                var s = new TextureImporterSettings(); ti.ReadTextureSettings(s);
+                s.cubemapConvolution = TextureImporterCubemapConvolution.Specular; s.seamlessCubemap = true; ti.SetTextureSettings(s);   // code-audit: seamlessCubemap lives on TextureImporterSettings (CS1061 broke the whole Editor assembly)
+                ti.SaveAndReimport();
+            }
+            rp.customBakedTexture = AssetDatabase.LoadAssetAtPath<Cubemap>(exr);
+            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.ReflectionProbeStatic | StaticEditorFlags.ContributeGI);
+            n++;
+        }
+        foreach (var go in hide) if (go != null) go.SetActive(true);
+        foreach (var name in new[] { "KitBuildings", "Buildings" })
+        {
+            var t = root.Find(name); if (t == null) continue;
+            foreach (var r in t.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                bool lod2 = r.name.EndsWith("_LOD2");
+                r.reflectionProbeUsage = lod2 ? UnityEngine.Rendering.ReflectionProbeUsage.Off : UnityEngine.Rendering.ReflectionProbeUsage.BlendProbesAndSkybox;
+                if (!lod2) GameObjectUtility.SetStaticEditorFlags(r.gameObject, GameObjectUtility.GetStaticEditorFlags(r.gameObject) | StaticEditorFlags.ReflectionProbeStatic);
+            }
+        }
+        Debug.Log($"[SkiView] lakes-bar probes: {n} baked under Lakes/{id}/Probes/");
+    }
+
 }

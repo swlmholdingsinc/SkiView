@@ -21,8 +21,8 @@ namespace SkiView
         public Renderer[] smallObjects = new Renderer[0];   // pass 18: decorative meshes dropped on phones (Spanish moss)
         public float nearBand = 140f;
         [Header("Tier 1 (WebGL desktop)")] public float webFarKeep = 0.6f, webPlantBand = 90f, webTreeDistance = 2000f, webLodBias = 0.8f;
-        [Header("Tier 2 (phone)")] public float mobileFarKeep = 0.3f, mobilePlantBand = 40f, mobileTreeDistance = 1300f, mobileLodBias = 0.55f, mobileReflLodBias = 0.3f, mobileShadowDistance = 70f;
-        public int mobileShadowCascades = 1;
+        [Header("Tier 2 (phone)")] public float mobileFarKeep = 0.3f, mobilePlantBand = 40f, mobileTreeDistance = 1300f, mobileLodBias = 0.55f, mobileReflLodBias = 0.3f, mobileShadowDistance = 95f;
+        public int mobileShadowCascades = 2;
         public bool foliageA2C;                   // T2: alpha-to-coverage foliage edges (SkiView/VegWind) on this lake, desktop + browser tiers only
         public GameObject[] phonePrototypes = new GameObject[0];   // T2: per tree prototype, the non-cross-fade prefab the phone tier swaps in (null = keep)
         public int forceTier = -1;                 // captures / perf stats: -1 = auto
@@ -94,9 +94,23 @@ namespace SkiView
             terrain.treeLODBiasMultiplier = tier == 1 ? webLodBias : mobileLodBias;
             if (tier == 2) Shader.EnableKeyword("SV_WIND_OFF");
             if (tier == 2)
-            {   // phones: shadows only near the skier/boat (the far forest shadows were the biggest extra pass), one cascade
+            {
                 var urp = GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
-                if (urp != null && savedShadowDist < 0f) { savedShadowDist = urp.shadowDistance; savedCascades = urp.shadowCascadeCount; urp.shadowDistance = Mathf.Min(urp.shadowDistance, mobileShadowDistance); urp.shadowCascadeCount = mobileShadowCascades; }
+                float sd; int sc;
+                if (SkiViewQuality.Current == SkiViewQuality.Preset.Low) { sd = 55f; sc = 1; }
+                else if (SkiViewQuality.Current == SkiViewQuality.Preset.Med) { sd = 75f; sc = 2; }
+                else { sd = 95f; sc = 2; }
+                if (urp != null && savedShadowDist < 0f) { savedShadowDist = urp.shadowDistance; savedCascades = urp.shadowCascadeCount; urp.shadowDistance = sd; urp.shadowCascadeCount = sc; }
+                var probes = transform.Find("LakeReflectionProbes");
+                if (probes != null)
+                {
+                    foreach (Transform c in probes)
+                    {
+                        bool on = SkiViewQuality.Current == SkiViewQuality.Preset.High
+                            || (SkiViewQuality.Current == SkiViewQuality.Preset.Med && c.name.StartsWith("CourseProbe"));
+                        c.gameObject.SetActive(on);
+                    }
+                }
             }
             LastKept = keep.Count; LastTotal = all.Length;
             Debug.Log($"[SkiView] lake detail tier {tier}: {keep.Count}/{all.Length} plant instances kept (far keep {farKeep:0.00}, plants within {plantBand:0} m)");

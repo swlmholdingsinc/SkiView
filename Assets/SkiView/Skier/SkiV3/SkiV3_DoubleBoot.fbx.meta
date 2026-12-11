@@ -70,6 +70,7 @@ ModelImporter:
   meshes:
     lODScreenPercentages:
     - 0.25
+    - 0.125
     - 0.01
     globalScale: 1
     meshCompression: 0
@@ -125,19 +126,9 @@ ModelImporter:
     - name: SkiV3_DoubleBoot(Clone)
       parentName: 
       position: {x: -0, y: 0, z: 0}
-      rotation: {x: 0, y: -0, z: -0, w: 1}
-      scale: {x: 1, y: 1, z: 1}
-    - name: SkiV3_LOD0
-      parentName: SkiV3_DoubleBoot(Clone)
-      position: {x: -0, y: 0, z: 0}
-      rotation: {x: 0, y: -0, z: -0, w: 1}
+      rotation: {x: 0.7071068, y: 0, z: -0, w: 0.7071067}
       scale: {x: 1, y: 1, z: 1}
     - name: BindingsV3_LOD0
-      parentName: SkiV3_DoubleBoot(Clone)
-      position: {x: -0, y: 0, z: 0}
-      rotation: {x: 0, y: -0, z: -0, w: 1}
-      scale: {x: 1, y: 1, z: 1}
-    - name: SkiV3_LOD1
       parentName: SkiV3_DoubleBoot(Clone)
       position: {x: -0, y: 0, z: 0}
       rotation: {x: 0, y: -0, z: -0, w: 1}
@@ -147,29 +138,49 @@ ModelImporter:
       position: {x: -0, y: 0, z: 0}
       rotation: {x: 0, y: -0, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
-    - name: FrontBoot
+    - name: BindingsV3_LOD2
       parentName: SkiV3_DoubleBoot(Clone)
-      position: {x: -0, y: 0, z: 0.145}
-      rotation: {x: 0, y: -0, z: -0, w: 1}
-      scale: {x: 1, y: 1, z: 1}
-    - name: RearBoot
-      parentName: SkiV3_DoubleBoot(Clone)
-      position: {x: -0, y: 0, z: -0.145}
-      rotation: {x: 0, y: -0, z: -0, w: 1}
-      scale: {x: 1, y: 1, z: 1}
-    - name: SprayEmitter
-      parentName: SkiV3_DoubleBoot(Clone)
-      position: {x: -0, y: -0.02, z: -0.677}
-      rotation: {x: 0, y: -0, z: -0, w: 1}
-      scale: {x: 1, y: 1, z: 1}
-    - name: TrailEmitter
-      parentName: SkiV3_DoubleBoot(Clone)
-      position: {x: -0, y: -0.03, z: -0.697}
+      position: {x: -0, y: 0, z: 0}
       rotation: {x: 0, y: -0, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: FinTip
       parentName: SkiV3_DoubleBoot(Clone)
-      position: {x: -0, y: -0.064008, z: -0.534341}
+      position: {x: -0, y: -0.534341, z: 0.08382405}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: FrontBoot
+      parentName: SkiV3_DoubleBoot(Clone)
+      position: {x: -0, y: 0.145, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: RearBoot
+      parentName: SkiV3_DoubleBoot(Clone)
+      position: {x: -0, y: -0.145, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: SkiV3_LOD0
+      parentName: SkiV3_DoubleBoot(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: SkiV3_LOD1
+      parentName: SkiV3_DoubleBoot(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: SkiV3_LOD2
+      parentName: SkiV3_DoubleBoot(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: SprayEmitter
+      parentName: SkiV3_DoubleBoot(Clone)
+      position: {x: -0, y: -0.677, z: 0.02}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: TrailEmitter
+      parentName: SkiV3_DoubleBoot(Clone)
+      position: {x: -0, y: -0.697, z: 0.03}
       rotation: {x: 0, y: -0, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     armTwist: 0.5

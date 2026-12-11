@@ -1,0 +1,422 @@
+{
+ "athlete": "LINNET",
+ "prefab": "MH_LINNET_Head",
+ "hair_prefab": "MH_LINNET_Hair",
+ "rig": "mixamorig",
+ "body": "SkierV5_F_r5c_211",
+ "neck_ring_verts": 32,
+ "neck_ring_distinct": [
+  32,
+  32,
+  32
+ ],
+ "neck_ring_ids0": [
+  97,
+  105,
+  132,
+  136,
+  236,
+  238,
+  160,
+  285,
+  290,
+  269,
+  203,
+  260,
+  125,
+  122,
+  123,
+  143,
+  147,
+  152,
+  111,
+  112,
+  113,
+  124,
+  121,
+  104,
+  140,
+  144,
+  139,
+  131,
+  63,
+  106,
+  99,
+  102
+ ],
+ "neck_ring_ids1": [
+  1270,
+  1274,
+  1273,
+  1253,
+  1265,
+  1264,
+  1244,
+  1243,
+  1232,
+  1228,
+  1230,
+  1229,
+  1233,
+  1223,
+  1242,
+  1245,
+  1248,
+  1246,
+  1231,
+  1237,
+  1240,
+  1236,
+  1235,
+  1234,
+  1250,
+  1249,
+  1247,
+  1239,
+  1238,
+  1241,
+  1269,
+  1259
+ ],
+ "neck_ring_ids2": [
+  518,
+  522,
+  521,
+  668,
+  513,
+  512,
+  677,
+  678,
+  689,
+  693,
+  691,
+  692,
+  688,
+  698,
+  679,
+  676,
+  673,
+  675,
+  690,
+  684,
+  681,
+  685,
+  686,
+  687,
+  671,
+  672,
+  674,
+  682,
+  683,
+  680,
+  517,
+  507
+ ],
+ "neck_ring_bone": "mixamorig:Neck",
+ "lod_tris": [
+  41293,
+  6393,
+  3153
+ ],
+ "legacy_ponytail125": false,
+ "ponytail": "cards in MH_LINNET_Hair_LOD0..2 (mixamorig:Head)",
+ "roles": [
+  {
+   "role": "Skin",
+   "materials": [
+    "MH_LINNET_Skin"
+   ],
+   "proto": "Materials125/HumanSkin125",
+   "textures": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Skin_BaseColor_2k"
+    },
+    {
+     "prop": "_BumpMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Skin_Normal_2k"
+    },
+    {
+     "prop": "_MetallicGlossMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Skin_MaskMS_2k"
+    }
+   ],
+   "textures_1k": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Skin_BaseColor_1k"
+    },
+    {
+     "prop": "_BumpMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Skin_Normal_1k"
+    },
+    {
+     "prop": "_MetallicGlossMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Skin_MaskMS_1k"
+    }
+   ],
+   "floats": [
+    {
+     "prop": "_N6Wet",
+     "value": 1
+    }
+   ],
+   "vectors": []
+  },
+  {
+   "role": "Eye",
+   "materials": [
+    "MH_LINNET_Eye"
+   ],
+   "proto": "Materials125/EyeCornea125",
+   "textures": [
+    {
+     "prop": "_EyeTex",
+     "path": "MHHeads12/LINNET/T_LINNET_Eye_1k"
+    }
+   ],
+   "textures_1k": [
+    {
+     "prop": "_EyeTex",
+     "path": "MHHeads12/LINNET/T_LINNET_Eye_1k"
+    }
+   ],
+   "vectors": [
+    {
+     "prop": "_ScleraColor",
+     "x": 0.82,
+     "y": 0.78,
+     "z": 0.74,
+     "w": 1.0
+    }
+   ]
+  },
+  {
+   "role": "Cornea",
+   "materials": [
+    "MH_LINNET_Cornea"
+   ],
+   "shader": "Universal Render Pipeline/Lit",
+   "render_state": {
+    "surface": "Transparent",
+    "keywords_on": [
+     "_SURFACE_TYPE_TRANSPARENT",
+     "_ALPHAPREMULTIPLY_ON"
+    ],
+    "keywords_off": [
+     "_ALPHATEST_ON"
+    ],
+    "blend": "One/OneMinusSrcAlpha (premultiply, preserveSpec)",
+    "blend_alpha": "One/OneMinusSrcAlpha",
+    "zwrite": 0,
+    "queue": 3000,
+    "base_alpha": 0.08,
+    "smoothness": 0.76,
+    "src": "SkiMhLook12.cs:56-63,103-113"
+   }
+  },
+  {
+   "role": "EyeWet",
+   "materials": [
+    "MH_LINNET_EyeWet"
+   ],
+   "shader": "Universal Render Pipeline/Lit",
+   "textures": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_EyeWet_BaseColorAlpha_256"
+    }
+   ],
+   "textures_1k": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_EyeWet_BaseColorAlpha_256"
+    }
+   ],
+   "render_state": {
+    "surface": "Transparent",
+    "keywords_on": [
+     "_SURFACE_TYPE_TRANSPARENT"
+    ],
+    "keywords_off": [
+     "_ALPHATEST_ON",
+     "_ALPHAPREMULTIPLY_ON"
+    ],
+    "blend": "SrcAlpha/OneMinusSrcAlpha",
+    "blend_alpha": "One/OneMinusSrcAlpha",
+    "zwrite": 0,
+    "queue": 3001,
+    "smoothness": 0.9,
+    "src": "SkiMhLook12.cs:64-69,103-113"
+   }
+  },
+  {
+   "role": "Lashes",
+   "materials": [
+    "MH_LINNET_Lashes"
+   ],
+   "shader": "Universal Render Pipeline/Lit",
+   "textures": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Lashes_BaseColorAlpha_1k"
+    }
+   ],
+   "textures_1k": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Lashes_BaseColorAlpha_1k"
+    }
+   ],
+   "floats": [
+    {
+     "prop": "_AlphaClip",
+     "value": 1
+    },
+    {
+     "prop": "_Cutoff",
+     "value": 0.35
+    }
+   ],
+   "render_state": {
+    "surface": "Opaque alpha-test",
+    "keywords_on": [
+     "_ALPHATEST_ON"
+    ],
+    "alpha_clip": 1,
+    "cutoff": 0.35,
+    "cull": 0,
+    "queue": 2450,
+    "alpha_to_mask": "1 desktop / 0 mobile+WebGL",
+    "shadow_caster": false,
+    "src": "SkiMhLook12.cs:70-79 (LashQueue 2450)"
+   }
+  },
+  {
+   "role": "Brows",
+   "materials": [
+    "MH_LINNET_Brows"
+   ],
+   "shader": "Universal Render Pipeline/Lit",
+   "textures": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Brows_BaseColorAlpha_512"
+    }
+   ],
+   "textures_1k": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Brows_BaseColorAlpha_512"
+    }
+   ],
+   "floats": [
+    {
+     "prop": "_AlphaClip",
+     "value": 1
+    },
+    {
+     "prop": "_Cutoff",
+     "value": 0.35
+    }
+   ],
+   "render_state": {
+    "surface": "Opaque alpha-test",
+    "keywords_on": [
+     "_ALPHATEST_ON"
+    ],
+    "alpha_clip": 1,
+    "cutoff": 0.35,
+    "cull": 0,
+    "queue": 2450,
+    "alpha_to_mask": "1 desktop / 0 mobile+WebGL",
+    "shadow_caster": false,
+    "src": "SkiMhLook12.cs:70-79 (LashQueue 2450)"
+   }
+  },
+  {
+   "role": "Hair",
+   "materials": [
+    "MH_LINNET_Hair_Cards",
+    "MH_LINNET_Hair_Cap"
+   ],
+   "proto": "Materials125/AnisoHair125",
+   "textures": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Hair_Atlas_1k"
+    }
+   ],
+   "textures_1k": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Hair_Atlas_1k"
+    }
+   ],
+   "floats": [
+    {
+     "prop": "_Wetness",
+     "value": 0.55
+    },
+    {
+     "prop": "_AlphaClip",
+     "value": 1
+    },
+    {
+     "prop": "_Cutoff",
+     "value": 0.35
+    },
+    {
+     "prop": "_UseVertexColor",
+     "value": 1
+    },
+    {
+     "prop": "_StrandAlongV",
+     "value": 0
+    }
+   ],
+   "vectors": [
+    {
+     "prop": "_BaseColor",
+     "x": 0.1706,
+     "y": 0.0272,
+     "z": 0.01,
+     "w": 1.0
+    }
+   ],
+   "render_state": {
+    "surface": "Opaque alpha-test (SkiView/AnisoHair clips on the _AlphaClip FLOAT, no keyword needed; _ALPHATEST_ON harmless)",
+    "keywords_on": [
+     "_ALPHATEST_ON"
+    ],
+    "alpha_clip": 1,
+    "cutoff": 0.35,
+    "queue": 2450,
+    "alpha_to_mask": "REQUEST: 1 on desktop (MSAA) for the cap/ponytail card edges (Phone-L sawtooth note in README); SkiMhLook12.Post has no Hair case today",
+    "vertex_color": "Col: R value, G clump jitter, B AO (_UseVertexColor 1); A = ponytail sway weight (0 root -> 1 tip; read only by Sol r12-ponytail-sway _PonyWeightSrc 1)",
+    "src": "SkiViewAnisoHair.shader:70-76; proposal"
+   }
+  },
+  {
+   "role": "TeethMouth",
+   "materials": [
+    "MH_LINNET_TeethMouth"
+   ],
+   "shader": "Universal Render Pipeline/Lit",
+   "textures": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Mouth_BaseColor_64"
+    }
+   ],
+   "textures_1k": [
+    {
+     "prop": "_BaseMap",
+     "path": "MHHeads12/LINNET/T_LINNET_Mouth_BaseColor_64"
+    }
+   ]
+  }
+ ],
+ "_N6Wet": 1,
+ "mask_ms_R": "R12DEFAULTS=1 _N6 path: neck+collar R 0.65 (z<=1.50 head frame) smoothstep to face R by 1.57; ring R 0.65 = body WET12 ring R. Legacy path (R12DEFAULTS=0) unchanged: R is not read."
+}

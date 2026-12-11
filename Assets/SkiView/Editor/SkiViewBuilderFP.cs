@@ -77,7 +77,8 @@ public static partial class SkiViewBuilder
         var skin = Lit("FP_Skin19", new Color(0.78f, 0.56f, 0.46f), 0.52f);                 // wet skin, rider tone (Remy body albedo mean)
         var glove = Lit("FP_Glove19", new Color(0.541f, 0.565f, 0.596f), 0.38f);             // b10.19 T30 ~#8A9098 vs water
         var gloveAcc = Lit("FP_GloveAccent19", new Color(0.102f, 0.122f, 0.141f), 0.28f);   // b10.19 T30 rim #1A1F24
-        var sleeve = Lit("FP_Sleeve19", new Color(0.10f, 0.11f, 0.13f), 0.38f);             // rash guard (Derived/rashguard.png mean)
+        var sleeve = skin;                                                                   // 207 Scott: no shirt under the vest - bare wet skin upper arm (was the FP_Sleeve19 rash guard)
+        BindFpDetail(skin, "T_FP_SkinMicro_Normal", 6f, 0.35f); BindFpDetail(glove, "T_FP_GloveKnit_Normal", 8f, 0.6f);    // code-audit: no flat plastic tubes up close
         var rubber = Lit("FP_GripRubber19", new Color(0.07f, 0.07f, 0.075f), 0.18f);
         var alu = Lit("FP_HandleAlu19", new Color(0.72f, 0.73f, 0.75f), 0.7f, 0.9f);
         var plug = Lit("FP_HandlePlug19", new Color(0.10f, 0.20f, 0.42f), 0.35f);
@@ -87,10 +88,10 @@ public static partial class SkiViewBuilder
             var c = new List<Vector3>(); var r = new List<Vector2>();
             for (float x = -0.130f; x <= 0.1301f; x += 0.0025f) { float rib = 0.5f + 0.5f * Mathf.Cos(x / 0.005f * Mathf.PI); c.Add(new Vector3(x, 0, 0)); r.Add(Vector2.one * (0.0128f + 0.0007f * rib)); }
             LoftObj("Grip", hnd, FpLoft("fp19_grip", c, r, Vector3.up, 14), rubber);
-            LoftObj("Bar", hnd, FpLoft("fp19_bar", new[] { new Vector3(-0.150f, 0, 0), new Vector3(0.150f, 0, 0) }, new[] { Vector2.one * 0.0115f, Vector2.one * 0.0115f }, Vector3.up, 12), alu);
+            LoftObj("Bar", hnd, FpLoft("fp19_bar", new[] { new Vector3(-0.165f, 0, 0), new Vector3(0.165f, 0, 0) }, new[] { Vector2.one * 0.0115f, Vector2.one * 0.0115f }, Vector3.up, 12), alu);
             for (int k = -1; k <= 1; k += 2)
             {
-                LoftObj("Plug", hnd, FpLoft("fp19_plug" + (k < 0 ? "L" : "R"), new[] { new Vector3(k * 0.149f, 0, 0), new Vector3(k * 0.156f, 0, 0), new Vector3(k * 0.158f, 0, 0) }, new[] { Vector2.one * 0.0135f, Vector2.one * 0.0135f, Vector2.one * 0.010f }, Vector3.up, 12), plug);
+                LoftObj("Plug", hnd, FpLoft("fp19_plug" + (k < 0 ? "L" : "R"), new[] { new Vector3(k * 0.164f, 0, 0), new Vector3(k * 0.171f, 0, 0), new Vector3(k * 0.173f, 0, 0) }, new[] { Vector2.one * 0.0135f, Vector2.one * 0.0135f, Vector2.one * 0.010f }, Vector3.up, 12), plug);
                 var eye = Arc(0f, 0.0105f, 0.0105f, 0f, 360f, 14); for (int i = 0; i < eye.Count; i++) eye[i] = new Vector3(k * 0.141f, eye[i].y, eye[i].z);
                 LoftObj("Eyelet", hnd, FpLoft("fp19_eyelet" + (k < 0 ? "L" : "R"), eye, Taper(eye.Count, 0.0028f, 0.0028f), Vector3.right, 6, false), alu);
             }
@@ -141,7 +142,7 @@ public static partial class SkiViewBuilder
             var ua = new GameObject("UpperArm_" + s).transform; ua.SetParent(rig, false);
             {
                 LoftObj("Skin", ua, FpLoft("fp19_upperskin" + s, new[] { new Vector3(0, 0, -0.03f), new Vector3(0, 0, 0.06f), new Vector3(0, 0, 0.13f) }, new[] { new Vector2(0.041f, 0.040f), new Vector2(0.044f, 0.042f), new Vector2(0.046f, 0.044f) }, Vector3.up, 14), skin);
-                LoftObj("Hem", ua, FpLoft("fp19_hem" + s, new[] { new Vector3(0, 0, 0.112f), new Vector3(0, 0, 0.122f), new Vector3(0, 0, 0.132f) }, new[] { new Vector2(0.0505f, 0.0485f), new Vector2(0.0525f, 0.0505f), new Vector2(0.0515f, 0.0495f) }, Vector3.up, 14), sleeve);
+                // 207: no sleeve hem (bare arms). LoftObj("Hem", ua, FpLoft("fp19_hem" + s, new[] { new Vector3(0, 0, 0.112f), new Vector3(0, 0, 0.122f), new Vector3(0, 0, 0.132f) }, new[] { new Vector2(0.0505f, 0.0485f), new Vector2(0.0525f, 0.0505f), new Vector2(0.0515f, 0.0495f) }, Vector3.up, 14), sleeve);
                 LoftObj("Sleeve", ua, FpLoft("fp19_sleeve" + s, new[] { new Vector3(0, 0, 0.128f), new Vector3(0, 0, 0.20f), new Vector3(0, 0, FP_UPPERARM + 0.02f) }, new[] { new Vector2(0.050f, 0.048f), new Vector2(0.054f, 0.051f), new Vector2(0.058f, 0.054f) }, Vector3.up, 14), sleeve);
             }
             if (k < 0) { game.fpForearmL = fa; game.fpUpperL = ua; game.fpGloveL = g; } else { game.fpForearmR = fa; game.fpUpperR = ua; game.fpGloveR = g; }

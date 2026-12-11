@@ -1,0 +1,89 @@
+<!--
+  Staged High-stripping linker XML for PR #2 Phase B (WebGL managed stripping High).
+
+  Sources (read-only, 2026-11-27, America/Chicago):
+  - PR #2 (origin/perf/webgl-load, 30d6bc59fcecaaf9f73c9150692c1ebb6f499de3)
+    Assets/link.xml: preserve Assembly-CSharp / Unity.Addressables /
+    Unity.ResourceManager / UnityEngine.UIElementsModule (UIElements.*).
+  - Box main Addressables-generated file
+    /workspace/SkiView/Assets/PlayAssetDelivery/Build/AddressablesLink/link.xml
+    (URP volume/camera/light types, PAD provider types, SkiView MonoBehaviours).
+
+  Proposed change vs PR #2: do not preserve="all" on the entire
+  Assembly-CSharp assembly (that undoes much of High stripping). Preserve
+  the named SkiView runtime types that Addressables/catalogs/UI instantiate
+  by reflection, plus URP and Addressables assemblies.
+
+  Caution (cited: Docs/N1-PROGRESS.md, "the Addressables build deletes
+  Assets/AddressableAssetsData/link.xml; restore it with git checkout after
+  every build."): this staged file is intended for Assets/link.xml (player
+  High stripping), which is a different path. Re-check after an Addressables
+  build that the project linker file was not removed or overwritten.
+-->
+<linker>
+  <!-- SkiView runtime (reflection / Addressables / UIDocuments) -->
+  <assembly fullname="Assembly-CSharp">
+    <type fullname="SkiView.BoatPalette" preserve="all"/>
+    <type fullname="SkiView.BoatPath" preserve="all"/>
+    <type fullname="SkiView.LakeDetail" preserve="all"/>
+    <type fullname="SkiView.PlanarReflection" preserve="all"/>
+    <type fullname="SkiView.SkierRig" preserve="all"/>
+    <type fullname="SkiView.SkiSpray" preserve="all"/>
+    <type fullname="SkiView.SkiViewGame" preserve="all"/>
+    <type fullname="SkiView.SkiViewQuality" preserve="all"/>
+    <type fullname="SkiView.SkiViewBoot" preserve="all"/>
+    <type fullname="SkiView.SkiViewFpsOverlay" preserve="all"/>
+    <type fullname="SkiView.SkiViewArgs" preserve="all"/>
+    <type fullname="SkiView.UI.SkiViewLoadingUI" preserve="all"/>
+    <type fullname="SkiView.UI.SkiViewUI" preserve="all"/>
+    <type fullname="SkiView.SkiViewQualityTierApplier" preserve="all"/>
+    <type fullname="SkiView.SkiViewShaderPrewarm" preserve="all"/>
+    <type fullname="SkiView.SkiViewSoakTelemetry" preserve="all"/>
+    <type fullname="SkiView.SkierSim" preserve="nothing" serialized="true"/>
+  </assembly>
+
+  <assembly fullname="Unity.Addressables" preserve="all"/>
+  <assembly fullname="Unity.ResourceManager" preserve="all"/>
+
+  <assembly fullname="Unity.Addressables.Android">
+    <type fullname="UnityEngine.AddressableAssets.Android.PlayAssetDeliveryAssetBundleProvider" preserve="all"/>
+    <type fullname="UnityEngine.AddressableAssets.Android.PlayAssetDeliveryInitialization" preserve="all"/>
+    <type fullname="UnityEngine.AddressableAssets.Android.PlayAssetDeliveryInitializationData" preserve="all"/>
+  </assembly>
+
+  <assembly fullname="UnityEngine.UIElementsModule">
+    <type fullname="UnityEngine.UIElements.*" preserve="all"/>
+  </assembly>
+
+  <assembly fullname="Unity.RenderPipelines.Core.Runtime">
+    <type fullname="UnityEngine.Rendering.Volume" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.VolumeProfile" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.BoolParameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.ClampedFloatParameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.ClampedIntParameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.ColorParameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.FloatParameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.MinFloatParameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.TextureParameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.Vector2Parameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.Vector4Parameter" preserve="nothing" serialized="true"/>
+  </assembly>
+
+  <assembly fullname="Unity.RenderPipelines.Universal.Runtime">
+    <type fullname="UnityEngine.Rendering.Universal.Bloom" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.ColorAdjustments" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.Tonemapping" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.UniversalAdditionalCameraData" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.UniversalAdditionalLightData" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.Vignette" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.WhiteBalance" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.BloomFilterModeParameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.Universal.DownscaleParameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.Universal.HDRACESPresetParameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.Universal.NeutralRangeReductionModeParameter" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.Universal.TemporalAA/Settings" preserve="nothing" serialized="true"/>
+    <type fullname="UnityEngine.Rendering.Universal.TonemappingModeParameter" preserve="nothing" serialized="true"/>
+  </assembly>
+</linker>

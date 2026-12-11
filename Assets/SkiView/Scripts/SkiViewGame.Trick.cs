@@ -3,49 +3,140 @@ using UnityEngine;
 
 namespace SkiView
 {
-    /// <summary>b10.11 Tricks Phase A — T14-trick-first-slice.md.
-    /// Two 20 s passes opposite directions; starter set S/B/F/O/BB/WB/WF; Simple touch+keyboard;
-    /// clock at first trick motion after entry buoy; south-dock start; trick-v1 finless ski.</summary>
+    /// <summary>
+    /// Tournament Trick Skiing (1 Trick Ski, 2 x 20.00 s passes):
+    ///   - Immediate planing start entering the orange trick entry buoys on Pass 1 &amp; Pass 2 (zero dead-lake wait)
+    ///   - Frame-latched keyboard &amp; clickable HUD Trick Deck inputs
+    ///   - Real 3D skier + TrickSki_V1 spin, ballistic wake pop, and full 3D aerial Wake Backflips, Frontflips &amp; Flip-180s
+    ///   - Official AWSA/IWWF Chart point values + Reverse-trick credit
+    /// </summary>
     public partial class SkiViewGame
     {
-        public enum TPhase { Off, Approach, Armed, Active, Turnaround, Results }
-        public enum TrickCode { S, B, F, O, BB, WB, WF }
+        public const string TRICK_KMH_PREF = "sv.setup.trick.kmh";
+        public const string TRICK_SKI_PREF = "sv.setup.trick.ski";
+        public const string TRICK_BIND_PREF = "sv.setup.trick.bind";
+        public static readonly string[] TRICK_SKI_NAMES = { "Pro Carbon Cyan", "Factory Crimson", "Cobalt Aero", "Stealth Gold", "Solar Orange", "Glacier White" };
+        public static readonly string[] TRICK_BIND_NAMES = { "Rear Toe Strap", "Double Boot" };
+        public static int SetupTrickSki => Mathf.Clamp(PlayerPrefs.GetInt(TRICK_SKI_PREF, 0), 0, TRICK_SKI_NAMES.Length - 1);
+        public static int SetupTrickBind => Mathf.Clamp(PlayerPrefs.GetInt(TRICK_BIND_PREF, 0), 0, TRICK_BIND_NAMES.Length - 1);
+        public static void SaveTrickSkiSetup(int ski, int bind) { PlayerPrefs.SetInt(TRICK_SKI_PREF, Mathf.Clamp(ski,0,5)); PlayerPrefs.SetInt(TRICK_BIND_PREF, Mathf.Clamp(bind,0,1)); PlayerPrefs.Save(); }
+        public const string TRICK_ROPE_PREF = "sv.setup.trick.rope";
+        public const float TRICK_PASS_SECONDS = 20f;
+        public const int TRICK_PASSES = 2;
 
-        [Header("Tricks (b10.11 Phase A)")]
+        public static readonly float[] TRICK_KMH = { 26f, 28f, 30f, 31f, 32f, 34f, 36f };
+        public static readonly string[] TRICK_KMH_LABEL = {
+            "26 km/h\n16.2 mph", "28 km/h\n17.4 mph", "30 km/h\n18.6 mph", "31 km/h\n19.3 mph",
+            "32 km/h\n19.9 mph", "34 km/h\n21.1 mph", "36 km/h\n22.4 mph"
+        };
+        public static readonly float[] TRICK_ROPE_M = { 11.5f, 12.0f, 12.5f, 13.0f, 13.5f, 14.0f };
+        public static readonly string[] TRICK_ROPE_LABEL = { "11.5 m", "12.0 m", "12.5 m", "13.0 m", "13.5 m", "14.0 m" };
+
+        public enum TPhase { Off, Armed, Active, PassDone, Results }
+        public enum TrickStance { Front, Back, SlideLeft, SlideRight }
+        public enum TrickCode { S, B, F, O, BB, WB, WF, WO, WBB, W5B, BFL, FFL, BFLB, TO, TWB, TS, TB, TF, TBB, TWF, TWO, TWBB }
+
+        // Serialized fields kept identical for baked scene compatibility:
         public bool trickMode;
         public TPhase tphase = TPhase.Off;
         public float trickBoatKmh = 31f, trickRopeM = 12.5f;
-        public int trickPass = 0;   // 1 or 2 while skiing
-        public float TrickClock { get; private set; } = 20f;   // remaining
-        public int TrickScore { get; private set; }
-        public string TrickToast { get; private set; } = "";
-        public float TrickToastT { get; private set; }
-        public bool TrickRoundOver { get; private set; }   // fall in pass 1
+        public int trickPass = 0;
+
+        [System.NonSerialized] float trickClock;
+        [System.NonSerialized] int trickScore, trickPass1Score, trickPass2Score;
+        [System.NonSerialized] bool trickRoundOver;
+        [System.NonSerialized] TrickStance trickStance = TrickStance.Front;
+        [System.NonSerialized] float trickYaw, trickYawStart, trickYawGoal;
+        [System.NonSerialized] float trickFlipPitch, trickFlipGoal;
+        [System.NonSerialized] float trickAirY, trickAirV;
+        [System.NonSerialized] float trickAnimT, trickAnimDur;
+        [System.NonSerialized] bool trickAnimating;
+        [System.NonSerialized] TrickCode trickAnimCode;
+        [System.NonSerialized] bool trickAnimRev;
+        [System.NonSerialized] TrickCode? trickLast;
+        [System.NonSerialized] bool trickLastHadRev;
+        [System.NonSerialized] float trickNextPassT;
+        [System.NonSerialized] string trickPendingAction;
+        [System.NonSerialized] public bool trickToeHandsFree;
+        public bool TrickToe => trickToeHandsFree;
+
+        [System.NonSerialized] readonly HashSet<string> trickUsed = new HashSet<string>();
+        [System.NonSerialized] readonly List<string> trickSeq1 = new List<string>();
+        [System.NonSerialized] readonly List<string> trickSeq2 = new List<string>();
+        [System.NonSerialized] GameObject trickBuoyL, trickBuoyR;
+
+        public float TrickClock => trickClock;
+        public int TrickScore => trickScore;
+        public bool TrickRoundOver => trickRoundOver;
         public bool TrickResultsOpen => tphase == TPhase.Results;
+        public float TrickAirY => trickAirY;
+        public bool TrickAirborne => trickAirY > 0.06f;
+        public bool TrickGearOn { get; private set; }
+        public struct TrickEntry { public string code, name, reason; public int pts, pass; public bool credited, reverse; }
+        [System.NonSerialized] readonly List<TrickEntry> trickLog = new List<TrickEntry>();
         public IReadOnlyList<TrickEntry> TrickLog => trickLog;
 
-        public struct TrickEntry
+        public static int ChartPoints(TrickCode c) => c switch
         {
-            public string code, name, reason;
-            public int pts;
-            public bool credited, reverse;
-            public int pass;
-        }
+            TrickCode.S    => 40,
+            TrickCode.B    => 60,
+            TrickCode.F    => 60,
+            TrickCode.O    => 90,
+            TrickCode.BB   => 90,
+            TrickCode.WB   => 80,
+            TrickCode.WF   => 80,
+            TrickCode.WO   => 150,
+            TrickCode.WBB  => 150,
+            TrickCode.W5B  => 310,
+            TrickCode.BFL  => 500,
+            TrickCode.FFL  => 800,
+            TrickCode.BFLB => 750,
+            TrickCode.TS   => 130,
+            TrickCode.TB   => 100,
+            TrickCode.TF   => 100,
+            TrickCode.TO   => 200,
+            TrickCode.TBB  => 200,
+            TrickCode.TWB  => 150,
+            TrickCode.TWF  => 150,
+            TrickCode.TWO  => 300,
+            TrickCode.TWBB => 330,
+            _ => 0
+        };
 
-        public const string TRICK_KMH_PREF = "sv.setup.trick.kmh", TRICK_ROPE_PREF = "sv.setup.trick.rope";
-        public static readonly float[] TRICK_KMH = { 27f, 29f, 31f, 33f };
-        public static readonly float[] TRICK_ROPE_M = { 11.5f, 12.0f, 12.5f, 13.0f, 13.5f };
-        public static readonly string[] TRICK_KMH_LABEL = { "27 km/h\n16.8 mph", "29 km/h\n18.0 mph", "31 km/h\n19.3 mph", "33 km/h\n20.5 mph" };
-        public static readonly string[] TRICK_ROPE_LABEL = { "11.5 m", "12.0 m", "12.5 m", "13.0 m", "13.5 m" };
+        public static string TrickDisplayName(TrickCode c) => c switch
+        {
+            TrickCode.S    => "SIDE SLIDE",
+            TrickCode.B    => "SURFACE 180",
+            TrickCode.F    => "FRONT 180",
+            TrickCode.O    => "SURFACE 360",
+            TrickCode.BB   => "BACK 360",
+            TrickCode.WB   => "WAKE 180",
+            TrickCode.WF   => "WAKE FRONT 180",
+            TrickCode.WO   => "WAKE 360",
+            TrickCode.WBB  => "WAKE BACK 360",
+            TrickCode.W5B  => "WAKE 540",
+            TrickCode.BFL  => "WAKE BACKFLIP",
+            TrickCode.FFL  => "WAKE FRONTFLIP",
+            TrickCode.BFLB => "WAKE BACKFLIP 180",
+            TrickCode.TO   => "TOE 360",
+            TrickCode.TWB  => "TOE WAKE BACK",
+            TrickCode.TS   => "TOE SLIDE",
+            TrickCode.TB   => "TOE BACK 180",
+            TrickCode.TF   => "TOE FRONT 180",
+            TrickCode.TBB  => "TOE BACK 360",
+            TrickCode.TWF  => "TOE WAKE FRONT",
+            TrickCode.TWO  => "TOE WAKE 360",
+            TrickCode.TWBB => "TOE WAKE BACK 360",
+            _ => c.ToString()
+        };
 
         public static int SetupTrickKmhIdx
         {
             get
             {
                 float v = PlayerPrefs.GetFloat(TRICK_KMH_PREF, 31f);
-                int best = 2;
-                for (int i = 0; i < TRICK_KMH.Length; i++) if (Mathf.Approximately(TRICK_KMH[i], v)) return i;
-                return best;
+                for (int i = 0; i < TRICK_KMH.Length; i++) if (Mathf.Abs(TRICK_KMH[i] - v) < 0.01f) return i;
+                return 3;
             }
         }
         public static int SetupTrickRopeIdx
@@ -53,7 +144,7 @@ namespace SkiView
             get
             {
                 float v = PlayerPrefs.GetFloat(TRICK_ROPE_PREF, 12.5f);
-                for (int i = 0; i < TRICK_ROPE_M.Length; i++) if (Mathf.Approximately(TRICK_ROPE_M[i], v)) return i;
+                for (int i = 0; i < TRICK_ROPE_M.Length; i++) if (Mathf.Abs(TRICK_ROPE_M[i] - v) < 0.01f) return i;
                 return 2;
             }
         }
@@ -66,554 +157,678 @@ namespace SkiView
             PlayerPrefs.Save();
         }
 
-        // chart # → BAS/REV (1-ski) from T14 S2
-        static readonly Dictionary<TrickCode, (int chart, int bas, int rev, string name, bool wake)> Chart = new Dictionary<TrickCode, (int, int, int, string, bool)>
-        {
-            { TrickCode.S,  (1, 40, 40, "Side slide", false) },
-            { TrickCode.B,  (3, 60, 60, "Surface 180 F→B", false) },
-            { TrickCode.F,  (4, 60, 60, "Surface 180 B→F", false) },
-            { TrickCode.O,  (5, 90, 90, "Surface 360 F→F", false) },
-            { TrickCode.BB, (5, 90, 90, "Surface 360 B→B", false) }, // chart 5b shares #5 with O for no-repeat [DA: treat BB as chart 5b distinct via code]
-            { TrickCode.WB, (14, 80, 80, "Wake 180 F→B", true) },
-            { TrickCode.WF, (15, 80, 80, "Wake 180 B→F", true) },
-        };
-
-        // Phase A: O and BB share chart family for no-repeat of 360 face — credit each code once + reverse once
-        readonly List<TrickEntry> trickLog = new List<TrickEntry>();
-        readonly HashSet<string> creditedKeys = new HashSet<string>(); // "pass:code" or "pass:Rcode"
-        GameObject trickCourse;
-        Transform trickSkiInst;
-        float[] trickBuoyAlong; // boat progress along course for two entry buoys
-        float trickYaw;         // skier facing yaw offset deg (0 = forward / F)
-        float trickSpinRemain;  // degrees left in current spin (signed: + CCW / left)
-        float trickSpinSpeed = 420f;
-        float trickSpinTarget;
-        TrickCode? trickSpinCode;
-        bool trickSpinWake, trickSpinRev, trickFacingBack;
-        float trickSlideT, trickEdgeHold, trickCrestWindow;
-        float trickLastCreditT = -99f;
-        string trickLastBasicKey;
-        bool trickClockStarted, trickFallThisPass;
-        int trickBeepPrev = 99;
-        float trickApproachAlong;
-        Vector2 trickSwipe0; float trickSwipeT; int trickSwipeCount; float trickSwipeDir;
-        float trickQChainT; int trickQChain; // keyboard Q/E chain for 360
-        bool trickPopArmed;
-
-        public bool TrickGearOn { get; private set; }
-        public float TrickYaw => trickYaw;
-        public bool TrickFacingBack => trickFacingBack;
-        public bool TrickSpinning => Mathf.Abs(trickSpinRemain) > 0.5f;
-        public string TrickHudLine => tphase == TPhase.Active || tphase == TPhase.Armed
-            ? $"PASS {trickPass}/2 · {TrickClock:0.00} · {TrickScore}"
-            : tphase == TPhase.Approach ? $"PASS {trickPass}/2 · APPROACH" : "";
-
-        public void SetTrickGear(bool on)
-        {
-            TrickGearOn = on;
-            if (on && jumpMode) { jumpMode = false; SetJumpGear(false); }
-            ApplyTrickSki(on);
-            EnsureTrickCourse(on);
-            // hide jump ramp/course when tricks on
-            if (jumpCourse != null) jumpCourse.SetActive(false);
-            if (rampJumpModeOnly && jumpRamp != null) jumpRamp.gameObject.SetActive(false);
-            else if (jumpRamp != null && on) jumpRamp.gameObject.SetActive(false);
-            if (on)
-            {
-                trickBoatKmh = TRICK_KMH[SetupTrickKmhIdx];
-                trickRopeM = TRICK_ROPE_M[SetupTrickRopeIdx];
-                ropeTarget = trickRopeM;
-                if (sim != null) { sim.ropeM = trickRopeM; }
-            }
-            else if (sim != null)
-            {
-                ropeTarget = SkierSim.ROPE_M[sim.ropeIndex];
-            }
-        }
-
         public void ToggleTrickMode()
         {
-            if (!trickMode) FlushSlalomSet();
-            if (trickMode) SkiAudio.Instance?.UiBack(); else SkiAudio.Instance?.UiConfirm();
+            if (jumpMode) ToggleJumpMode();
+            ChallengeCancel();
             trickMode = !trickMode;
-            if (trickMode && jumpMode) { jumpMode = false; SetJumpGear(false); }
             SetTrickGear(trickMode);
             if (trickMode) BeginTrickRound();
-            else { tphase = TPhase.Off; mode = Mode.Turn; }
-            banner = trickMode ? $"TRICKS · {trickBoatKmh:0} km/h · {trickRopeM:0.0} m · 2 × 20 s" : "SLALOM MODE";
-            bannerT = 2.5f;
+            else { tphase = TPhase.Off; HideTrickBuoys(); SkipToSetup(); }
         }
 
         public void BeginTrickRound()
         {
-            if (!inited) Init();
-            if (!trickMode) { trickMode = true; SetTrickGear(true); }
-            trickLog.Clear(); creditedKeys.Clear(); TrickScore = 0; TrickRoundOver = false;
-            trickPass = 1; trickYaw = 0f; trickFacingBack = false; trickSpinRemain = 0f; trickSpinCode = null;
-            trickClockStarted = false; TrickClock = 20f; trickFallThisPass = false; trickBeepPrev = 99;
-            trickLastBasicKey = null; trickLastCreditT = -99f; trickSlideT = 0f;
-            tphase = TPhase.Approach;
-            // south dock / first pass northbound on Ski View (StartDir = -1)
+            ChallengeCancel();
+            trickMode = true;
+            SetTrickGear(true);
+            trickBoatKmh = TRICK_KMH[SetupTrickKmhIdx];
+            trickRopeM = TRICK_ROPE_M[SetupTrickRopeIdx];
+            trickPass = 1;
+            trickClock = TRICK_PASS_SECONDS;
+            trickScore = trickPass1Score = trickPass2Score = 0;
+            trickRoundOver = false;
+            trickRoundAssisted = autopilot || DeepLinkRun;   // jump-control v3/v3b: latch per round; ?at= runs are assisted
+            trickUsed.Clear(); trickSeq1.Clear(); trickSeq2.Clear();
+            ResetTrickState();
+            W3TrickBeginRound();   // Wave 3 round state only
             passDir = StartDir;
-            boatS = path.FindS(passDir, startProgress);
-            boatPos = path.Position(boatS); boatFwd = path.Tangent(boatS); prevHeading = Heading(boatFwd);
-            sim.ropeM = trickRopeM; ropeTarget = trickRopeM; sim.theta = 0.2f; sim.omega = 0f; throttle = 1f;
-            mode = Mode.DeepStart; actionT = 0f; dwsPatchDone = false; turnaround = false;
-            PlaceSkier(); skierPrev = skierPos;
-            PlaceTrickBuoys();
-            banner = $"TRICKS · PASS 1 · {trickBoatKmh:0} km/h · {trickRopeM:0.0} m"; bannerT = 3f;
+            StartTrickPassAtEntry(passDir, 1);
+            AccountsTrickBegin();   // hold item 11
+        }
+
+        /// <summary>Pause → RESTART PASS. Same pass number, that pass's start direction, via the staged entry placement.</summary>
+        public void RestartTrickPass()
+        {
+            if (!trickMode) return;
+            int pass = trickPass <= 1 ? 1 : trickPass;
+            if (pass <= 1)
+            {
+                trickScore = trickPass1Score = trickPass2Score = 0;
+                trickUsed.Clear(); trickSeq1.Clear(); trickSeq2.Clear();
+                trickRoundOver = false;
+                trickRoundAssisted = autopilot || DeepLinkRun;   // jump-control v3/v3b: restarting pass 1 restarts the round
+            }
+            int dir = SkiView.Logic.PassRestart.TrickPassDirection(pass, StartDir);
+            StartTrickPassAtEntry(dir, pass);
+            if (pass <= 1) AccountsTrickBegin();   // hold item 11: a restarted round is a new run
+            else SkiView.Accounts.SvRuns.Cancel();   // a restarted pass 2 can't be re-scored cleanly: not submitted
+        }
+
+        void StartTrickPassAtEntry(int dir, int passNum)
+        {
+            if (path == null || path.Count == 0) return;
+            DropReset();
+            passDir = dir == 0 ? 1 : dir;
+            trickPass = passNum;
+            trickClock = TRICK_PASS_SECONDS;
+            ResetTrickState();
+            W3TrickBeginPass();   // Wave 3 pass state only (IWWF 9.19 basic-before-reverse is per pass)
+            tphase = TPhase.Armed;
+            mode = Mode.Trick;
+            turnaround = false; skipTurn = false; spinSink = false; spinCall = false;
+            actionT = 0f; throttle = 1f;
+            sim.Recover();
+            sim.ropeM = trickRopeM;
+            ropeTarget = trickRopeM;
+            sim.theta = 0.06f; sim.omega = 0f; sim.lean = 0f;
+
+            // Place boat on plane 128 m before course center so skier moves immediately into the orange trick buoys!
+            boatS = path.FindS(passDir, -128f);
+            boatPos = path.Position(boatS);
+            boatFwd = path.Tangent(boatS);
+            prevHeading = Heading(boatFwd);
+            PlaceSkier();
+            float spd = trickBoatKmh / 3.6f;
+            skierPrev = skierPos - boatFwd * (spd * FIXED);
+            skierVel = boatFwd * spd;
+            headPrev = float.NaN; headRate = 0f; wakeN = 0; skiN = 0; lastRopeT = -1f;
+            snapCamNext = true;
+            if (rig != null) rig.ResetSmoothing();
+            PlaceTrickBuoys(passDir);
+            banner = $"TRICK PASS {passNum} OF 2 · PRESS Q/E SPIN · W BACKFLIP · F FRONTFLIP · SPACE POP";
+            bannerT = 3.6f;
+        }
+
+        void ResetTrickState()
+        {
+            SkiViewEvents.AbortOpen(SkiViewEventSrc.Trick, sim != null ? sim.ropeIndex : 0);   // SkiViewEvents v2 (observe-only): trick air reset closes an open Takeoff
+            trickStance = TrickStance.Front;
+            trickYaw = trickYawStart = trickYawGoal = 0f;
+            trickFlipPitch = trickFlipGoal = 0f;
+            trickAirY = trickAirV = 0f;
+            trickAnimT = trickAnimDur = 0f;
+            trickAnimating = false;
+            trickLast = null; trickLastHadRev = false;
+            trickNextPassT = 0f;
+            trickPendingAction = null;
+            trickToeHandsFree = false; if (rig != null) { rig.toeHandsFree125 = false; rig.trickAirborne125 = false; }   // r6b7 B1
+        }
+
+        public void CloseTrickResults()
+        {
+            tphase = TPhase.Off;
+            trickToeHandsFree = false; if (rig != null) { rig.toeHandsFree125 = false; rig.trickOn125 = rig.trickAirborne125 = false; }
+            HideTrickBuoys();
+            if (trickMode) { trickMode = false; SetTrickGear(false); }
+        }
+
+        public void SetTrickGear(bool on)
+        {
+            bool wasOn210b = TrickGearOn;   // jumptrick-210b
+            TrickGearOn = on;
+            ApplyTrickSki(on);
+            if (!on) { HideTrickBuoys(); trickToeHandsFree = false; if (rig != null) { rig.toeHandsFree125 = false; rig.trickOn125 = rig.trickAirborne125 = false; } }
+            if (wasOn210b && !on) ResetJumpTrickState210b();   // jumptrick-210b (a): leaving trick mode
         }
 
         void ApplyTrickSki(bool on)
         {
             if (ski == null) return;
-            // hide slalom colourways / legacy body when tricks on
-            foreach (var nm in new[] { "SlalomSki_V3_ToePlate", "SlalomSki_V3_DoubleBoot", "SlalomSki_V2", "SkiBody", "Fin", "FinWing", "FinBlock" })
+            var ts = ski.Find("TrickSki_V1");
+            if (on)
             {
-                var ch = ski.Find(nm); if (ch != null) ch.gameObject.SetActive(false);
-            }
-            if (!on)
-            {
-                if (trickSkiInst != null) trickSkiInst.gameObject.SetActive(false);
-                ApplySki(SetupSki); // restore colourway
-                return;
-            }
-            if (trickSkiInst == null)
-            {
-                var pf = Resources.Load<GameObject>("Skis/TrickSki_V1");
-                if (pf == null) { Debug.LogWarning("[SkiView] Resources/Skis/TrickSki_V1 missing — import TrickSki first"); return; }
-                trickSkiInst = Object.Instantiate(pf, ski, false).transform;
-                trickSkiInst.name = "TrickSki_V1";
-                float mid = 0.671f; // same ankle-mid offset as V3
-                trickSkiInst.localPosition = new Vector3(0, 0, mid);
-                trickSkiInst.localRotation = Quaternion.identity;
-                foreach (var r in trickSkiInst.GetComponentsInChildren<Renderer>(true))
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-            }
-            trickSkiInst.gameObject.SetActive(true);
-            // kit boot meshes stay hidden; IK targets remain kit FrontBoot/RearBoot
-            foreach (var bn in new[] { "FrontBoot", "RearBoot" })
-            {
-                var b = ski.Find(bn); if (b == null) continue;
-                foreach (var r in b.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
-            }
-            var spray = ski.GetComponentInChildren<SkiSpray>(true);
-            var em = FindDeep(trickSkiInst, "SprayEmitter");
-            if (em != null && spray != null) spray.tailZ = ski.InverseTransformPoint(em.position).z;
-        }
-
-        void EnsureTrickCourse(bool on)
-        {
-            if (!on)
-            {
-                if (trickCourse != null) trickCourse.SetActive(false);
-                return;
-            }
-            if (trickCourse == null)
-            {
-                trickCourse = new GameObject("TrickCourse");
-                trickCourse.transform.SetParent(transform, false);
-                // two orange entry balls
-                for (int i = 0; i < 2; i++)
+                foreach (var n in new[] { "SkiBody", "Fin", "FinWing", "FinBlock", "SlalomSki_V2", "SlalomSki_V3_ToePlate", "SlalomSki_V3_DoubleBoot" })
+                { var x = ski.Find(n); if (x != null) x.gameObject.SetActive(false); }
+                foreach (var bn in new[] { "FrontBoot", "RearBoot" })
+                { var b = ski.Find(bn); if (b != null) foreach (var r in b.GetComponentsInChildren<Renderer>(true)) r.enabled = false; }
+                if (ts == null)
                 {
-                    var b = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    b.name = i == 0 ? "TrickEntryA" : "TrickEntryB";
-                    b.transform.SetParent(trickCourse.transform, false);
-                    b.transform.localScale = Vector3.one * 0.23f;
-                    if (Application.isPlaying) Object.Destroy(b.GetComponent<Collider>()); else Object.DestroyImmediate(b.GetComponent<Collider>());
-                    var r = b.GetComponent<MeshRenderer>();
-                    var m = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
-                    m.SetColor("_BaseColor", new Color(1f, 0.40f, 0.02f));
-                    if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(1f, 0.40f, 0.02f));
-                    m.SetFloat("_Smoothness", 0.72f);
-                    r.sharedMaterial = m; r.allowOcclusionWhenDynamic = false;
+                    var pf = Resources.Load<GameObject>("Skis/TrickSki_V1");
+                    if (pf != null)
+                    {
+                        ts = Object.Instantiate(pf, ski, false).transform;
+                        ts.name = "TrickSki_V1";
+                        ts.localPosition = new Vector3(0f, 0f, 0.56f);
+                        ts.localRotation = Quaternion.identity;
+                        ts.localScale = Vector3.one; // skis-runsetup: TrickSki_V1.fbx is now a true-size 42" x 9.8" trick ski (no runtime squash)
+                    }
+                }
+                if (ts != null)
+                {
+                    ts.gameObject.SetActive(true);
+                    // r6b6: binding visual — Double Boot shows rear boot shell; Rear Toe Strap keeps it hidden (toe strap only)
+                    { var rb = ski.Find("RearBoot"); if (rb != null) foreach (var r in rb.GetComponentsInChildren<Renderer>(true)) r.enabled = SetupTrickBind == 1; }
+                    // skis-runsetup: the trick FBX carries its own rear hardware - rear toe strap (toe-hold) or rear boot (double boot)
+                    foreach (var r in ts.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (r.name.StartsWith("TrickRearToeStrap")) r.enabled = SetupTrickBind == 0;
+                        else if (r.name.StartsWith("TrickRearBoot")) r.enabled = SetupTrickBind == 1 && ski.Find("RearBoot") == null; // rig rear boot wins if present
+                    }
+                    int k = SetupTrickSki;
+                    var alb = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_albedo");
+                    var nrm = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_normal");
+                    var ms = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_ms");
+                    foreach (var r in ts.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                        if (SprayPart211(r)) continue;   // 210: SkiSpray sits on the ski root (same ski-colour skip as slalom)
+                        string rn = r.name.ToLowerInvariant();
+                        if (rn.Contains("boot") || rn.Contains("bind") || rn.Contains("strap")) continue;
+                        var mats = r.materials;
+                        var coat = Resources.Load<Material>("Materials125/ClearCoatSki125");
+                        for (int i = 0; i < mats.Length; i++)
+                        {
+                            var m = mats[i]; if (m == null) continue;
+                            if (coat != null && (m.shader == null || m.shader.name != "SkiView/ClearCoatSki"))
+                                m = new Material(coat) { name = m.name + "_coat" };
+                            if (alb != null) m.SetTexture("_BaseMap", alb);
+                            m.SetColor("_BaseColor", Color.white);
+                            if (nrm != null) { m.SetTexture("_BumpMap", nrm); if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1f); else m.EnableKeyword("_NORMALMAP"); }
+                            if (ms != null) {
+                                m.SetTexture("_MetallicGlossMap", ms);
+                                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.88f);
+                                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.65f);
+                                if (m.HasProperty("_ClearCoat")) m.SetFloat("_ClearCoat", 1f);
+                                m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                            }
+                            mats[i] = m;
+                        }
+                        r.materials = mats;
+                    }
                 }
             }
-            trickCourse.SetActive(true);
-            PlaceTrickBuoys();
+            else
+            {
+                if (ts != null) ts.gameObject.SetActive(false);
+                ApplySki(SetupSki);
+            }
         }
 
-        void PlaceTrickBuoys()
+        void PlaceTrickBuoys(int dir)
         {
-            if (trickCourse == null || path == null) return;
-            // ±115 m from lake midpoint along slalom centreline [DA] — T14 §1.3
-            float mid = 0f;
-            Vector3 c0 = path.Position(path.FindS(-1, mid - 115f));
-            Vector3 c1 = path.Position(path.FindS(-1, mid + 115f));
-            // auto lake-safe side: offset slightly off centreline toward +cross
-            Vector3 f = path.CourseFwd(-1); Vector3 side = Vector3.Cross(Vector3.up, f).normalized;
-            float sideOff = 4f; // [DA] boat may pass either side
-            var a = trickCourse.transform.Find("TrickEntryA");
-            var b = trickCourse.transform.Find("TrickEntryB");
-            if (a != null) a.position = new Vector3(c0.x, 0.09f, c0.z) + side * sideOff;
-            if (b != null) b.position = new Vector3(c1.x, 0.09f, c1.z) + side * sideOff;
-            trickBuoyAlong = new[] { mid - 115f, mid + 115f };
+            EnsureTrickBuoys();
+            if (path == null) return;
+            Vector3 cf = path.CourseFwd(dir);
+            Vector3 right = Vector3.Cross(Vector3.up, cf);
+            // -115 m along course direction (13 m ahead of -128 m start so boat & skier cross right between them!)
+            Vector3 center = -cf * 115f;
+            if (trickBuoyL != null) { trickBuoyL.transform.position = center - right * 11f + Vector3.up * 0.14f; trickBuoyL.SetActive(true); }
+            if (trickBuoyR != null) { trickBuoyR.transform.position = center + right * 11f + Vector3.up * 0.14f; trickBuoyR.SetActive(true); }
         }
 
-        /// <summary>Fixed-step boat speed override + pass arming for tricks.</summary>
+        void EnsureTrickBuoys()
+        {
+            if (trickBuoyL != null && trickBuoyR != null) return;
+            var sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var mat = new Material(sh) { color = new Color(0.96f, 0.44f, 0.08f) };
+            mat.SetColor("_BaseColor", new Color(0.96f, 0.44f, 0.08f));
+            mat.SetFloat("_Smoothness", 0.65f);
+            GameObject Make(string nm)
+            {
+                var g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                g.name = nm;
+                var col = g.GetComponent<Collider>(); if (col != null) Object.Destroy(col);
+                g.transform.localScale = new Vector3(0.46f, 0.34f, 0.46f);
+                g.GetComponent<Renderer>().sharedMaterial = mat;
+                g.SetActive(false);
+                return g;
+            }
+            if (trickBuoyL == null) trickBuoyL = Make("TrickEntryBuoyL");
+            if (trickBuoyR == null) trickBuoyR = Make("TrickEntryBuoyR");
+        }
+
+        void HideTrickBuoys()
+        {
+            if (trickBuoyL != null) trickBuoyL.SetActive(false);
+            if (trickBuoyR != null) trickBuoyR.SetActive(false);
+        }
+
+        /// <summary>Called every Update() frame so GetKeyDown is never missed between FixedStep ticks.</summary>
+        void LatchTrickKeys()
+        {
+            if (!trickMode || (SkiView.UI.SkiViewUI.Instance?.MenuOpen ?? false)) return;
+            if (tphase == TPhase.Results) return;
+            if (W3.TrickKeys) W3KeysLatch();   // Wave 3 (w3_trick_keys): latch the remapped chords/spin chain (keys free of every store binding) for TrickStep; store keys below unchanged
+            if (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.Alpha1)) trickPendingAction = "slide";
+            else if (Input.GetKeyDown(KeyCode.Q)) trickPendingAction = "spinL";
+            else if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Alpha2)) trickPendingAction = "spinR";
+            else if (Input.GetKeyDown(KeyCode.Alpha3)) trickPendingAction = "spin360";
+            else if (Input.GetKeyDown(KeyCode.Alpha4)) trickPendingAction = "wake360";
+            else if (Input.GetKeyDown(KeyCode.Alpha8)) trickPendingAction = "wake540";
+            else if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.Alpha5)) trickPendingAction = "backflip";
+            else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Alpha6)) trickPendingAction = "frontflip";
+            else if (Input.GetKeyDown(KeyCode.Alpha7)) trickPendingAction = "flip180";
+            else if (Input.GetKeyDown(KeyCode.R)) trickPendingAction = "reverse";
+            else if (Input.GetKeyDown(KeyCode.T)) trickPendingAction = "toe360";
+            else if (Input.GetKeyDown(KeyCode.Y)) trickPendingAction = "toeWakeBack";
+            else if (Input.GetKeyDown(KeyCode.Space)) { if (W2PopBuffered()) return; trickPendingAction = "pop"; }   // Sol W2 (w2_touch_buffer): early pop buffered 80 ms
+        }
+
+        /// <summary>Clickable HUD Trick Controls Deck entry point (works for mouse, touch, and automated playtests).</summary>
+        public void TriggerTrickAction(string actionId)
+        {
+            if (!trickMode || tphase == TPhase.Results) return;
+            if (mode != Mode.Trick && tphase != TPhase.PassDone)
+            {
+                mode = Mode.Trick;
+                if (tphase == TPhase.Off) tphase = TPhase.Armed;
+            }
+            if (actionId == "pop" && W2PopBuffered()) return;   // Sol W2 (w2_touch_buffer): deck/touch pop buffered like Space
+            trickPendingAction = actionId;
+        }
+
         void TrickBoatAndTrigger(float dt, bool onLine, int dir)
         {
             if (!trickMode) return;
-            // approach → armed when boat past the entry buoy for this direction
-            if (tphase == TPhase.Approach && mode == Mode.Turn && onLine)
+            if (tphase == TPhase.PassDone)
             {
-                float prog = path.Progress(boatS);
-                float entry = EntryAlongForDir(dir);
-                // boat approaching entry from before the course
-                if (dir < 0 && prog > entry - 40f && prog < entry + 5f) { ArmTrickPass(dir); }
-                if (dir > 0 && prog < entry + 40f && prog > entry - 5f) { ArmTrickPass(dir); }
+                trickNextPassT -= dt;
+                if (trickNextPassT <= 0f)
+                {
+                    if (trickPass < TRICK_PASSES && !trickRoundOver) StartTrickPassAtEntry(-passDir, 2);
+                    else { tphase = TPhase.Results; mode = Mode.Turn; }
+                }
+                return;
             }
-            if ((tphase == TPhase.Armed || tphase == TPhase.Active) && mode == Mode.Turn)
-                mode = Mode.Trick;
+            float prog = path.Progress(boatS);
+            if (mode == Mode.Trick && tphase == TPhase.Armed && onLine && prog >= -115f)
+            {
+                tphase = TPhase.Active;
+                banner = $"PASS {trickPass} CLOCK RUNNING · 20.0 S"; bannerT = 2.0f;
+            }
         }
 
-        float EntryAlongForDir(int dir)
+        bool NearWake => Mathf.Abs(sim.theta) < 0.34f || trickAirY > 0.05f;
+        /// <summary>Sol W2 (w2_touch_buffer): true when an early pop was buffered instead of executed (flag ON, outside the store NearWake window).</summary>
+        bool W2PopBuffered()
         {
-            // pass 1 northbound (dir=-1): enter at +115 (south buoy) heading north toward -115
-            // pass 2 southbound (dir=+1): enter at -115 heading south toward +115
-            if (trickBuoyAlong == null || trickBuoyAlong.Length < 2) return dir < 0 ? 115f : -115f;
-            return dir < 0 ? Mathf.Max(trickBuoyAlong[0], trickBuoyAlong[1]) : Mathf.Min(trickBuoyAlong[0], trickBuoyAlong[1]);
+            if (!SkiFeatureFlags.W2TouchBuffer || carveInput == null || NearWake) return false;
+            carveInput.BufferTrickPop();
+            return true;
         }
-
-        void ArmTrickPass(int dir)
-        {
-            passDir = dir; trickClockStarted = false; TrickClock = 20f; trickFallThisPass = false; trickBeepPrev = 99;
-            tphase = TPhase.Armed; mode = Mode.Trick;
-            skipTurn = false; turnaround = false;
-            sim.ropeM = trickRopeM; ropeTarget = trickRopeM;
-            banner = $"PASS {trickPass} · ARMED · FIRST SPIN STARTS THE CLOCK"; bannerT = 2f;
-        }
+        // jumptrick-211: trick lane half-width (rad, unchanged value) and the trick carve lean, from FOOTAGE-MEASUREMENTS.md (Abelson, Lang, Ross):
+        // 16-25 deg, reaching it in 0.10-0.20 s, held while the edge is held, standing up in ~0.3 s on release. TUNING PLACEHOLDERS.
+        const float TRICK_LANE_RAD = 0.78f;
+        const float TL_MIN_DEG = 16f, TL_MAX_DEG = 24f;   // lean while edging: light carve -> hard carve
+        const float TL_ATTACK_S = 0.05f;                   // time constant toward the edged lean (90% in ~0.12 s)
+        const float TL_RELEASE_S = 0.10f;                  // time constant back to upright on release (within 5 deg in ~0.15-0.3 s)
+        // jumptrick-210b (b): on toe-hold (trickToeHandsFree, set by StartTrickAnim for the toe trick codes) pros stay near upright: cap 10 deg,
+        // reached at TL_TOE_CAP_RATE_DEG from a larger carve lean (24 -> 10 deg in ~35 ms). TUNING PLACEHOLDERS.
+        const float TL_TOE_MAX_DEG = 10f, TL_TOE_CAP_RATE_DEG = 400f;
+        float trickSteer211;                               // signed trick steer of the last step (+ = A / left)
 
         void TrickStep(float dt)
         {
-            // skier rope pendulum (reuse slalom) with light edge input
-            float h = Heading(boatFwd);
-            float dpsi = 0f; // already applied in FixedStep before this? We call from Mode.Trick branch after dpsi applied
-            bool inPass = tphase == TPhase.Armed || tphase == TPhase.Active;
-            float thMax = 1.5f;
-            sim.theta = Mathf.Clamp(sim.theta, -thMax, thMax);
-            float auto = sim.AutoSteer(false);
-            float steer = (steerInput != 0 && !autopilot) ? Mathf.Clamp(steerInput * 0.7f + auto * 0.3f, -1, 1) : auto * 0.5f;
-            // hold edge for wake cut
-            if (Mathf.Abs(steerInput) > 0.4f) trickEdgeHold = Mathf.MoveTowards(trickEdgeHold, Mathf.Sign(steerInput), dt * 2f);
-            else trickEdgeHold = Mathf.MoveTowards(trickEdgeHold, 0f, dt * 1.5f);
-            // crest window: near wake (small |theta|)
-            if (Mathf.Abs(sim.theta) < 0.25f && Mathf.Abs(trickEdgeHold) > 0.3f) trickCrestWindow = 0.40f;
-            else trickCrestWindow = Mathf.Max(0f, trickCrestWindow - dt);
-
-            sim.Step(dt, steer, 0.85f);
-            skierPrev = skierPos; PlaceSkier(); KeepSkierOnWater(); skierVel = (skierPos - skierPrev) / Mathf.Max(1e-4f, dt);
-
-            ReadTrickInput(dt);
-            AdvanceTrickSpin(dt);
-
-            // auto-start clock if past buoy by 15 m with no trick [DA]
-            if (tphase == TPhase.Armed)
+            // Smooth carving across the wake on trick ski
+            if (autopilot) trickRoundAssisted = true;   // jump-control v3: autopilot at any point of the round
+            float steer = autopilot ? Mathf.Sin(simTime * 1.45f) * 0.68f : steerInput;
+            sim.Step(dt, steer * 0.78f, 0.72f);
+            trickSteer211 = steer;
+            if (Mathf.Abs(sim.theta) > TRICK_LANE_RAD)
             {
-                float prog = path.Progress(boatS);
-                float entry = EntryAlongForDir(passDir);
-                float past = passDir < 0 ? (entry - prog) : (prog - entry);
-                if (past > 15f) StartTrickClock("running out of lake");
+                sim.theta = Mathf.Clamp(sim.theta, -TRICK_LANE_RAD, TRICK_LANE_RAD);
+                // jumptrick-211: the lane edge is a wall, so drop the swing speed into it (SkierSim does the same at its own 1.62 rad limit).
+                // Before, omega kept growing while the position was pinned and a reversal sat frozen ~0.6 s unwinding it.
+                if (sim.theta * sim.omega > 0f) sim.omega = 0f;
+            }
+            skierPrev = skierPos;
+            PlaceSkier();
+            KeepSkierOnWater();
+            skierVel = (skierPos - skierPrev) / dt;
+            UpdateHeadRate(dt);   // jumptrick-211: feed the turn rate in trick mode (it stayed at the 0 set in StartTrick, so the carve term was dead)
+
+            // Ballistic vertical wake pop / aerial flip arc
+            if (W3.TrickCrestAir) W3DeckAirStep(dt); else   // Wave 3 (w3_trick_crest_air): crest window + W3 parabola replace the store ballistic (trickAirY = w3AirY)
+            if (trickAirY > 0f || trickAirV > 0f)
+            {
+                float prevY = trickAirY;
+                trickAirY += trickAirV * dt;
+                trickAirV -= 9.81f * dt;
+                if (trickAirY <= 0f)
+                {
+                    trickAirY = 0f;
+                    float impactV = Mathf.Abs(trickAirV);
+                    trickAirV = 0f;
+                    SkiViewEvents.Emit(SkiViewEventKind.Land, SkiViewEventSrc.Trick, 0, 0, sim.ropeIndex, -1, impactV);   // SkiViewEvents (observe-only)
+                    if (prevY > 0.05f && impactV > 1.8f)
+                    {
+                        Vector3 sp = skierPos; sp.y = 0.03f;
+                        EmitBurst(plowSpray, sp, 42, skierVel * 0.45f, 2.4f, 1.0f, 3.0f, 1.05f, fxRnd);
+                        if (crashDrops != null) EmitBurst(crashDrops, sp, 55, skierVel * 0.5f, 2.8f, 1.4f, 3.8f, 0.85f, fxRnd);
+                        splash[4] = new Vector4(sp.x, sp.z, simTime, 0.65f);
+                    }
+                }
             }
 
+            if (tphase == TPhase.PassDone) return;
+
+            // Sol W2 (w2_touch_buffer): a buffered pop fires when NearWake opens within 80 ms, else expires (TickAndConsumeTrickPop)
+            if (SkiFeatureFlags.W2TouchBuffer && carveInput != null && carveInput.TrickPopBufferRemaining > 0f
+                && carveInput.TickAndConsumeTrickPop(dt, NearWake) && string.IsNullOrEmpty(trickPendingAction)) trickPendingAction = "pop";
+            if (W3DeckEngine) ReadTrickInput(dt);   // Wave 3 store port (w3_trick_crest_air / w3_trick_keys): w3AirDt + latched keys, after the air step (main order)
+            // Process queued player or autopilot trick action
+            if (autopilot && !trickAnimating && tphase == TPhase.Active && string.IsNullOrEmpty(trickPendingAction))
+            {
+                string[] demo = { "spinL", "backflip", "spin360", "frontflip", "flip180", "wake540", "slide", "reverse" };
+                trickPendingAction = demo[(trickSeq1.Count + trickSeq2.Count) % demo.Length];
+            }
+
+            if (!string.IsNullOrEmpty(trickPendingAction))
+            {
+                string act = trickPendingAction;
+                trickPendingAction = null;
+                if (W3DeckEngine) W3DeckAction(act); else   // Wave 3 store port: deck action -> W3 spin engine (BeginSpin's first statement is the v3.4 gate)
+                ExecuteTrickAction(act);
+            }
+            if (W3DeckEngine) W3DeckAdvance(dt);   // Wave 3 store port: AdvanceTrickSpin (hang-synced air rate / 420 surface, credit on the water), slide hold
+            if (W3.TrickRules) W3PendingStep(dt);   // Wave 3 IWWF 9.16-9.17 confirm window
+
+            // Active 20.00 s pass timer
             if (tphase == TPhase.Active)
             {
-                TrickClock -= dt;
-                SkiAudio.Instance?.TrickTimer(TrickClock);
-                SkiAudio.Instance?.TrickSlide(trickSlideT > 0f);
-                if (TrickClock <= 0f) EndTrickPass(false, "time");
-            }
-
-            // side-slide hold
-            if (trickSlideT > 0f)
-            {
-                trickSlideT -= dt;
-                trickYaw = Mathf.MoveTowardsAngle(trickYaw, trickFacingBack ? 180f : 90f * Mathf.Sign(trickSpinRemain == 0 ? 1 : 0) + (trickFacingBack ? 180f : 0f), 720f * dt);
-                // keep ~90° for slide
-                float slideTarget = trickFacingBack ? 180f : 90f;
-                if (Mathf.Abs(Mathf.DeltaAngle(trickYaw, 90f)) < 20f || Mathf.Abs(Mathf.DeltaAngle(trickYaw, -90f)) < 20f)
-                    trickYaw = Mathf.DeltaAngle(0f, trickYaw) >= 0f ? 90f : -90f;
-                if (trickSlideT <= 0f) FinishSideSlide();
-            }
-        }
-
-        void StartTrickClock(string why)
-        {
-            if (trickClockStarted) return;
-            trickClockStarted = true; tphase = TPhase.Active; TrickClock = 20f; trickBeepPrev = 99;
-            banner = $"20.00 · PASS {trickPass}"; bannerT = 1.2f;
-            Debug.Log("[SkiView] trick clock start: " + why);
-        }
-
-        void ReadTrickInput(float dt)
-        {
-            if (tphase != TPhase.Armed && tphase != TPhase.Active) return;
-            if (TrickSpinning || trickSlideT > 0f) return;
-
-            // keyboard
-            if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.E))
-            {
-                int dir = Input.GetKeyDown(KeyCode.Q) ? 1 : -1; // Q = CCW (+)
-                if (Time.time - trickQChainT < 0.30f && trickQChain == dir) { BeginSpin(360f, dir, false); trickQChain = 0; }
-                else { trickQChain = dir; trickQChainT = Time.time; BeginSpin(180f, dir, false); }
-            }
-            if (Input.GetKeyDown(KeyCode.Z)) BeginSideSlide(1);
-            if (Input.GetKeyDown(KeyCode.C)) BeginSideSlide(-1);
-            if (Input.GetKeyDown(KeyCode.Space)) trickPopArmed = true; // b10.13 SFX A: arm only; TrickWakePop fires once in BeginSpin
-            if (Input.GetKeyDown(KeyCode.R) && trickLastBasicKey != null && Time.time - trickLastCreditT < 1.2f)
-                TryReversePrompt();
-
-            // touch: swipe L/R = 180; double-swipe = 360; flick back = side slide
-            if (Input.touchCount == 1)
-            {
-                var t = Input.GetTouch(0);
-                if (t.phase == TouchPhase.Began) { trickSwipe0 = t.position; trickSwipeT = Time.time; }
-                else if (t.phase == TouchPhase.Ended)
+                trickClock -= dt;
+                if (trickClock <= 0f && !(W3.TrickRules && W3TrickHoldAtHorn()))   // Wave 3 (w3_trick_rules): 9.15 airborne at horn, 9.17 hold
                 {
-                    Vector2 d = t.position - trickSwipe0;
-                    float dur = Time.time - trickSwipeT;
-                    if (d.magnitude > 80f)
-                    {
-                        float dir = d.x < 0f ? 1f : -1f; // swipe left → CCW
-                        if (dur < 0.35f && Mathf.Abs(d.x) < 120f) BeginSideSlide(dir > 0 ? 1 : -1);
-                        else if (Time.time - trickSwipeT < 0.5f && trickSwipeCount == 1 && Mathf.Sign(trickSwipeDir) == Mathf.Sign(dir) && Time.time - trickLastCreditT < 0.5f)
-                        { BeginSpin(360f, dir, false); trickSwipeCount = 0; }
-                        else
-                        {
-                            bool wake = trickCrestWindow > 0f || trickPopArmed;
-                            BeginSpin(180f, dir, wake); trickSwipeCount = 1; trickSwipeDir = dir; trickPopArmed = false;
-                        }
-                    }
+                    trickClock = 0f;
+                    FinishTrickPass(fell: false);
+                    return;
+                }
+            }
+
+            // Advance 3D trick spin & aerial flip animation
+            if (trickAnimating)
+            {
+                trickAnimT += dt;
+                float u = Mathf.Clamp01(trickAnimT / Mathf.Max(0.1f, trickAnimDur));
+                float s = u * u * (3f - 2f * u);
+                trickYaw = Mathf.Lerp(trickYawStart, trickYawGoal, s);
+                trickFlipPitch = trickFlipGoal * s;
+                if (u >= 1f)
+                {
+                    trickAnimating = false;
+                    trickYaw = NormalizeTrickYaw(trickYawGoal);
+                    trickFlipPitch = 0f;
+                    bool wasAerial = Mathf.Abs(trickFlipGoal) > 1f;
+                    trickFlipGoal = 0f;
+                    // r6b6: wake tricks must land aligned (within 30 deg of fore/aft) to be credited; surface spins credit cleanly
+                    float yawErr = Mathf.Abs(Mathf.DeltaAngle(trickYaw, Mathf.Round(trickYaw / 180f) * 180f));
+                    if (!wasAerial || yawErr <= 30f) CreditTrick(trickAnimCode, trickAnimRev);
+                    trickToeHandsFree = false; if (rig != null) rig.toeHandsFree125 = false;
                 }
             }
         }
 
-        void TryReversePrompt()
+        static float NormalizeTrickYaw(float deg)
         {
-            // reverse = opposite rotation of last basic
-            if (string.IsNullOrEmpty(trickLastBasicKey)) return;
-            // map last code to reverse spin
-            if (trickLastBasicKey.EndsWith(":B")) BeginSpin(180f, trickFacingBack ? -1 : 1, false, true);
-            else if (trickLastBasicKey.EndsWith(":F")) BeginSpin(180f, trickFacingBack ? 1 : -1, false, true);
-            else if (trickLastBasicKey.EndsWith(":O")) BeginSpin(360f, 1, false, true);
-            else if (trickLastBasicKey.EndsWith(":BB")) BeginSpin(360f, -1, false, true);
-            else if (trickLastBasicKey.EndsWith(":WB")) BeginSpin(180f, 1, true, true);
-            else if (trickLastBasicKey.EndsWith(":WF")) BeginSpin(180f, -1, true, true);
-            else if (trickLastBasicKey.EndsWith(":S")) BeginSideSlide(1, true);
+            deg %= 360f;
+            if (deg < 0f) deg += 360f;
+            return deg;
         }
 
-        void BeginSideSlide(int dir, bool asReverse = false)
+        void LaunchWakePop(float upVel)
         {
-            if (tphase == TPhase.Armed) StartTrickClock("side slide");
-            if (tphase != TPhase.Active) return;
-            trickSpinRemain = 0f; trickSlideT = 0.85f; trickSpinCode = TrickCode.S; trickSpinRev = asReverse;
-            trickYaw = dir >= 0 ? 90f : -90f;
-            SkiAudio.Instance?.TrickCarve();
-            SkiAudio.Instance?.TrickSlide(true);
+            bool evGround = trickAirY <= 0f && trickAirV <= 0f;   // SkiViewEvents (observe-only): on the surface before this pop
+            float wakeBonus = Mathf.Abs(sim.theta) < 0.28f ? 1.12f : 1.0f;
+            trickAirV = Mathf.Max(trickAirV, upVel * wakeBonus);
+            if (trickAirY < 0.02f) trickAirY = 0.02f;
+            SkiViewEvents.Emit(SkiViewEventKind.WakePop, SkiViewEventSrc.Trick, 0, 0, sim.ropeIndex, -1, upVel * wakeBonus);   // SkiViewEvents (observe-only)
+            if (evGround) SkiViewEvents.Emit(SkiViewEventKind.Takeoff, SkiViewEventSrc.Trick, 0, 0, sim.ropeIndex, -1, upVel * wakeBonus);
+            Vector3 sp = skierPos; sp.y = 0.04f;
+            EmitBurst(plowSpray, sp, 34, skierVel * 0.4f, 2.0f, 1.2f, 2.8f, 0.95f, fxRnd);
         }
 
-        void FinishSideSlide()
+        void ExecuteTrickAction(string act)
         {
-            SkiAudio.Instance?.TrickSlide(false);
-            // return to skiing position (0 or 180)
-            trickYaw = trickFacingBack ? 180f : 0f;
-            CreditTrick(TrickCode.S, trickSpinRev, false, true);
-            trickSpinCode = null;
-        }
-
-        void BeginSpin(float degrees, float dirSign, bool wake, bool asReverse = false)
-        {
-            if (tphase == TPhase.Armed) StartTrickClock("spin");
-            if (tphase != TPhase.Active && tphase != TPhase.Armed) return;
-            if (tphase == TPhase.Armed) StartTrickClock("spin");
-            wake = wake || trickPopArmed || trickCrestWindow > 0f;
-            trickPopArmed = false;
-            float d = degrees * Mathf.Sign(dirSign == 0 ? 1 : dirSign);
-            trickSpinRemain = d; trickSpinTarget = d; trickSpinWake = wake; trickSpinRev = asReverse;
-            // classify
-            bool back = trickFacingBack;
-            if (Mathf.Abs(degrees - 360f) < 1f)
-                trickSpinCode = back ? TrickCode.BB : TrickCode.O;
-            else
+            // Pure wake hop allowed before or during tricks
+            if (act == "pop" && !trickAnimating)
             {
-                // 180: F→B or B→F
-                if (wake) trickSpinCode = back ? TrickCode.WF : TrickCode.WB;
-                else trickSpinCode = back ? TrickCode.F : TrickCode.B;
-            }
-            SkiAudio.Instance?.TrickSpin(Mathf.RoundToInt(degrees));
-            if (wake) SkiAudio.Instance?.TrickWakePop();
-        }
-
-        void AdvanceTrickSpin(float dt)
-        {
-            if (Mathf.Abs(trickSpinRemain) < 0.5f) { if (trickSpinCode != null && trickSlideT <= 0f && trickSpinTarget != 0f) CompleteSpin(); return; }
-            float step = Mathf.Sign(trickSpinRemain) * trickSpinSpeed * dt;
-            if (Mathf.Abs(step) > Mathf.Abs(trickSpinRemain)) step = trickSpinRemain;
-            trickSpinRemain -= step;
-            trickYaw += step;
-            // fall check: roll while spinning [DA]
-            if (Mathf.Abs(leanRightDeg) > 55f) { FailTrick("Fell"); return; }
-        }
-
-        void CompleteSpin()
-        {
-            if (trickSpinCode == null) { trickSpinTarget = 0f; return; }
-            var code = trickSpinCode.Value;
-            bool wake = trickSpinWake;
-            // update facing for 180s
-            if (code == TrickCode.B || code == TrickCode.WB) trickFacingBack = true;
-            if (code == TrickCode.F || code == TrickCode.WF) trickFacingBack = false;
-            // snap yaw to 0/180
-            trickYaw = trickFacingBack ? 180f : 0f;
-            // wake must have been airborne/pop — Phase A: require crest window or pop
-            bool wakeOk = !wake || trickCrestWindow > -0.01f; // already consumed; trust BeginSpin flag
-            // Actually wake denial: if classified wake but edge load was weak
-            if (Chart[code].wake)
-            {
-                // re-check: if we didn't have crest/pop at start, BeginSpin still may have set wake from crest — OK
-                // if wake trick but skier never edged: deny
-            }
-            if (wake) SkiAudio.Instance?.TrickWakeLand();
-            // yaw error recover
-            float err = Mathf.Abs(Mathf.DeltaAngle(trickYaw, trickFacingBack ? 180f : 0f));
-            if (err > 45f) { FailTrick("Fell"); return; }
-            bool ok = err <= 25f;
-            CreditTrick(code, trickSpinRev, Chart[code].wake, ok);
-            trickSpinCode = null; trickSpinTarget = 0f; trickSpinRemain = 0f;
-        }
-
-        void CreditTrick(TrickCode code, bool reverse, bool wake, bool rotationOk)
-        {
-            if (tphase != TPhase.Active) return;
-            if (TrickClock <= 0f) { LogDenied(code, reverse, 0, "Out of time"); return; }
-            if (!rotationOk) { LogDenied(code, reverse, 0, "Rotation incomplete"); return; }
-            if (Chart[code].wake && !wake && !trickSpinWake)
-            {
-                // wake not airborne — 0, not surface downgrade
-                LogDenied(code, reverse, 0, "Rotation incomplete"); return;
-            }
-            string key = $"{trickPass}:{(reverse ? "R" : "")}{code}";
-            string basicKey = $"{trickPass}:{code}";
-            if (creditedKeys.Contains(key) || (!reverse && creditedKeys.Contains(basicKey)))
-            {
-                ShowTrickToast("↻ Repeat · 0", false);
-                trickLog.Add(new TrickEntry { code = (reverse ? "R" : "") + code, name = Chart[code].name, pts = 0, credited = false, reason = "Repeat", reverse = reverse, pass = trickPass });
+                if (tphase == TPhase.Armed) tphase = TPhase.Active;
+                LaunchWakePop(4.55f);
+                banner = NearWake ? "WAKE POP! · PRESS W BACKFLIP / F FRONTFLIP / 3 360" : "HOP! · CUT ACROSS WAKES FOR BIGGER AIR";
+                bannerT = 1.6f;
                 return;
             }
-            if (reverse)
+            if (trickAnimating) return;
+            if (tphase == TPhase.Armed) tphase = TPhase.Active;
+            if (tphase != TPhase.Active) return;
+
+            bool wake = NearWake;
+            switch (act)
             {
-                // reverse must follow basic in same pass
-                if (trickLastBasicKey != basicKey.Replace("R", "") && trickLastBasicKey != $"{trickPass}:{code}")
+                case "slide":
                 {
-                    // still allow if last basic was this code
-                    if (trickLastBasicKey == null || !trickLastBasicKey.EndsWith(":" + code) || Time.time - trickLastCreditT > 1.2f)
+                    float to = trickStance == TrickStance.SlideLeft ? 0f : 90f;
+                    trickStance = to > 45f ? TrickStance.SlideLeft : TrickStance.Front;
+                    StartTrickAnim(TrickCode.S, false, to - trickYaw, 0f, 0.46f);
+                    break;
+                }
+                case "spinL":
+                case "spinR":
+                {
+                    float dirSgn = act == "spinL" ? -1f : 1f;
+                    if (trickStance == TrickStance.SlideLeft || trickStance == TrickStance.SlideRight)
                     {
-                        // treat as basic instead per rules (reverse becomes basic if basic not credited)
-                        reverse = false; key = basicKey;
+                        trickStance = TrickStance.Front;
+                        StartTrickAnim(TrickCode.S, false, -trickYaw, 0f, 0.44f);
                     }
+                    else if (trickStance == TrickStance.Front)
+                    {
+                        trickStance = TrickStance.Back;
+                        if (wake) LaunchWakePop(3.9f);
+                        StartTrickAnim(wake ? TrickCode.WB : TrickCode.B, dirSgn < 0f, dirSgn * 180f, 0f, 0.56f);
+                    }
+                    else
+                    {
+                        trickStance = TrickStance.Front;
+                        if (wake) LaunchWakePop(3.9f);
+                        StartTrickAnim(wake ? TrickCode.WF : TrickCode.F, dirSgn < 0f, dirSgn * 180f, 0f, 0.56f);
+                    }
+                    break;
+                }
+                case "spin360":
+                {
+                    bool fromBack = trickStance == TrickStance.Back;
+                    if (wake) LaunchWakePop(4.45f);
+                    var code = wake ? (fromBack ? TrickCode.WBB : TrickCode.WO) : (fromBack ? TrickCode.BB : TrickCode.O);
+                    StartTrickAnim(code, false, 360f, 0f, 0.78f);
+                    break;
+                }
+                case "wake360":
+                {
+                    bool fromBack = trickStance == TrickStance.Back;
+                    LaunchWakePop(4.85f);
+                    StartTrickAnim(fromBack ? TrickCode.WBB : TrickCode.WO, false, 360f, 0f, 0.82f);
+                    break;
+                }
+                case "wake540":
+                {
+                    LaunchWakePop(5.35f);
+                    trickStance = trickStance == TrickStance.Front ? TrickStance.Back : TrickStance.Front;
+                    StartTrickAnim(TrickCode.W5B, false, 540f, 0f, 0.96f);
+                    break;
+                }
+                case "backflip":
+                {
+                    LaunchWakePop(5.65f);
+                    StartTrickAnim(TrickCode.BFL, false, 0f, -360f, 0.94f);
+                    break;
+                }
+                case "frontflip":
+                {
+                    LaunchWakePop(5.85f);
+                    StartTrickAnim(TrickCode.FFL, false, 0f, 360f, 0.98f);
+                    break;
+                }
+                case "flip180":
+                {
+                    LaunchWakePop(5.80f);
+                    trickStance = trickStance == TrickStance.Front ? TrickStance.Back : TrickStance.Front;
+                    StartTrickAnim(TrickCode.BFLB, false, 180f, -360f, 0.98f);
+                    break;
+                }
+                case "toe360":
+                {
+                    // Pro Tour toe-hold 360: rear toe strap, both arms free for balance (IWWF TO · 200)
+                    if (wake) LaunchWakePop(3.6f);
+                    StartTrickAnim(TrickCode.TO, false, 360f, 0f, 0.88f);
+                    break;
+                }
+                case "toeWakeBack":
+                {
+                    LaunchWakePop(4.6f);
+                    StartTrickAnim(TrickCode.TWB, false, -180f, 0f, 0.82f);
+                    break;
+                }
+                case "reverse":
+                {
+                    if (trickLast == null || trickLastHadRev)
+                    {
+                        banner = "DO A SPIN OR FLIP FIRST, THEN PRESS R FOR REVERSE";
+                        bannerT = 1.6f;
+                        return;
+                    }
+                    var c = trickLast.Value;
+                    float dy = (c == TrickCode.O || c == TrickCode.BB || c == TrickCode.WO || c == TrickCode.WBB) ? -360f
+                             : (c == TrickCode.W5B) ? -540f
+                             : (c == TrickCode.BFL || c == TrickCode.FFL) ? 0f
+                             : (c == TrickCode.BFLB) ? -180f : -180f;
+                    float dp = c == TrickCode.BFL ? -360f : c == TrickCode.FFL ? 360f : c == TrickCode.BFLB ? -360f : 0f;
+                    if (dp != 0f || c == TrickCode.WO || c == TrickCode.WBB || c == TrickCode.W5B || c == TrickCode.WB || c == TrickCode.WF)
+                        LaunchWakePop(dp != 0f ? 5.70f : 4.45f);
+                    if (Mathf.Abs(dy) == 180f || Mathf.Abs(dy) == 540f)
+                        trickStance = trickStance == TrickStance.Front ? TrickStance.Back : TrickStance.Front;
+                    StartTrickAnim(c, true, dy, dp, dp != 0f ? 0.96f : 0.68f);
+                    break;
                 }
             }
-            int pts = reverse ? Chart[code].rev : Chart[code].bas;
-            creditedKeys.Add(key);
-            if (!reverse) { creditedKeys.Add(basicKey); trickLastBasicKey = basicKey; }
-            trickLastCreditT = Time.time;
-            TrickScore += pts;
-            trickLog.Add(new TrickEntry { code = (reverse ? "R" : "") + code, name = Chart[code].name, pts = pts, credited = true, reason = "", reverse = reverse, pass = trickPass });
-            ShowTrickToast($"✓ Landed +{pts}", true); // b10.26 T17b/T29b: close TBD chip
-            SkiAudio.Instance?.TrickCredited(pts, false);
         }
 
-        void LogDenied(TrickCode code, bool reverse, int pts, string reason)
+        void StartTrickAnim(TrickCode c, bool rev, float deltaYaw, float deltaFlipPitch, float dur)
         {
-            trickLog.Add(new TrickEntry { code = (reverse ? "R" : "") + code, name = Chart[code].name, pts = 0, credited = false, reason = reason, reverse = reverse, pass = trickPass });
-            ShowTrickToast(string.IsNullOrEmpty(reason) ? "✕ Denied" : $"✕ Denied · {reason}", false);
+            trickAnimCode = c;
+            trickAnimRev = rev;
+            trickToeHandsFree = c == TrickCode.TO || c == TrickCode.TWB || c == TrickCode.TS || c == TrickCode.TB || c == TrickCode.TF || c == TrickCode.TBB || c == TrickCode.TWF || c == TrickCode.TWO || c == TrickCode.TWBB;
+            if (rig != null) rig.toeHandsFree125 = trickToeHandsFree;
+            trickYawStart = trickYaw;
+            trickYawGoal = trickYaw + deltaYaw;
+            trickFlipPitch = 0f;
+            trickFlipGoal = deltaFlipPitch;
+            trickAnimT = 0f;
+            trickAnimDur = dur;
+            trickAnimating = true;
+            SkiAudio.Instance?.UiConfirm();
         }
 
-        void ShowTrickToast(string msg, bool ok)
+        void CreditTrick(TrickCode c, bool rev)
         {
-            TrickToast = msg; TrickToastT = 0.9f;
-            banner = msg; bannerT = 0.9f;
-        }
-
-        void FailTrick(string reason)
-        {
-            if (trickSpinCode != null)
-                LogDenied(trickSpinCode.Value, trickSpinRev, 0, reason);
-            trickSpinRemain = 0f; trickSpinCode = null; trickSlideT = 0f;
-            SkiAudio.Instance?.TrickFall();
-            trickFallThisPass = true;
-            EndTrickPass(true, reason);
-        }
-
-        void EndTrickPass(bool fell, string why)
-        {
-            SkiAudio.Instance?.TrickSlide(false);
-            // b10.13 SFX B: final horn only on clean end — falls already play splash
-            if (!fell) SkiAudio.Instance?.TrickTimer(0f);
-            if (fell && trickPass == 1)
+            if (W3.TrickRules && !W3DeckEngine) { W3DeckStoreCredit(c, rev); return; }   // Wave 3 (w3_trick_rules) on the store deck engine: IWWF 9.15-9.22
+            string key = rev ? "R" + c : c.ToString();
+            int pts = ChartPoints(c);
+            bool repeat = !trickUsed.Add(key);
+            AccountsTrickCredited(key, repeat);   // hold item 11: trick timing in the run log
+            var seq = trickPass == 1 ? trickSeq1 : trickSeq2;
+            if (repeat)
             {
-                TrickRoundOver = true;
-                tphase = TPhase.Results; mode = Mode.Turn;
-                banner = "ROUND OVER · FALL IN PASS 1"; bannerT = 4f;
-                NoteTrickRecord();
-                SkiAudio.Instance?.TrickRunResult();
+                seq.Add($"{key}(RPT)");
+                banner = $"{(rev ? "REV " : "")}{TrickDisplayName(c)} · REPEAT (0 PTS)";
+                bannerT = 1.8f;
+            }
+            else
+            {
+                trickScore += pts;
+                if (trickPass == 1) trickPass1Score += pts; else trickPass2Score += pts;
+                seq.Add($"{key}({pts})");
+                banner = $"{(rev ? "REVERSE " : "")}{TrickDisplayName(c)}  +{pts} PTS  ·  TOTAL {trickScore}";
+                bannerT = 2.2f;
+            }
+            trickLast = c;
+            trickLastHadRev = rev;
+        }
+
+        void FinishTrickPass(bool fell)
+        {
+            trickAnimating = false;
+            trickFlipPitch = 0f; trickFlipGoal = 0f;
+            trickToeHandsFree = false; if (rig != null) { rig.toeHandsFree125 = false; rig.trickAirborne125 = false; }
+            HideTrickBuoys();
+            if (fell && W3.TrickRules) W3PendingOnFall();   // Wave 3 IWWF 9.17: a fall zeros a pending trick
+            if (fell && trickPass == 1 && !W3.TrickRules)   // Wave 3 (w3_trick_rules): IWWF 9.08, Karthik 27 Nov 2026 - Pass 1 fall ends Pass 1 only
+            {
+                trickRoundOver = true;
+                tphase = TPhase.Results;
+                mode = Mode.Turn;
+                banner = $"FALL IN PASS 1 · FINAL SCORE {trickScore} PTS";
+                bannerT = 3.5f;
+                AccountsTrickEnd(true);   // hold item 11
                 return;
             }
             if (trickPass == 1)
             {
-                // turnaround then pass 2 opposite direction
-                trickPass = 2; tphase = TPhase.Turnaround; mode = Mode.Turn; turnaround = true;
-                banner = "PASS 1 DONE · TURNAROUND · PASS 2 OPPOSITE"; bannerT = 3f;
-                // flip direction for pass 2
-                // after turnaround the boat will be on opposite course; Approach will re-arm
-                tphase = TPhase.Approach;
-                BeginSink(); // reuse sink→DWS→turn feel
+                tphase = TPhase.PassDone;
+                trickNextPassT = 1.9f;
+                banner = $"PASS 1 COMPLETE · {trickPass1Score} PTS · LINING UP PASS 2…";
+                bannerT = 2.2f;
+                if (fell) banner = "FALL · PASS 1 OVER · PASS 2 OPPOSITE";   // Wave 3 IWWF 9.08 (only reachable with w3_trick_rules)
             }
             else
             {
-                tphase = TPhase.Results; mode = Mode.Turn;
-                banner = $"TRICKS TOTAL · {TrickScore}"; bannerT = 5f;
-                NoteTrickRecord();
-                SkiAudio.Instance?.TrickRunResult();
+                tphase = TPhase.Results;
+                mode = Mode.Turn;
+                banner = $"TRICK ROUND COMPLETE · {trickScore} PTS";
+                bannerT = 4.0f;
+                AccountsTrickEnd(fell);   // hold item 11
             }
         }
 
-        /// <summary>Called from ApplyVisuals to yaw the ski/skier for trick rotation.</summary>
+        /// <summary>Poses the full #125 skier root + trick ski in 3D during Trick Mode (yaw spins, wake pop air, and 360° flips).</summary>
+        bool TrickRootPose(Vector3 face, Vector3 pyl)
+        {
+            if (mode != Mode.Trick || skier == null) return false;
+            Vector3 toBoat = pyl - skierPos; toBoat.y = 0f;
+            if (toBoat.sqrMagnitude > 1e-4f) toBoat.Normalize(); else toBoat = boatFwd;
+            Vector3 r = Vector3.Cross(Vector3.up, face);
+            // jumptrick-211: the carve lean follows the commanded edge (positive steer swings the skier left, SkierSim.Lateral), not the rope
+            // geometry, so it no longer holds the old side for ~0.3 s. Frame-rate independent (1 - exp(-dt / tau)); dt = 0 re-evaluations hold.
+            float vl211 = lastVisT < 0f ? FIXED : Mathf.Clamp(simTime - lastVisT, 0f, 0.25f);
+            float cmd211 = Mathf.Abs(trickSteer211) > 0.05f ? trickSteer211 : 0f;
+            float carve211 = Mathf.Clamp01(Mathf.Abs(skierVel.magnitude * headRate) / (0.6f * 9.81f));
+            float wantLean = trickAirY > 0.08f || cmd211 == 0f ? 0f
+                : -Mathf.Sign(cmd211) * Mathf.Lerp(TL_MIN_DEG, TL_MAX_DEG, carve211) * Mathf.Min(1f, Mathf.Abs(cmd211) / 0.5f);
+            if (trickToeHandsFree) wantLean = Mathf.Clamp(wantLean, -TL_TOE_MAX_DEG, TL_TOE_MAX_DEG);   // jumptrick-210b (b)
+            if (vl211 > 0f) leanRightDeg += (wantLean - leanRightDeg) * (1f - Mathf.Exp(-vl211 / (cmd211 == 0f ? TL_RELEASE_S : TL_ATTACK_S)));
+            if (trickToeHandsFree && vl211 > 0f)   // jumptrick-210b (b): pull a larger lean down to the toe-hold cap
+                leanRightDeg = Mathf.MoveTowards(leanRightDeg, Mathf.Clamp(leanRightDeg, -TL_TOE_MAX_DEG, TL_TOE_MAX_DEG), TL_TOE_CAP_RATE_DEG * vl211);
+
+            Quaternion baseHeading = Quaternion.LookRotation(face, Vector3.up);
+            Quaternion carveRoll = Quaternion.Euler(3f, 0f, -leanRightDeg);
+            Quaternion spinYaw = Quaternion.Euler(0f, trickYaw, 0f);
+            Quaternion aerialFlip = Mathf.Abs(trickFlipPitch) > 0.01f ? Quaternion.Euler(trickFlipPitch, 0f, 0f) : Quaternion.identity;
+
+            // Pivot aerial flips around the skier's center of mass (~0.92 m above ski) so backflips/frontflips rotate cleanly in mid-air!
+            Quaternion rot = baseHeading * carveRoll * spinYaw * aerialFlip;
+            Vector3 comLocal = new Vector3(0f, 0.92f, 0f);
+            Vector3 pos = skierPos + Vector3.up * trickAirY;
+            if (Mathf.Abs(trickFlipPitch) > 0.01f)
+            {
+                Quaternion noFlip = baseHeading * carveRoll * spinYaw;
+                pos += (noFlip * comLocal) - (rot * comLocal);
+            }
+            skier.SetPositionAndRotation(pos, rot);
+            return true;
+        }
+
         void ApplyTrickYawPose()
         {
-            if (!trickMode || skier == null) return;
-            if (tphase != TPhase.Active && tphase != TPhase.Armed && trickSlideT <= 0f && !TrickSpinning) return;
-            // extra yaw on ski root about up
-            if (ski != null)
-            {
-                var e = ski.localEulerAngles;
-                ski.localRotation = Quaternion.Euler(e.x, trickYaw, e.z);
-            }
-        }
-
-        public void CloseTrickResults()
-        {
-            if (tphase != TPhase.Results) return;
-            tphase = TPhase.Off;
-            // stay in trick mode for another round or return to title — leave gear on
+            // Keep TrickSki_V1 aligned cleanly under the skier's feet (3D spin/flip is now applied to the whole skier root in TrickRootPose!)
+            if (!trickMode || ski == null) return;
         }
 
         public string TrickResultsSummary()
         {
-            var sb = new System.Text.StringBuilder();
-            int p1 = 0, p2 = 0;
-            foreach (var e in trickLog)
-            {
-                if (e.credited) { if (e.pass == 1) p1 += e.pts; else p2 += e.pts; }
-                string mark = e.credited ? "✓" : "✕";
-                string tail = e.credited ? $" +{e.pts}" : (string.IsNullOrEmpty(e.reason) ? " 0" : $" 0 · {e.reason}");
-                if (sb.Length > 0) sb.Append('\n');
-                sb.Append($"{mark} P{e.pass} {e.code} {e.name}{tail}");
-            }
-            if (sb.Length > 0) sb.Append('\n');
-            sb.Append($"Pass 1: {p1} · Pass 2: {p2} · Total {TrickScore}");
-            if (TrickRoundOver) sb.Append(" · Round over (fall pass 1)");
-            return sb.ToString();
+            string s1 = trickSeq1.Count > 0 ? string.Join(" · ", trickSeq1) : "no scored tricks";
+            string s2 = trickRoundOver ? "not skied (Pass 1 fall)" : (trickSeq2.Count > 0 ? string.Join(" · ", trickSeq2) : "no scored tricks");
+            return $"Pass 1 ({trickPass1Score} pts): {s1}\nPass 2 ({trickPass2Score} pts): {s2}";
         }
     }
 }

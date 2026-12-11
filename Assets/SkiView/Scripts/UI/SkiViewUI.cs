@@ -51,6 +51,13 @@ namespace SkiView.UI
             if (!string.IsNullOrEmpty(text)) { var l = new Label(text); l.pickingMode = PickingMode.Ignore; b.Add(l); }
             El("sv-halo", b).pickingMode = PickingMode.Ignore; parent.Add(b); return b;
         }
+        static void SetBtnText(Button b, string txt)
+        {
+            if (b == null) return;
+            var lbl = b.Q<Label>();
+            if (lbl != null) { lbl.text = txt; b.text = ""; }
+            else b.text = txt;
+        }
 
         void Build()
         {
@@ -64,7 +71,7 @@ namespace SkiView.UI
             Lb("CAMERA", "sv-toast__label", toast).pickingMode = PickingMode.Ignore;
             toastView = Lb("HIGH CHASE", "sv-toast__view", toast); toastView.pickingMode = PickingMode.Ignore;
             var dw = El("sv-toast__dots", toast); dw.pickingMode = PickingMode.Ignore;
-            for (int i = 0; i < 4; i++) { var dd = El("sv-toast__dot", dw); dd.pickingMode = PickingMode.Ignore; dots.Add(dd); }
+            for (int i = 0; i < Cycle.Length; i++) { var dd = El("sv-toast__dot", dw); dd.pickingMode = PickingMode.Ignore; dots.Add(dd); }
             if (Application.isMobilePlatform)
             {
                 var camHit = new Button(CamPressed) { focusable = false }; camHit.AddToClassList("sv-hit"); camHit.AddToClassList("sv-hit--cam"); safe.Add(camHit);   // T5: 144 px tap area
@@ -81,7 +88,7 @@ namespace SkiView.UI
             }
             root.EnableInClassList("sv-motion-reduced", SkiViewGame.ReducedMotion);
             BuildHud19(safe);
-            BuildSettings(); BuildCredits(); BuildLicense(); BuildPause(); BuildLakes(); BuildHelp(); BuildClinic(); BuildRecords(); BuildTitle();
+            BuildSettings(); BuildCredits(); BuildLicense(); BuildPause(); BuildLakes(); BuildHelp(); BuildClinic(); BuildChallenge(); BuildTitle(); BuildAccounts();   // BuildAccounts: hold item 11
             // capture / review: ?ui=graphics|audio|controls|credits|license opens that screen (WebGL)
             string url = Application.absoluteURL ?? ""; int q = url.IndexOf("ui=");
             if (q >= 0)
@@ -95,10 +102,11 @@ namespace SkiView.UI
         }
 
         // ---------------- camera control (§8) ----------------
-        static readonly SkiViewGame.CamMode[] Cycle = { SkiViewGame.CamMode.SkierChase, SkiViewGame.CamMode.CloseChase, SkiViewGame.CamMode.FirstPerson, SkiViewGame.CamMode.Broadcast };
-        public static readonly string[] ViewNames = { "HIGH CHASE", "CLOSE CHASE", "FIRST PERSON", "BOAT CAM" };
-        public static int CycleIndex(SkiViewGame.CamMode m) => Mathf.Max(0, System.Array.IndexOf(Cycle, m));
-        public static SkiViewGame.CamMode FromCycle(int i) => Cycle[Mathf.Clamp(i, 0, 3)];
+        // 210: two player views (Close chase default, High chase) — same order as SkiViewGame.CamCycle
+        static readonly SkiViewGame.CamMode[] Cycle = SkiViewGame.CamCycle;
+        public static readonly string[] ViewNames = { "CLOSE CHASE", "HIGH CHASE" };
+        public static int CycleIndex(SkiViewGame.CamMode m) { int i = System.Array.IndexOf(Cycle, m); return i >= 0 ? i : 0; }
+        public static SkiViewGame.CamMode FromCycle(int i) => Cycle[Mathf.Clamp(i, 0, Cycle.Length - 1)];
         void CamPressed()
         {
             if (Time.unscaledTime - lastCamPress < 0.15f || game == null || MenuOpen) return;
@@ -134,11 +142,23 @@ namespace SkiView.UI
         VisualElement Menu(out VisualElement safe, string crumb, string title, System.Action back)
         {
             var m = El("sv-screen sv-menu", root); El("sv-scrim-full", m); menus.Add(m);
-            safe = El("sv-safe", m);
+            safe = El("sv-safe sv-safe--menu", m); SafeAreaRoot.Fit(safe);   // ui-206: bounded to the screen / safe area so the body can scroll
             var hd = El("sv-header", safe);
             Btn(null, "sv-btn sv-btn--icon", hd, back, "back");
             var tt = El(null, hd); Lb(crumb, "t-micro", tt); Lb(title, "t-h1", tt);
             return m;
+        }
+        /// <summary>ui-206: vertical ScrollView for menu bodies. Bounded by its plate (flex-shrink, min-height 0), elastic touch drag
+        /// (drags that start on buttons / rows still scroll), mouse wheel, and gamepad / keyboard focus scrolls the focused row into view.</summary>
+        static ScrollView MenuScroll()
+        {
+            var sv = new ScrollView(ScrollViewMode.Vertical);
+            sv.AddToClassList("sv-menu-scroll");
+            sv.style.flexShrink = 1; sv.style.minHeight = 0;
+            sv.touchScrollBehavior = ScrollView.TouchScrollBehavior.Elastic;
+            sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            sv.RegisterCallback<FocusInEvent>(e => { if (e.target is VisualElement t && t != sv && sv.contentContainer.Contains(t)) sv.ScrollTo(t); });
+            return sv;
         }
         void BuildSettings()
         {
@@ -150,7 +170,7 @@ namespace SkiView.UI
             tabBtns[tab].AddToClassList("sv-tab--on");
             Btn("CREDITS", "sv-tab", tabs, () => Open(credits), "info");
             var plate = El("sv-plate sv-plate--card sv-panel", body); El("sv-strip", plate);
-            var sv = new ScrollView(ScrollViewMode.Vertical); sv.style.flexGrow = 1; plate.Add(sv); panelBody = sv.contentContainer;
+            var sv = MenuScroll(); sv.style.flexGrow = 1; plate.Add(sv); panelBody = sv.contentContainer;
             FillPanel();
         }
         VisualElement Row(string label, string caption)
@@ -173,10 +193,10 @@ namespace SkiView.UI
             SkiViewGame.LoadCameraSettings();
             if (tab == 0)
             {
-                Seg(Row("CAMERA MOTION", "REDUCED DAMPS FIRST-PERSON ROLL AND BOAT-CAM BUZZ, SLOWER FOLLOW, LONGER BLENDS"), new[] { "FULL", "REDUCED" },
+                Seg(Row("CAMERA MOTION", "REDUCED SLOWS FOLLOW AND LENGTHENS BLENDS"), new[] { "FULL", "REDUCED" },
                     SkiViewGame.ReducedMotion ? 1 : 0, k => SkiViewGame.SaveCameraSettings(SkiViewGame.DefaultCamera, k == 1));
                 Seg(Row("QUALITY", "AUTO PICKS MOBILE ON PHONES, PC ON DESKTOP"), new[] { "MOBILE", "PC" }, Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, 1),
-                    k => QualitySettings.SetQualityLevel(Mathf.Clamp(k, 0, QualitySettings.names.Length - 1), true));
+                    k => { QualitySettings.SetQualityLevel(Mathf.Clamp(k, 0, QualitySettings.names.Length - 1), true); SkiViewResolution.ReassertLevel(); });   // r12 pclow: index 1 on Standalone is PCLow once the level exists
                 // T6: presets on top of the platform tier (High = the current look); both persist between sessions
                 Seg(Row("PRESET", "LOW AND MED LOWER REFLECTION RESOLUTION, FAR-TREE DENSITY AND SPRAY · TREES UPDATE ON THE NEXT LAKE LOAD"), new[] { "LOW", "MED", "HIGH" },
                     (int)SkiViewQuality.Current, k => SkiViewQuality.SetPreset((SkiViewQuality.Preset)k));
@@ -192,9 +212,10 @@ namespace SkiView.UI
             else
             {
                 int cur = SkiViewGame.DefaultCamera >= 0 ? CycleIndex((SkiViewGame.CamMode)SkiViewGame.DefaultCamera) : 0;
-                Seg(Row("DEFAULT CAMERA", "EVERY RUN STARTS IN THIS VIEW; CAM CHANGES IT FOR THE CURRENT RUN ONLY"), new[] { "HIGH CHASE", "CLOSE CHASE", "FIRST PERSON", "BOAT CAM" },
+                Seg(Row("DEFAULT CAMERA", "EVERY RUN STARTS IN THIS VIEW; CAM CHANGES IT FOR THE CURRENT RUN ONLY"), ViewNames,
                     cur, k => SkiViewGame.SaveCameraSettings((int)FromCycle(k), SkiViewGame.ReducedMotion));
                 Seg(Row("SPEED UNITS", "HUD, PAUSE, RESULTS AND THE JUMP DISTANCE"), new[] { "MPH", "KM/H" }, SkiViewUI.Kmh ? 1 : 0, k => { PlayerPrefs.SetInt(UNITS_PREF, k); PlayerPrefs.Save(); });   // T25
+                Seg(Row("HAPTICS", "TACTILE PULSES ON WAKE CROSSINGS, ROPE SNAP, BUOYS AND LANDINGS"), new[] { "OFF", "ON" }, SkiHaptics.Enabled ? 1 : 0, k => SkiHaptics.SetEnabled(k == 1));
                 Seg(Row("JUMP TIMING BAR", "CUT AND POP WINDOWS ON A JUMP RUN"), new[] { "OFF", "ON" }, JumpBar ? 1 : 0, k => { PlayerPrefs.SetInt(JUMPBAR_PREF, k); PlayerPrefs.Save(); });   // T26
                 Seg(Row("TOURNAMENT JUMP BUOYS", "ALL 13 JUMP-COURSE BUOYS (OFF: TIMING PAIRS + 180 M MARKER)"), new[] { "OFF", "ON" }, SkiViewGame.TournamentJumpBuoys ? 1 : 0, k => { PlayerPrefs.SetInt(SkiViewGame.TOURN_JUMP_PREF, k); PlayerPrefs.Save(); });
                 if (!Application.isMobilePlatform) Seg(Row("KEY HINTS", "THE KEY STRIP ALONG THE BOTTOM OF THE SCREEN (DESKTOP)"), new[] { "OFF", "ON" }, Hints ? 1 : 0, k => { PlayerPrefs.SetInt(HINTS_PREF, k); PlayerPrefs.Save(); });
@@ -202,7 +223,6 @@ namespace SkiView.UI
                 foreach (var k in new[] { "C", "RB", "CAM BUTTON" }) Lb(k, "sv-key", keys);
                 var st = Row("STEER", null); var k2 = El("sv-seg", st); Key(k2, "A"); Key(k2, "D"); Key(k2, null, "arrow-left"); Key(k2, null, "arrow-right"); Lb("HOLD LEFT / RIGHT HALF", "sv-key", k2);
                 var tp = Row("ACTION / SKIP TURN", null); var k3 = El("sv-seg", tp); foreach (var k in new[] { "SPACE", "TAP", "CLICK" }) Lb(k, "sv-key", k3);
-                var ld = Row("LOOK DOWN (FIRST PERSON)", null); var k4 = El("sv-seg", ld); Key(k4, "S"); Key(k4, null, "arrow-down");
                 var hp = Row("CONTROLS HELP", "EVERY INPUT ON TOUCH, KEYBOARD AND MOUSE"); Btn("OPEN", "sv-btn sv-btn--sm", hp, () => Open(help), "controls");
                 var rt = Row("REPLAY TUTORIAL", null); Btn("REPLAY", "sv-btn sv-btn--sm", rt, () => { CloseMenus(); StartTutorial(0); }, "retry");
             }
@@ -223,7 +243,7 @@ namespace SkiView.UI
         {
             credits = Menu(out var safe, "OPTIONS", "CREDITS", () => Open(settings));
             var plate = El("sv-plate sv-plate--card sv-panel", safe); plate.style.flexGrow = 1; El("sv-strip", plate);
-            var sv = new ScrollView(ScrollViewMode.Vertical); sv.style.flexGrow = 1; plate.Add(sv); var c = sv.contentContainer;
+            var sv = MenuScroll(); sv.style.flexGrow = 1; plate.Add(sv); var c = sv.contentContainer;
             void H(string t) => Lb(t, "sv-credits-h", c);
             void T(string t) => Lb(t, "sv-credits-text", c);
             H(SkiViewBranding.Title); T("A game by SWLM Software"); T("\u00a9 2026 SWLM Holdings Inc. All rights reserved.");
@@ -241,7 +261,7 @@ namespace SkiView.UI
         {
             license = Menu(out var safe, "CREDITS", "FONT LICENSE", () => Open(credits));
             var plate = El("sv-plate sv-plate--card sv-panel", safe); plate.style.flexGrow = 1;
-            var sv = new ScrollView(ScrollViewMode.Vertical); sv.style.flexGrow = 1; plate.Add(sv);
+            var sv = MenuScroll(); sv.style.flexGrow = 1; plate.Add(sv);
             var ta = Resources.Load<TextAsset>("SkiViewUI/OFL-Barlow");
             var l = new Label(ta != null ? ta.text : "OFL-Barlow.txt missing"); l.AddToClassList("sv-credits-text"); l.style.fontSize = 20; sv.Add(l);
         }
@@ -253,7 +273,7 @@ namespace SkiView.UI
         {
             if (!MenuOpen) { timeScale0 = Time.timeScale; Time.timeScale = 0f; }
             foreach (var x in menus) x?.EnableInClassList("sv-menu--open", x == m);
-            if (m == lakes) RefreshLakes(true); if (m == pause) RefreshPause(); if (m == recordsMenu) FillRecords();
+            if (m == lakes) RefreshLakes(true); if (m == pause) RefreshPause();
             if (m == settings) { FillPanel(); int i = 0; settings.Query<Button>(className: "sv-tab").ForEach(b => { if (i < 3) b.EnableInClassList("sv-tab--on", i == tab); i++; }); }
             SetHudVisible(false);
         }

@@ -19,6 +19,9 @@ namespace SkiView
         public Camera source;
         public float waterY = 0f, clipOffset = 0.05f;
         [Range(0.1f, 1f)] public float resolutionScale = 0.5f, mobileResolutionScale = 0.25f;
+        [Tooltip("6e (Colin, Karthik-approved 20 Nov 2026): desktop-standalone planar supersample, replaces the tier scale on Windows/macOS/Linux players " +
+                 "(W2 stair-step 5.33 px -> 0.89 px at 2560). 0 = old behaviour. Mobile and WebGL are never affected.")]
+        public float desktopSupersample = 1.5f;
         public LayerMask reflectLayers = ~(1 << 4);
         public float farClip = 1600f;
         [Tooltip("Manual vertical flip of the reflection lookup, for on-device checks if a GLES/Vulkan/Metal device shows the mirror upside down. " +
@@ -42,12 +45,17 @@ namespace SkiView
             if (source == null) return;
             // pass 17: desktop browsers (WebGL) get the half-res reflection; quarter res only on phones (WebGL at 1/4 read blocky)
             float sc = Application.isMobilePlatform ? mobileResolutionScale : (Application.platform == RuntimePlatform.WebGLPlayer ? Mathf.Max(0.5f, resolutionScale) : (IsMobileTier ? mobileResolutionScale : resolutionScale));
+            if (desktopSupersample > 0f && !Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer) sc = desktopSupersample;   // 6e W2
             sc *= SkiViewQuality.ReflectionScale;   // T6: Low 0.5x, Med 0.75x, High 1x of the tier scale
             int w = Mathf.Max(64, (int)(source.pixelWidth * sc)), h = Mathf.Max(64, (int)(source.pixelHeight * sc));
-            if (rt == null || rt.width != w || rt.height != h)
+            // code-audit (PR #2 finding): HDR only on High and only where the GPU can render to it (WebGL2 without
+            // EXT_color_buffer_float / older GLES fail DefaultHDR -> black mirror); Low/Med use LDR ARGB32 + 16-bit depth
+            bool hdr = SkiViewQuality.Current == SkiViewQuality.Preset.High && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.DefaultHDR);
+            var fmt = hdr ? RenderTextureFormat.DefaultHDR : RenderTextureFormat.Default; int depth = hdr ? 24 : 16;
+            if (rt == null || rt.width != w || rt.height != h || rt.format != fmt || rt.depth != depth)
             {
                 if (rt != null) { rt.Release(); DestroyImmediate(rt); }
-                rt = new RenderTexture(w, h, 24, RenderTextureFormat.DefaultHDR) { name = "PlanarReflection", useMipMap = false, antiAliasing = 1, hideFlags = HideFlags.DontSave };
+                rt = new RenderTexture(w, h, depth, fmt) { name = "PlanarReflection", useMipMap = false, antiAliasing = 1, hideFlags = HideFlags.DontSave };
                 rt.Create();
             }
             if (reflCam == null)
@@ -67,7 +75,7 @@ namespace SkiView
             if (reflCam == null || source == null) return;
             reflCam.CopyFrom(source);
             reflCam.enabled = false; reflCam.targetTexture = rt; reflCam.cullingMask = reflectLayers & ~((1 << NO_REFLECT_LAYER) | (1 << FP_LAYER)); reflCam.farClipPlane = farClip;
-            reflCam.allowMSAA = false; reflCam.allowHDR = true; reflCam.depth = source.depth - 10;
+            reflCam.allowMSAA = false; reflCam.allowHDR = rt != null && rt.format == RenderTextureFormat.DefaultHDR; reflCam.depth = source.depth - 10;
             Transform s = source.transform;
             Vector3 p = s.position; p.y = 2f * waterY - p.y;
             Vector3 f = s.forward; f.y = -f.y; Vector3 u = s.up; u.y = -u.y;
@@ -99,6 +107,8 @@ namespace SkiView
             // play mode: once per frame after the game camera has moved (execution order 1000), outside the render loop
             if (!Application.isPlaying) return;
             if (!SkiViewQuality.Reflections) { Shader.SetGlobalFloat(ID_On, 0f); return; }   // T6: water-reflections switch (persisted)
+            // r6 / PR #2: half-rate planar on Low/Med only (High keeps full-rate HDR). WebGL High keeps DefaultHDR via Ensure().
+            if (SkiViewQuality.Current != SkiViewQuality.Preset.High && (Time.frameCount & 1) == 1) return;
             RenderNow();
         }
     }

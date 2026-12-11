@@ -4,9 +4,19 @@
     <type fullname="SkiView.BoatPath" preserve="all" />
     <type fullname="SkiView.LakeDetail" preserve="all" />
     <type fullname="SkiView.PlanarReflection" preserve="all" />
+    <type fullname="SkiView.PonytailSpring125" preserve="all" />
+    <type fullname="SkiView.SkierClavicleDrive" preserve="all" />
+    <type fullname="SkiView.SkierCorrectiveShapes" preserve="all" />
+    <type fullname="SkiView.SkierElbowWeightFix" preserve="all" />
+    <type fullname="SkiView.SkierForearmTwist" preserve="all" />
+    <type fullname="SkiView.SkierHandleGrip" preserve="all" />
+    <type fullname="SkiView.SkierHeadClip" preserve="all" />
     <type fullname="SkiView.SkierRig" preserve="all" />
+    <type fullname="SkiView.SkierShoulderWeightFix" preserve="all" />
     <type fullname="SkiView.SkiSpray" preserve="all" />
     <type fullname="SkiView.SkiViewGame" preserve="all" />
+    <type fullname="SkiView.SkierCorrectiveShapes/Range2" preserve="nothing" serialized="true" />
+    <type fullname="SkiView.SkierPoses" preserve="nothing" serialized="true" />
     <type fullname="SkiView.SkierSim" preserve="nothing" serialized="true" />
   </assembly>
   <assembly fullname="Unity.Addressables, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null" preserve="all">

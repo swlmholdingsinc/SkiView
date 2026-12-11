@@ -6,13 +6,16 @@ namespace SkiView
     public partial class SkiViewGame
     {
         public const string SKI_PREF = "sv.setup.ski", BIND_PREF = "sv.setup.binding", ROPE_PREF = "sv.setup.rope", MPH_PREF = "sv.setup.mph";
-        public const string JUMP_KMH_PREF = "sv.setup.jump.kmh", JUMP_RAMP_PREF = "sv.setup.jump.ramp";
+        public const string JUMP_KMH_PREF = "sv.setup.jump.kmh", JUMP_RAMP_PREF = "sv.setup.jump.ramp", JUMP_SKI_PREF = "sv.setup.jump.ski";
+        public static readonly string[] JUMP_SKI_NAMES = { "Flight Red 88", "Aero Carbon Gold", "Cobalt Pro 88", "Heritage Ash", "Arctic White", "Stealth Titanium" };
+        public static int SetupJumpSki => Mathf.Clamp(PlayerPrefs.GetInt(JUMP_SKI_PREF, 0), 0, JUMP_SKI_NAMES.Length - 1);
+        public static void SaveJumpSki(int k) { PlayerPrefs.SetInt(JUMP_SKI_PREF, Mathf.Clamp(k,0,5)); PlayerPrefs.Save(); }
         /// <summary>T15/T31 Jump Phase A boat speeds (km/h).</summary>
-        public static readonly float[] JUMP_KMH = { 45f, 48f, 51f, 54f, 57f };
+        public static readonly float[] JUMP_KMH = { 45f, 48f, 51f, 54f, 57.9f };
         public static readonly string[] JUMP_KMH_LABEL = {
-            "45 km/h\n28.0 mph", "48 km/h\n29.8 mph", "51 km/h\n31.7 mph", "54 km/h\n33.6 mph", "57 km/h\n35.4 mph"
+            "45 km/h\n28.0 mph", "48 km/h\n29.8 mph", "51 km/h\n31.7 mph", "54 km/h\n33.6 mph", "57.9 km/h\n36.0 mph"
         };
-        /// <summary>T15/T31 ramp heights (m). Default 1.65. Women grey 1.80 deferred (T31 out of scope).</summary>
+        /// <summary>T15/T31 ramp heights (m). Default 1.65. Open Women capped at 1.65 by JUMP_DIVISIONS (RunAssist.cs).</summary>
         public static readonly float[] JUMP_RAMP_M = { 1.50f, 1.65f, 1.80f };
         public static readonly string[] JUMP_RAMP_LABEL = { "1.50 m", "1.65 m", "1.80 m" };
         /// <summary>b10.13 V3 colourways (Green default). Plain Title Case per T28. Preview: Resources/SkiViewUI/Skis/ski_N.png (+ ski_N_db.png for double boot).</summary>
@@ -31,7 +34,10 @@ namespace SkiView
         public static int SetupSki => Mathf.Clamp(PlayerPrefs.GetInt(SKI_PREF, 0), 0, SKI_NAMES.Length - 1);
         public static int SetupBinding => Mathf.Clamp(PlayerPrefs.GetInt(BIND_PREF, 0), 0, BIND_NAMES.Length - 1);
         public static int SetupRope => Mathf.Clamp(PlayerPrefs.GetInt(ROPE_PREF, 0), 0, SETUP_ROPES - 1);
-        public static int SetupMph => PlayerPrefs.GetInt(MPH_PREF, 34) == 36 ? 36 : 34;
+        /// <summary>Slalom boat speed: 34 or 36 mph only. No saved choice = division default (Open Men 36 mph / 58 km/h, Open Women 34 mph / 55 km/h).</summary>
+        public static int SetupMph => PlayerPrefs.HasKey(MPH_PREF) ? (PlayerPrefs.GetInt(MPH_PREF, 36) == 36 ? 36 : 34) : DivisionSlalomMph(SetupAthleteFemale);
+        public static int DivisionSlalomMph(bool female) => female ? 34 : 36;
+        public static bool SetupAthleteFemale { get { int i = PlayerPrefs.GetInt("SkiView_AthleteIdx", 0); return i >= 0 && i < Athletes.Length && Athletes[i].female; } }
         public static int SetupJumpKmhIdx
         {
             get
@@ -76,6 +82,7 @@ namespace SkiView
 
         public void ApplySetup()
         {
+            if (ChallengeActive) { runMph = 36; ApplySki(SetupSki); if (AthleteIdx >= 0) SetAthlete(AthleteIdx); return; }
             runMph = SetupMph;
             if (trickMode)
             {
@@ -83,24 +90,44 @@ namespace SkiView
                 trickRopeM = TRICK_ROPE_M[SetupTrickRopeIdx];
                 if (sim != null) { sim.ropeM = trickRopeM; ropeTarget = trickRopeM; }
                 ApplyTrickSki(true);
+                if (AthleteIdx >= 0) SetAthlete(AthleteIdx);
                 return;
             }
             if (jumpMode)
             {
-                jumpBoatKmh = JUMP_KMH[SetupJumpKmhIdx];
-                rampHeight = JUMP_RAMP_M[SetupJumpRampIdx];
+                bool female = AthleteIdx >= 0 && Athletes[AthleteIdx].female;
+                jumpBoatKmh = DivisionJumpKmh(female, SetupJumpKmhIdx);      // skis-runsetup: JUMP_DIVISIONS table (RunAssist.cs)
+                rampHeight = DivisionRampM(female, SetupJumpRampIdx);         // Open Women ramp capped at 1.65 m
+                FixRampVisualHeight();   // jump-control v2: ramp visuals follow the chosen ramp height
                 jumpRopeM = 23f;
                 if (sim != null) { sim.ropeM = jumpRopeM; ropeTarget = jumpRopeM; }
-                ApplySki(SetupSki);
+                ApplyJumpSkis();
                 JumpGeometry();
                 ResetJumpRound();
+                if (AthleteIdx >= 0) SetAthlete(AthleteIdx);
                 return;
             }
-            if (sim != null) { sim.ropeIndex = SetupRope; sim.ropeM = SkierSim.ROPE_M[sim.ropeIndex]; ropeTarget = sim.ropeM; }
+            if (sim != null) { sim.ropeIndex = SetupRope; sim.ropeM = SkierSim.ROPE_M[sim.ropeIndex]; ropeTarget = sim.ropeM; ApplyRopeColor(sim.ropeIndex); }
             ApplySki(SetupSki);
+            // r5b: re-assert athlete so ?skier=female survives ApplySetup ski swaps
+            if (AthleteIdx >= 0) SetAthlete(AthleteIdx);
         }
 
         static readonly string[] KIT_SKI = { "SkiBody", "Fin", "FinWing", "FinBlock" };
+
+        /// <summary>211/210 root cause for Scott's "regardless of what color ski you choose ... it always gives you the green ski".
+        /// The colourway loops skipped every renderer with a SkiSpray in its parents, to leave the spray alone. But
+        /// SkiSpray.Create adds the component to the ski root itself, so every ski mesh was skipped and the scene-baked
+        /// green top sheet stayed on. Spray is particle / trail geometry, so skip only that.</summary>
+        static bool SprayPart211(Renderer r) => r == null || r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer || r.GetComponent<ParticleSystem>() != null;
+
+        /// <summary>Save the slalom ski + binding as soon as they are picked (Back used to throw the pick away, and QUICK START then used the old ski).</summary>
+        public static void SaveSkiChoice(int ski, int binding)
+        {
+            PlayerPrefs.SetInt(SKI_PREF, Mathf.Clamp(ski, 0, SKI_NAMES.Length - 1));
+            PlayerPrefs.SetInt(BIND_PREF, Mathf.Clamp(binding, 0, BIND_NAMES.Length - 1));
+            PlayerPrefs.Save();
+        }
         public void ApplySki(int k) { if (ski != null) ApplySkiTo(ski, k, SetupBinding); }
 
         /// <summary>Show V3 colourway k + binding b on a kit ski root. Prefabs from Resources/Skis/SlalomSki_V3_*.</summary>
@@ -129,12 +156,15 @@ namespace SkiView
                 v3 = Object.Instantiate(pf, skiT, false).transform; v3.name = want;
                 v3.localPosition = new Vector3(0, 0, 0.671f); v3.localRotation = Quaternion.identity;
             }
+            AlignSkiV3207(v3);   // 207 (Scott 6:10 PM "legs look grey... just the ski"): the ski stood up along his legs
             string colour = SKI_IDS[k];
             var alb = Resources.Load<Texture2D>("Skis/V3/" + colour + "_albedo");
             var nrm = Resources.Load<Texture2D>("Skis/V3/" + colour + "_normal");
             var ms = Resources.Load<Texture2D>("Skis/V3/" + colour + "_metallic_smoothness");
             foreach (var r in v3.GetComponentsInChildren<Renderer>(true))
             {
+                if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                if (SprayPart211(r)) continue;   // 210: was GetComponentInParent<SkiSpray>() — SkiSpray sits on the ski root, so it skipped the whole ski
                 var mats = r.sharedMaterials; bool ch = false;
                 for (int i = 0; i < mats.Length; i++)
                 {
@@ -146,17 +176,21 @@ namespace SkiView
                     var key = r.GetInstanceID() + ":" + i;
                     if (!skinByKey.TryGetValue(key, out var sm) || sm == null)
                     {
-                        sm = new Material(m) { name = bn + "_rt" };
+                        var coat = Resources.Load<Material>("Materials125/ClearCoatSki125");
+                        sm = coat != null ? new Material(coat) { name = bn + "_rt_coat" } : new Material(m) { name = bn + "_rt" };
                         skinByKey[key] = sm;
                     }
                     if (alb != null) sm.SetTexture("_BaseMap", alb);
                     sm.SetColor("_BaseColor", Color.white);
-                    if (nrm != null) { sm.SetTexture("_BumpMap", nrm); sm.EnableKeyword("_NORMALMAP"); sm.SetFloat("_BumpScale", 1f); }
+                    if (nrm != null) { sm.SetTexture("_BumpMap", nrm); if (sm.HasProperty("_BumpScale")) sm.SetFloat("_BumpScale", 1f); else sm.EnableKeyword("_NORMALMAP"); }
                     if (ms != null)
                     {
                         sm.SetTexture("_MetallicGlossMap", ms);
+                        if (sm.HasProperty("_Smoothness")) sm.SetFloat("_Smoothness", 0.88f);
+                        if (sm.HasProperty("_Metallic")) sm.SetFloat("_Metallic", 0.65f);
+                        if (sm.HasProperty("_ClearCoat")) sm.SetFloat("_ClearCoat", 1f);
+                        if (sm.HasProperty("_ClearCoatRoughness")) sm.SetFloat("_ClearCoatRoughness", 0.055f);
                         sm.EnableKeyword("_METALLICSPECGLOSSMAP");
-                        sm.SetFloat("_Smoothness", 1f); sm.SetFloat("_Metallic", 1f);
                     }
                     mats[i] = sm; ch = true;
                 }
@@ -172,6 +206,46 @@ namespace SkiView
             var spray = skiT.GetComponentInChildren<SkiSpray>(true);
             var em = FindDeep(v3, "SprayEmitter");
             if (em != null && spray != null) spray.tailZ = skiT.InverseTransformPoint(em.position).z;
+            // Re-seat kit boot IK after AlignSkiV3207 so the front foot is in the binding (see SkierRig.AlignKitBootsToV3).
+            var skier = skiT.parent;
+            var boots = skier != null ? skier.GetComponentInChildren<SkierRig>(true) : null;
+            if (boots != null) boots.AlignKitBootsToV3();
+        }
+
+        /// <summary>207 root-cause fix for the "grey legs / no legs, just the ski" look. Since r6b21 the SlalomSki_V3 prefabs carry the
+        /// FBX axis conversion (+90 deg X) on their ROOT, with the ski mesh long axis on local Y. ApplySkiTo (and the lake builder)
+        /// forced that root to Quaternion.identity, so the 1.7 m ski stood up along the body (QA log: long-axis elevation 80 deg
+        /// upright, 46 deg at the ball) and hid both legs from the chase cameras. This lays the V3 ski flat from its own geometry,
+        /// whatever the import: mesh long axis -> ski forward (tail = the FinTip / SprayEmitter end), thinnest axis -> up (bindings
+        /// side). Identity when the ski is already flat, so a correct prefab or scene copy is left as it is.</summary>
+        static void AlignSkiV3207(Transform v3)
+        {
+            if (v3 == null) return;
+            MeshFilter body = null;
+            foreach (var mf in v3.GetComponentsInChildren<MeshFilter>(true))
+                if (mf.sharedMesh != null && mf.name.StartsWith("SkiV3_LOD") && (body == null || string.CompareOrdinal(mf.name, body.name) < 0)) body = mf;
+            if (body == null) return;
+            Vector3 e = body.sharedMesh.bounds.size;
+            Vector3 aL = e.x >= e.y && e.x >= e.z ? Vector3.right : e.y >= e.z ? Vector3.up : Vector3.forward;
+            Vector3 aT = e.x <= e.y && e.x <= e.z ? Vector3.right : e.y <= e.z ? Vector3.up : Vector3.forward;
+            if (aL == aT) return;
+            // directions and points in the v3 root's own frame (independent of the root rotation being fixed)
+            Vector3 dL = v3.InverseTransformDirection(body.transform.TransformDirection(aL)).normalized;
+            Vector3 dT = v3.InverseTransformDirection(body.transform.TransformDirection(aT)).normalized;
+            Vector3 c = v3.InverseTransformPoint(body.transform.TransformPoint(body.sharedMesh.bounds.center));
+            var tail = FindDeep(v3, "FinTip") ?? FindDeep(v3, "SprayEmitter");
+            if (tail != null && Vector3.Dot(v3.InverseTransformPoint(tail.position) - c, dL) > 0f) dL = -dL;   // the tip points forward
+            Transform bind = null; foreach (var r in v3.GetComponentsInChildren<Renderer>(true)) if (r.name.StartsWith("BindingsV3_LOD")) { bind = r.transform; break; }
+            if (bind != null)
+            {
+                var bmf = bind.GetComponent<MeshFilter>();
+                Vector3 bc = bmf != null && bmf.sharedMesh != null ? v3.InverseTransformPoint(bind.TransformPoint(bmf.sharedMesh.bounds.center)) : c;
+                if (Vector3.Dot(bc - c, dT) < 0f) dT = -dT;   // bindings on top
+            }
+            dT = Vector3.ProjectOnPlane(dT, dL).normalized; if (dT.sqrMagnitude < 0.5f) return;
+            var fix = Quaternion.Inverse(Quaternion.LookRotation(dL, dT));
+            if (Quaternion.Angle(v3.localRotation, fix) > 1f) Debug.Log($"[SkiView] 207 ski V3 laid flat: {v3.name} root {v3.localEulerAngles} -> {fix.eulerAngles} (mesh long axis {aL}, thin {aT})");
+            v3.localRotation = fix;
         }
 
         static Transform FindDeep(Transform t, string name)
@@ -183,5 +257,76 @@ namespace SkiView
 
         static readonly System.Collections.Generic.Dictionary<Renderer, Material> skinOrig = new System.Collections.Generic.Dictionary<Renderer, Material>();
         static readonly System.Collections.Generic.Dictionary<string, Material> skinByKey = new System.Collections.Generic.Dictionary<string, Material>();
+
+        public void ApplyJumpSkis()
+        {
+            int k = SetupJumpSki;
+            var alb = Resources.Load<Texture2D>("Skis/JumpV2/jump_" + k + "_albedo");
+            var nrm = Resources.Load<Texture2D>("Skis/JumpV2/jump_" + k + "_normal");
+            var ms = Resources.Load<Texture2D>("Skis/JumpV2/jump_" + k + "_ms");
+            foreach (var skiT in new[] { jumpSkiL, jumpSkiR })
+            {
+                if (skiT == null) continue;
+                skiT.gameObject.SetActive(true);
+                foreach (var r in skiT.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                    if (SprayPart211(r)) continue;   // 210: jump skis carry their own SkiSpray on the ski root
+                    string rn = r.name.ToLowerInvariant();
+                    if (rn.Contains("boot") || rn.Contains("bind") || rn.Contains("strap")) continue;
+                    var mats = r.materials;
+                    var coat = Resources.Load<Material>("Materials125/ClearCoatSki125");
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        var m = mats[i]; if (m == null) continue;
+                        if (coat != null && (m.shader == null || m.shader.name != "SkiView/ClearCoatSki"))
+                            m = new Material(coat) { name = m.name + "_coat" };
+                        if (alb != null) m.SetTexture("_BaseMap", alb);
+                        m.SetColor("_BaseColor", Color.white);
+                        if (nrm != null) { m.SetTexture("_BumpMap", nrm); if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1f); else m.EnableKeyword("_NORMALMAP"); }
+                        if (ms != null) {
+                            m.SetTexture("_MetallicGlossMap", ms);
+                            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.88f);
+                            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.65f);
+                            if (m.HasProperty("_ClearCoat")) m.SetFloat("_ClearCoat", 1f);
+                            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                        }
+                        mats[i] = m;
+                    }
+                    r.materials = mats;
+                }
+            }
+            // Hide slalom ski while jumping
+            if (ski != null)
+            {
+                foreach (var n in new[] { "SkiBody", "Fin", "FinWing", "FinBlock", "SlalomSki_V2", "SlalomSki_V3_ToePlate", "SlalomSki_V3_DoubleBoot", "TrickSki_V1" })
+                { var x = ski.Find(n); if (x != null) x.gameObject.SetActive(false); }
+            }
+        }
+
+        public void CycleCurrentModeSki()
+        {
+            if (trickMode)
+            {
+                int k = (SetupTrickSki + 1) % TRICK_SKI_NAMES.Length;
+                SaveTrickSkiSetup(k, SetupTrickBind);
+                ApplyTrickSki(true);
+                banner = "TRICK SKI: " + TRICK_SKI_NAMES[k].ToUpperInvariant(); bannerT = 1.8f;
+            }
+            else if (jumpMode)
+            {
+                int k = (SetupJumpSki + 1) % JUMP_SKI_NAMES.Length;
+                SaveJumpSki(k);
+                ApplyJumpSkis();
+                banner = "JUMPERS: " + JUMP_SKI_NAMES[k].ToUpperInvariant(); bannerT = 1.8f;
+            }
+            else
+            {
+                int k = (SetupSki + 1) % SKI_NAMES.Length;
+                SaveSetup(k, SetupBinding, SetupRope, SetupMph);
+                ApplySki(k);
+                banner = "SLALOM SKI: " + SKI_NAMES[k].ToUpperInvariant(); bannerT = 1.8f;
+            }
+        }
     }
 }

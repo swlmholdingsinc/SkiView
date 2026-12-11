@@ -271,7 +271,7 @@ public static partial class SkiViewBuilder
     }
 
     // ---------- pass 13: jump gear (two jump skis + helmet), inactive until jump mode ----------
-    const float JSKI_L = 2.03f, JSKI_ANKLE = 0.95f;   // 80 in jump skis (max width <= 30% of length: ours ~21 cm); ankle ~0.95 m from the tail
+    const float JSKI_L = SkiViewGame.JUMP_SKI_LEN, JSKI_ANKLE = SkiViewGame.JUMP_HEEL_FROM_TAIL + SkiViewGame.FRONT_ANKLE_MINUS_HEEL;   // 80 in jump skis (max width <= 30% of length: ours ~21 cm); ankle ~0.95 m from the tail
 
 
     static Transform FindChildDeep(Transform t, string name)
@@ -324,7 +324,7 @@ public static partial class SkiViewBuilder
         game.jumpSkiL = l; game.jumpSkiR = r;
         game.jumpSprayL = l.GetComponentInChildren<SkiSpray>(true); game.jumpSprayR = r.GetComponentInChildren<SkiSpray>(true);
         game.jumpSkiAnkleZ = Mathf.Abs(ankleZ) > 0.05f ? Mathf.Abs(ankleZ) : 0.85f;
-        game.jumpStanceHalf = 0.15f; // stance 0.30 m
+        game.jumpStanceHalf = SkiViewGame.JUMP_STANCE_HALF; // stance 0.30 m (shared constant, #125)
         // helmet (same as procedural path)
         var anim = game.rig != null ? game.rig.animator : null;
         var head = anim != null ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
@@ -364,7 +364,12 @@ public static partial class SkiViewBuilder
         var lip = FindChildDeep(inst.transform, "LipCentre");
         if (lip != null)
         {
+            // jump-control-20261110: the JumpRamp root is the waterline point under the lip (the procedural TopEdgeCap sits at +1.738,
+            // SkiViewGame.JumpGeometry zeroes the root's y and puts the physics lip rampHeight above it). Aligning LipCentre itself to the
+            // root sank the whole Ramp_V1 by 1.74675 m. Align in x/z on the lip, in y on the prefab's waterline origin.
+            var origin = FindChildDeep(inst.transform, "Origin_WaterlineBelowLip");
             Vector3 delta = lip.position - rampRoot.position;
+            delta.y = (origin != null ? origin.position.y : lip.position.y - lip.localPosition.y) - rampRoot.position.y;
             inst.transform.position -= delta;
         }
         foreach (var tr in inst.GetComponentsInChildren<Transform>(true))

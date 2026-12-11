@@ -2,24 +2,30 @@ using UnityEngine;
 
 namespace SkiView
 {
-    /// <summary>b10.7/b10.25 turnaround after a COMPLETED (clean) pass (Scott Oct 23): 1) boat reaches the MOUTH of the turn island still approaching,
-    /// 2) skier pulls out wide to the TREE side while the boat HOLDS at the mouth, 3) lets go and floats, 4) boat idles a tree-side
-    /// circle in open water (never into the island / beach) while SAME LENGTH / SHORTEN, 5) deep-water start from float (no teleport),
-    /// 6) boat tows him round the island in the channel into the next pass the other way. Spin-turn lakes
-    /// and jump mode keep their own turn; a missed / failed pass keeps the normal fall and restart.</summary>
+    /// <summary>207 (Scott Nov 10 6:09 PM): after a completed pass the skier pulls out wide toward the trees, settles in the water
+    /// HOLDING THE HANDLE, the rope shortens (SHORTEN is the default; SAME stays on the choice card), deep-water start, and the boat
+    /// tows him round its baked turn loop (round the island where there is one) into the next pass. The boat never leaves its baked
+    /// deep-water path and nothing teleports. The b9.1a let-go / boat-circles-alone loop below (phases 3/4) is retired.
+    /// Older notes: C (Scott Nov 10) turnaround after a COMPLETED (clean) pass, all lakes: 1) towed on past the exit gate, the skier starts
+    /// a side pull-out at the end pre-gate (the normal drop point), always to the side the boat's turn loop bends toward,
+    /// 2) lets go at dropPullOutM off the line (or dropPullOutMaxS, or before dry ground) and floats while SAME LENGTH / SHORTEN,
+    /// 3) the boat never stops or jumps: it drives its own baked loop (round the turn island where there is one) and comes back
+    /// down the inbound leg past him, 4) slack out, deep-water start, next pass the other way. Jump and tricks keep their own turn;
+    /// a missed / failed pass keeps the normal fall and restart. (Replaces b10.7/b10.25: mouth wait, boatS rewind / advance
+    /// teleports up to 120-150 m, boat frozen at the mouth, idle circle.)</summary>
     public partial class SkiViewGame
     {
         [Header("b9.1a drop turnaround")] public bool dropTurnaround = true;
-        public float dropCircleMinR = 12f, dropIdleSpeed = 4.5f, dropPullOutM = 9f, dropPassAbeamM = 10f, dropSlackS = 1.6f, dropChoiceAtS = 3f;   // James turnaround spec (estimates tuned short)
-        int dropPh;                  // 0 none, 1 pull-out, 2 floating while the boat circles, 3 boat back, waiting for the choice, 4 slack coming out
-        float dropR = 12f, dropSlackT; bool dropWait; float dropWaitS0; Vector3 dropF0;
-        // b10.7 (Scott): drop at the MOUTH — open water just before the turn island, NOT mid-channel (path hugs ~26–33 m).
-        // Ski View let-go targets ~55–60 m from island centre. Mouth band = (channelM, mouthM]; freeze boatS during pull-out.
-        public float dropIslandTurnDeg = 18f, dropIslandMaxM = 120f, dropIslandMouthM = 62f, dropIslandChannelM = 50f;
+        public float dropIdleSpeed = 4.5f, dropPullOutM = 12f, dropPullOutMaxS = 3f, dropStartProgM = 200f, dropSlackS = 1.6f, dropChoiceAtS = 3f;
+        public float dropBackAheadM = 30f, dropMaxFloatS = 150f, dropIslandClearM = 26f, dropChoiceAutoS = 6f;   // 207: a human who never picks gets the default (SHORTEN) 6 s after the card opens
+        bool dropNextQueued;   // 207: NEXT PASS tapped on the results plate before the choice opened -> take the default as soon as it can   // boat eases to idle in the last 30 m before it is abeam of him
+        int dropPh;                  // 0 none, 1 towed on / pulling out, 2 floating while the boat drives its loop, 3 boat back on the inbound leg, 4 slack coming out
+        float dropR, dropSlackT, dropV; bool dropWait;   // dropR = metres off the line at let-go (diagnostics)
+        int dropDir;
         Vector3 dwsResid; float floatYaw; bool floatYawSet;
         public float dwsResidS = 2.6f, slackMps = 2.0f, slackMaxS = 6f;
-        float dropT, dropSide = 1f, dropPhi, dwsBlendT = -1f;
-        Vector3 dropP0, dropF, dropC, dropU, floatPos, floatVel;
+        float dropT, dropSide = 1f, dwsBlendT = -1f;
+        Vector3 dropC, floatPos, floatVel;   // dropC = where he let go (diagnostics)
         int dropPrevRope, dropShortRope; bool dropChosen, dropShorten = true, dropChoiceEscaped;
         public int DropPhase => dropPh;
         /// <summary>The SAME LENGTH / SHORTEN choice is open (touch buttons or keys).</summary>
@@ -46,112 +52,167 @@ namespace SkiView
             dropChosen = true; dropChoiceEscaped = false; dropShorten = shorten && CanShorten;
             sim.ropeIndex = dropShorten ? dropShortRope : dropPrevRope; ropeTarget = SkierSim.ROPE_M[sim.ropeIndex];
             banner = (dropShorten ? "SHORTEN · " : "SAME LENGTH · ") + SkierSim.ROPE_LABEL[sim.ropeIndex] + " · " + MphTag; bannerT = 2.5f;
-            skipTurn = true;   // the rest of the circle runs at x3; the skip pill jumps to the pick-up
+            Debug.Log($"[SkiView] drop: rope {(dropShorten ? "SHORTEN" : "SAME")} -> {SkierSim.ROPE_LABEL[sim.ropeIndex]} ({ropeTarget:0.00} m, was {SkierSim.ROPE_LABEL[dropPrevRope]})");
+            // 207: no x3 fast-forward any more; he is towed round the island at normal speed (the skip pill still jumps ahead)
+        }
+        /// <summary>207 root-cause fix: the results plate NEXT PASS button used to call ChooseRope(false) = SAME LENGTH, so a player
+        /// who tapped NEXT PASS after a full pass never got a shorter rope. It now takes the highlighted default (SHORTEN when there is
+        /// a shorter rope). Tapped before the choice can open, it is queued and applied the moment it can.</summary>
+        public void NextPassFromResults()
+        {
+            if (dropPh >= 2 && !dropChosen && mode == Mode.Sink) ChooseRope(dropShorten);
+            else if (dropPh == 1 && !dropChosen) dropNextQueued = true;
         }
 
-        bool DropSupported => dropTurnaround && !jumpMode && !path.SpinAhead(boatS, 220f);
+        bool DropSupported => dropTurnaround && !jumpMode && !trickMode;
 
-        /// <summary>Called at a completed pass instead of the plain towed turn. Returns false when this lake / mode keeps the old turn.</summary>
+        /// <summary>Called at a completed pass instead of the plain towed turn. Returns false when this mode keeps the old turn.</summary>
         bool BeginDrop(bool clean)
         {
             if (!clean || !DropSupported) return false;
             dropPrevRope = sim.last.rope; dropShortRope = sim.ropeIndex;   // EndPass already advanced it on a clean pass: undo until he chooses
             sim.ropeIndex = dropPrevRope; ropeTarget = SkierSim.ROPE_M[dropPrevRope];
-            float turn = 0f;
-            for (int k = 1; k <= 20; k++) turn += Vector3.Cross(boatFwd, path.Tangent(boatS + k * 12f)).y;
-            dropSide = turn >= 0f ? 1f : -1f;   // + = the boat turns right round the island: the trees are on the right
-            dropPh = 1; dropT = 0f; dropWait = true; dropWaitS0 = boatS; dropF0 = path.Tangent(boatS); dropChosen = false; dropChoiceEscaped = false; dropShorten = CanShorten; turnaround = true;
-            Debug.Log($"[SkiView] drop: pull out to the {(dropSide > 0 ? "right" : "left")} (tree side) at boat {boatPos}");
+            dropSide = DropTurnSide(); dropDir = passDir;
+            dropStartNow = DropEndSetting(passDir, 2, dropStartProgM); dropOffNow = DropEndSetting(passDir, 4, dropPullOutM);
+            dropPh = 1; dropT = 0f; dropWait = true; dropV = 0f; dropChosen = false; dropChoiceEscaped = false; dropShorten = CanShorten; turnaround = true; dropNextQueued = false;
+            Debug.Log($"[SkiView] drop: pull out to the {(dropSide > 0 ? "right" : "left")} ({(DropSideOverride(passDir) != 0f ? "lake setting" : "opposite to where the boat leaves the line")}) after the pre-gate, boat {boatPos}");
             return true;
         }
+        /// <summary>Pull-out side, decided once per drop from the baked loop ahead: the side OPPOSITE to where the boat first leaves
+        /// the course line (he swings to the outside while the boat peels away, and the loop brings the boat back down that side to
+        /// pick him up). Flipped if that would leave him floating within dropIslandClearM of a turn-island centre. +1 = right.</summary>
+        /// <summary>Per-lake pull-out sides [end reached travelling +1, end reached travelling -1], +1 = right of the pass direction,
+        /// from Resources/SkiViewDropSides.json ("lakeId": [a, b, (startA, startB, offsetA, offsetB)]). Chosen offline per end for the most room to docks, banks and
+        /// islands (SALTLAKE.md); an explicit, reviewable parameter edit. A lake without an entry falls back to the loop rule below.</summary>
+        [System.NonSerialized] public float[] dropSides;
+        [System.NonSerialized] float dropStartNow = 200f, dropOffNow = 12f;
+        /// <summary>Optional per-end values after the two sides: [2,3] pull-out start (skier along, m), [4,5] pull-out offset (m); 0 or absent = default.</summary>
+        float DropEndSetting(int dir, int at, float dflt)
+        {
+            DropSideOverride(dir);
+            int i = at + (dir > 0 ? 0 : 1);
+            return dropSides != null && dropSides.Length > i && dropSides[i] > 0f ? dropSides[i] : dflt;
+        }
+        float DropSideOverride(int dir)
+        {
+            if (dropSides == null)
+            {
+                var ta = Resources.Load<TextAsset>("SkiViewDropSides");
+                dropSides = ta != null ? (ParseIslandCentresJson(ta.text, string.IsNullOrEmpty(lakeId) ? "skiview" : lakeId) ?? new float[0]) : new float[0];
+            }
+            if (dropSides.Length < 2) return 0f;
+            float v = dropSides[dir > 0 ? 0 : 1];
+            return v > 0f ? 1f : v < 0f ? -1f : 0f;
+        }
+        float DropTurnSide()
+        {
+            float fixedSide = DropSideOverride(passDir);
+            float side;
+            if (fixedSide != 0f) side = fixedSide;
+            else
+            {
+                Vector3 right = Vector3.Cross(Vector3.up, path.CourseFwd(passDir)); float dep = 0f;
+                for (int k = 1; k <= 60 && Mathf.Abs(dep) < 2f; k++) dep = Vector3.Dot(path.Position(boatS + k * 5f), right);
+                side = dep > 0f ? -1f : 1f;
+                if (islandCentres != null)
+                {
+                    Vector3 cf = path.CourseFwd(passDir);
+                    Vector3 fl = cf * (dropStartProgM + 25f) + right * side * dropPullOutM;   // roughly where he will float
+                    for (int i = 0; i + 1 < islandCentres.Length; i += 2)
+                    {
+                        Vector3 d = new Vector3(islandCentres[i], 0f, islandCentres[i + 1]) - fl; d.y = 0f;
+                        if (d.magnitude < dropIslandClearM) { side = -side; break; }
+                    }
+                }
+            }
+            // Scott: after a completed slalom pass, drop to the tree bank, never the house bank, on every lake.
+            // Jump and tricks do not use this path (DropSupported is false). JSON sides were already the
+            // not-house side in the drop band (venue houses/buildings, along 160-280 m); this guard also
+            // covers a missing JSON entry whose loop/island fallback would pick the house bank.
+            float tree = TreeBankSide(passDir);
+            if (tree != 0f) side = tree;
+            return side;
+        }
+        // +1 = right of the pass direction. Values match SkiViewDropSides.json (store-210). Checked against
+        // each lake venue.json in the drop band; see README-211-wake-drop.md. 0 = lake not listed, no override.
+        static readonly string[] TreeBankLakes = { "skiview", "cedarbend", "gulfwind", "harrowpond", "heronmarsh", "marrowind", "saguaro", "saltwhite", "tallpine", "villaserena" };
+        static readonly float[] TreeBankSides = { 1f, -1f, 1f, -1f, 1f, -1f, 1f, -1f, -1f, -1f, -1f, -1f, 1f, -1f, 1f, 1f, -1f, 1f, 1f, -1f };
+        float TreeBankSide(int dir)
+        {
+            string id = string.IsNullOrEmpty(lakeId) ? "skiview" : lakeId;
+            for (int i = 0; i < TreeBankLakes.Length; i++)
+                if (TreeBankLakes[i] == id) return TreeBankSides[i * 2 + (dir > 0 ? 0 : 1)];
+            return 0f;
+        }
+        Vector3 DropRight => Vector3.Cross(Vector3.up, path.CourseFwd(dropDir));
+        float SkierCourseLat => Vector3.Dot(skierPos, DropRight);   // + = right of the course line, travelling dropDir
 
-        /// <summary>Pull-out steering toward the tree side.</summary>
+        /// <summary>Pull-out steering toward the loop side.</summary>
         public bool DropPullingOut => dropPh == 1 && !dropWait;
-        float DropSteer() => Mathf.Clamp(-0.5f * (dropSide * dropPullOutM - sim.Lateral), -1f, 1f);
+        float DropSteer() => Mathf.Clamp(-0.5f * (dropSide * dropOffNow - sim.Lateral), -1f, 1f);   // off the boat's own track (rope frame), as b9.1a
 
         void DropTick(float dt)
         {
             if (dropPh != 1) return;
+            Vector3 cf = path.CourseFwd(dropDir);
             if (dropWait)
             {
-                // b10.7: release in the mouth band. If EndPass already put us inside the channel, walk boatS BACK to ~60 m.
-                float bend = Vector3.Angle(dropF0, path.Tangent(boatS + 12f));
-                float gone = boatS - dropWaitS0; if (gone < 0f) gone += path.Length;
-                float islandDist = DropIslandAheadM();
-                bool atMouth = islandDist <= dropIslandMouthM && islandDist > dropIslandChannelM && (gone > 12f || islandDist <= dropIslandMouthM);
-                bool turnStarting = bend >= dropIslandTurnDeg && islandDist <= dropIslandMouthM + 20f && islandDist > dropIslandChannelM && gone > 12f;
-                bool tooFar = gone >= dropIslandMaxM;
-                bool pastChannel = islandDist <= dropIslandChannelM;
-                if (!atMouth && !turnStarting && !tooFar && !pastChannel) return;
-                // b10.25: land exactly in the mouth band. pastChannel → rewind; still outside mouth (tooFar
-                // used to freeze ~85 m out when BeginDrop was ~145 m ahead) → walk FORWARD to ~61 m.
-                if (pastChannel) DropRewindToMouth();
-                else if (islandDist > dropIslandMouthM) DropAdvanceToMouth();
-                dropWait = false;
-                dropP0 = path.Position(boatS); dropF = path.Tangent(boatS); dropF.y = 0f; dropF.Normalize();
-                boatPos = dropP0; boatFwd = dropF;   // lock pose at the mouth (boatS frozen for pull-out + idle circle)
-                islandDist = DropIslandAheadM();
-                Debug.Log($"[SkiView] drop: pull-out at mouth gone={gone:0}m bend={bend:0}° island={islandDist:0.0}m boat={boatPos}");
+                // towed straight on through the exit gate and the end pre-gate; the pull-out starts as he passes the pre-gate
+                if (Vector3.Dot(skierPos, cf) < dropStartNow) return;
+                dropWait = false; dropT = 0f;
+                Debug.Log($"[SkiView] drop: pull-out starts at skier along {Vector3.Dot(skierPos, cf):0.0} boat along {Vector3.Dot(boatPos, cf):0.0}");
             }
             dropT += dt;
-            // during pull-out the boat stays frozen at the mouth so we do not drive into the island
-            if (dropSide * sim.Lateral >= dropPullOutM - 0.5f || dropT > 2.8f)
+            Vector3 glide = skierPos + new Vector3(skierVel.x, 0f, skierVel.z) / 2.5f;   // where he would come to rest if he let go now
+            bool shore = GroundY(glide) > -WATER_MIN || GroundY(skierPos + DropRight * dropSide * 4f) > -WATER_MIN;
+            if (dropSide * sim.Lateral >= dropOffNow - 0.5f || dropT > dropPullOutMaxS || shore)
             {
-                // let go: he glides on and settles; the boat idles a TREE-SIDE circle in open water (never into the island)
+                // 207: he sits down out to the side, handle in hand; the boat comes off the throttle on its own baked line
                 dropPh = 2; mode = Mode.Sink; actionT = 0f; spinSink = false; floatYawSet = false;
-                floatPos = skierPos; floatVel = skierVel; floatVel.y = 0f;
-                dropP0 = boatPos; dropF = boatFwd; dropF.y = 0f; dropF.Normalize();
-                Vector3 r = Vector3.Cross(Vector3.up, dropF);   // boat's right
-                // Tree-side circle: centre toward trees (dropSide) so the loop turns AWAY from the island.
-                // (James port circle at a right-hand island turn would cut into the island / then get nudged onto the beach.)
-                float skTree = Vector3.Dot(floatPos + floatVel / 2.5f - dropP0, r * dropSide);
-                dropR = Mathf.Clamp(Mathf.Max(dropCircleMinR, (skTree + dropPassAbeamM) * 0.45f), dropCircleMinR, 20f);
-                dropU = -r * dropSide;                 // from centre to release point
-                dropC = dropP0 - dropU * dropR;        // = dropP0 + r*dropSide*dropR
-                dropPhi = 0f;
-                DropKeepCircleInChannel();
+                if (!dropTurnaround) SkiViewEvents.Emit(SkiViewEventKind.HandleRelease, SkiViewEventSrc.Game, 0, 0, sim.ropeIndex, 0, 0f);   // SkiViewEvents (observe-only): Index 0 = legacy b9.1a let-go only; 207 keeps the handle (DropRopeHidden false), no event
+                floatPos = skierPos; floatVel = skierVel; floatVel.y = 0f; dropC = floatPos; dropR = dropSide * sim.Lateral;
+                dropV = path.Speed(boatS) * SpeedMul * throttle;
                 sim.omega = 0f; sim.lean = 0f;
-                banner = "LET GO · " + (CanShorten ? "SAME LENGTH OR SHORTEN?" : "SAME LENGTH"); bannerT = 2.5f;
+                banner = "SETTLE · " + (CanShorten ? "SHORTEN TO " + SkierSim.ROPE_LABEL[dropShortRope] + "?" : "SAME LENGTH"); bannerT = 2.5f;
+                Debug.Log($"[SkiView] drop: settle (handle in hand) {dropR:0.0} m {(dropSide > 0 ? "right" : "left")} of the boat track ({SkierCourseLat:0.0} m course lat) after {dropT:0.00} s at skier along {Vector3.Dot(skierPos, cf):0.0}{(shore ? " (shore ahead)" : "")}");
             }
         }
 
-        /// <summary>Boat on its idle circle back to the release point (boatS stays frozen there). True while it owns the boat.</summary>
+        /// <summary>After let-go the boat drives its own baked loop at the loop speeds, eases to idle on the inbound leg as it comes
+        /// back abeam of him, holds there until the rope length is chosen, then idles on to take up the slack. True while it owns the boat.</summary>
         bool DropBoatStep(float dt)
         {
-            if (dropPh < 1) return false;
-            if (dropPh == 1)
+            if (dropTurnaround) return false;   // 207: the boat stays on its baked path (idle throttle while he settles), never drives off it
+            if (dropPh < 2 || mode != Mode.Sink) return false;
+            float want = path.Speed(boatS) * SpeedMul;
+            Vector3 to = floatPos - boatPos; to.y = 0f; float ahead = Vector3.Dot(to, boatFwd);
+            bool inbound = path.Dir(boatS) == -dropDir && Vector3.Dot(boatFwd, path.CourseFwd(-dropDir)) > 0.7f;
+            if (dropPh == 2 && ((inbound && ahead < dropBackAheadM + 20f) || actionT > dropMaxFloatS)) { dropPh = 3; Debug.Log($"[SkiView] drop: boat back on the inbound leg, {ahead:0.0} m short of him, {to.magnitude:0.0} m away"); }
+            if (dropPh == 3)
             {
-                if (dropWait) return false;   // still approaching the mouth on the baked loop
-                // b10.7: freeze at the mouth while he pulls out to the tree side
-                boatPos = dropP0; boatFwd = dropF; return true;
+                want = Mathf.Lerp(dropIdleSpeed, want, Mathf.Clamp01((ahead - 4f) / dropBackAheadM));
+                if (ahead <= 1f) want = dropChosen ? slackMps : 0f;   // abeam: holds until SAME / SHORTEN is chosen
             }
-            float ramp = Mathf.Clamp01(actionT / 1.5f);   // comes off the throttle first
-            float v = Mathf.Lerp(path.Speed(boatS) * 0.5f, dropIdleSpeed, ramp);
-            if ((boatPos - floatPos).magnitude < 16f) v *= 0.6f;   // neutral as it passes him
-            if (dropPh == 2)
-            {
-                dropPhi += v * dt / Mathf.Max(4f, dropR);
-                if (dropPhi >= Mathf.PI * 2f) { dropPhi = Mathf.PI * 2f; dropPh = 3; }
-            }
-            if (dropPh == 4)
-            {
-                if (dropSlackT > 0.3f) boatS = path.Wrap(boatS + slackMps * dt);   // idles away at ~2.5 mph to take up the slack
-                boatPos = path.Position(boatS); boatFwd = path.Tangent(boatS); return true;
-            }
-            float c = Mathf.Cos(dropPhi), s = Mathf.Sin(dropPhi);
-            boatPos = dropC + dropR * (dropU * c + dropF * s);
-            boatFwd = (-dropU * s + dropF * c).normalized;
+            if (dropPh == 4) want = dropSlackT > 0.3f ? slackMps : 0f;   // idles on at ~2.5 mph to take up the slack
+            dropV = Mathf.MoveTowards(dropV, want, (want < dropV ? 2.5f : 1.5f) * dt);
+            boatS = path.Wrap(boatS + dropV * dt); boatPos = path.Position(boatS); boatFwd = path.Tangent(boatS);
             return true;
         }
 
         void DropFloatStep(float dt)
         {
+            if (dropTurnaround) { DropSettleStep(dt); return; }
             actionT += dt;
             floatVel *= Mathf.Exp(-2.5f * dt);
-            floatPos += floatVel * dt; floatPos.y = 0f;
+            Vector3 nxt = floatPos + floatVel * dt; nxt.y = 0f;
+            if (GroundY(nxt) > -WATER_MIN) floatVel = Vector3.zero; else floatPos = nxt;   // never drifts onto dry ground
             skierPrev = skierPos; skierPos = floatPos; skierVel = (skierPos - skierPrev) / dt;
             if (autopilot && !dropChosen && actionT > dropChoiceAtS + 1f) ChooseRope(dropShorten);   // headless / demo: the default
-            if (dropPh == 3 && dropChosen) { dropPh = 4; dropSlackT = 0f; banner = "HANDLE IN · SLACK OUT"; bannerT = 1.5f; }
+            if (dropPh == 3 && dropChosen && dropV <= slackMps + 0.05f)
+            {
+                Vector3 to = floatPos - boatPos; to.y = 0f;
+                if (Vector3.Dot(to, boatFwd) <= 1f) { dropPh = 4; dropSlackT = 0f; banner = "HANDLE IN · SLACK OUT"; bannerT = 1.5f; }
+            }
             if (dropPh == 4) dropSlackT += dt;
             bool taut = false; float behindAng = 9f;
             if (dropPh == 4)
@@ -161,7 +222,7 @@ namespace SkiView
                 if (d.magnitude >= R - 0.4f) { taut = true; if (d.magnitude > R) { floatPos = pyl + d.normalized * R; skierPos = floatPos; } }
                 behindAng = Vector3.Angle(d, -boatFwd) * Mathf.Deg2Rad;
             }
-            if (dropPh == 4 && dropSlackT >= dropSlackS && ((taut && behindAng < 0.7f) || dropSlackT >= slackMaxS))
+            if (dropPh == 4 && dropSlackT >= dropSlackS && ((taut && behindAng < 0.9f) || dropSlackT >= slackMaxS))
             {
                 // James P5: the boat has idled straight on along its line until the slack is out; hit it from there
                 sim.Recover(); sim.ropeM = ropeTarget;
@@ -169,6 +230,31 @@ namespace SkiView
                 sim.theta = Mathf.Clamp(Mathf.Atan2(-Vector3.Dot(vec, right), Vector3.Dot(vec, -boatFwd)), -1.0f, 1.0f); sim.omega = 0f;
                 dropPh = 0; dwsBlendT = 0f; skipTurn = false;
                 mode = Mode.DeepStart; dwsFrom = 0.1f; throttle = 0.1f; actionT = 0f; dwsPatchDone = false; banner = "DEEP-WATER START"; bannerT = 2f;
+                Debug.Log($"[SkiView] drop: deep-water start at boat along {Vector3.Dot(boatPos, path.CourseFwd(-dropDir)):0.0} (next pass dir {-dropDir})");
+            }
+        }
+
+        /// <summary>207: settled out to the side holding the handle while the boat idles on its own line. The line can only pull: when it
+        /// comes tight it drags him (tractrix), so he stays wide and swings in slowly. Rope choice (default SHORTEN), the rope reels in
+        /// (FixedStep reel-in, 1.5 s per step), then a deep-water start from where he sits and the boat tows him round the turn.</summary>
+        void DropSettleStep(float dt)
+        {
+            actionT += dt; sim.omega = 0f; sim.lean = 0f;
+            floatVel *= Mathf.Exp(-2.5f * dt);
+            Vector3 nxt = floatPos + floatVel * dt; nxt.y = 0f;
+            if (GroundY(nxt) > -WATER_MIN) floatVel = Vector3.zero; else floatPos = nxt;   // never drifts onto dry ground
+            Vector3 pyl = Pylon(); pyl.y = 0f; Vector3 d = floatPos - pyl; d.y = 0f; float R = sim.Radius;
+            if (d.magnitude > R) { Vector3 to = pyl + d.normalized * R; if (GroundY(to) <= -WATER_MIN) floatPos = to; }
+            skierPrev = skierPos; skierPos = floatPos; skierVel = (skierPos - skierPrev) / dt;
+            if (!dropChosen && (dropNextQueued || (autopilot && actionT > dropChoiceAtS + 1f) || actionT > dropChoiceAtS + dropChoiceAutoS)) ChooseRope(dropShorten);
+            if (dropChosen && Mathf.Abs(sim.ropeM - ropeTarget) < 0.01f && actionT >= sinkDuration)
+            {
+                sim.Recover(); sim.ropeM = ropeTarget;
+                Vector3 vec = floatPos - Pylon(); vec.y = 0f; Vector3 right = Vector3.Cross(Vector3.up, boatFwd);
+                sim.theta = Mathf.Clamp(Mathf.Atan2(-Vector3.Dot(vec, right), Vector3.Dot(vec, -boatFwd)), -1.0f, 1.0f); sim.omega = 0f;
+                dropPh = 0; dwsBlendT = 0f; skipTurn = false; dropNextQueued = false;
+                mode = Mode.DeepStart; dwsFrom = Mathf.Max(0.1f, throttle); actionT = 0f; dwsPatchDone = false; banner = "DEEP-WATER START · " + SkierSim.ROPE_LABEL[sim.ropeIndex]; bannerT = 2f;
+                Debug.Log($"[SkiView] drop: deep-water start, towed round the turn next (rope {SkierSim.ROPE_LABEL[sim.ropeIndex]} {sim.ropeM:0.00} m, {Vector3.Dot(vec, right):0.0} m wide, boat along {Vector3.Dot(boatPos, path.CourseFwd(dropDir)):0.0})");
             }
         }
 
@@ -202,144 +288,34 @@ namespace SkiView
             floatYaw = Mathf.MoveTowardsAngle(floatYaw, w, 40f * dt);
             return Quaternion.Euler(0f, floatYaw, 0f) * Vector3.forward;
         }
-        public bool InDropFloat => dropPh >= 2 && mode == Mode.Sink;
+        public bool InDropFloat => !dropTurnaround && dropPh >= 2 && mode == Mode.Sink;   // 207: holding the handle, so the normal settle pose (no head-under float)
+
+        /// <summary>Pause → RESTART PASS. Tricks restart that pass. Jump and slalom stay on RetryPass.</summary>
+        public void RestartFromPause()
+        {
+            if (SkiView.Logic.PassRestart.Choose(jumpMode, trickMode) == SkiView.Logic.PauseRestart.TrickPass)
+            {
+                RestartTrickPass();
+                return;
+            }
+            RetryPass();
+        }
 
         /// <summary>RETRY PASS / RESTART: always the plain set-up, even mid-turnaround.</summary>
-        public void RetryPass() { FlushSlalomSet(); DropReset(); SkipToSetup(); }
-        void DropReset() { dropPh = 0; dwsBlendT = -1f; floatYawSet = false; }
-        /// <summary>Skip pill after the rope choice: jump the boat to the pick-up (no teleport of the skier). False = not in a drop.</summary>
+        public void RetryPass() { DropReset(); SkipToSetup(); }
+        void DropReset() { dropPh = 0; dwsBlendT = -1f; floatYawSet = false; dropNextQueued = false; }
+        /// <summary>Skip pill during a drop (any phase, including the pull-out): settle the rope first (his pick or the default,
+        /// SHORTEN when there is a shorter rope), then the plain set-up. The old code returned false before let-go, so the set-up
+        /// ran on the un-advanced rope with no choice (Saguaro: phase 1 lasted ~18 s). Returns false when not in a drop.</summary>
         bool DropSkip()
         {
-            if (dropPh < 2) return false;
-            if (!dropChosen) ChooseRope(dropShorten);
-            if (dropPh == 2) { dropPhi = Mathf.PI * 2f; dropPh = 3; boatPos = dropP0; boatFwd = dropF; snapCamNext = true; }
-            return true;
+            if (dropPh < 1) return false;
+            if (!dropChosen) { dropChosen = true; dropShorten = dropShorten && CanShorten; sim.ropeIndex = dropShorten ? dropShortRope : dropPrevRope; ropeTarget = SkierSim.ROPE_M[sim.ropeIndex]; }
+            DropReset();
+            return false;   // SkipToSetup carries on with the plain set-up at the settled rope
         }
-        bool DropRopeHidden => dropPh >= 2 && dropPh < 4;   // he let go: no line between the boat and his hands while it circles
+        bool DropRopeHidden => !dropTurnaround && dropPh >= 2 && dropPh < 4;   // 207: he keeps the handle, the line stays drawn   // he let go: no line between the boat and his hands while it circles
 
-
-        /// <summary>b10.7/b10.25: mouth target ~61 m from the ahead island centre (open water, not channel ~26–33 m).</summary>
-        float DropMouthTargetM => dropIslandMouthM - 1f;
-
-        /// <summary>b10.7: if the pass ended already inside the channel, walk boatS backward along the baked path until we are
-        /// ~61 m from the nearest ahead island (open water at the mouth). No-op when centres are unknown.</summary>
-        void DropRewindToMouth()
-        {
-            float target = DropMouthTargetM;
-            float bestS = boatS; float bestAbs = Mathf.Abs(DropIslandAheadM() - target);
-            for (int i = 1; i <= 40; i++)
-            {
-                float s = path.Wrap(boatS - i * 3f);
-                Vector3 pos = path.Position(s); Vector3 fwd = path.Tangent(s);
-                float d = DropIslandDistFrom(pos, fwd);
-                float err = Mathf.Abs(d - target);
-                if (err < bestAbs) { bestAbs = err; bestS = s; }
-                if (d >= dropIslandMouthM + 5f) break;   // walked back past the mouth band
-            }
-            boatS = bestS;
-            Debug.Log($"[SkiView] drop: rewound to mouth island≈{DropIslandDistFrom(path.Position(boatS), path.Tangent(boatS)):0.0}m");
-        }
-
-        /// <summary>b10.25: when BeginDrop is still well outside the mouth (tooFar used to freeze ~85 m out), walk boatS
-        /// FORWARD along the baked path to ~61 m from the ahead island. Stops before the channel band.</summary>
-        void DropAdvanceToMouth()
-        {
-            float target = DropMouthTargetM;
-            float bestS = boatS; float bestAbs = Mathf.Abs(DropIslandAheadM() - target);
-            for (int i = 1; i <= 50; i++)
-            {
-                float s = path.Wrap(boatS + i * 3f);
-                Vector3 pos = path.Position(s); Vector3 fwd = path.Tangent(s);
-                float d = DropIslandDistFrom(pos, fwd);
-                float err = Mathf.Abs(d - target);
-                if (err < bestAbs) { bestAbs = err; bestS = s; }
-                if (d <= dropIslandChannelM) break;   // entered channel — keep the best open-water sample
-            }
-            boatS = bestS;
-            Debug.Log($"[SkiView] drop: advanced to mouth island≈{DropIslandDistFrom(path.Position(boatS), path.Tangent(boatS)):0.0}m");
-        }
-        float DropIslandDistFrom(Vector3 pos, Vector3 fwd)
-        {
-            float best = 999f;
-            if (islandCentres == null) return best;
-            for (int i = 0; i + 1 < islandCentres.Length; i += 2)
-            {
-                var ic = new Vector3(islandCentres[i], 0f, islandCentres[i + 1]);
-                Vector3 d = ic - pos; d.y = 0f;
-                if (Vector3.Dot(d, fwd) < -10f) continue;
-                best = Mathf.Min(best, d.magnitude);
-            }
-            return best;
-        }
-        /// <summary>Metres from the boat to the nearest turn-island centre ahead on the loop (or a path-curvature estimate).</summary>
-        float DropIslandAheadM()
-        {
-            float best = 999f;
-            if (islandCentres != null)
-                for (int i = 0; i + 1 < islandCentres.Length; i += 2)
-                {
-                    var ic = new Vector3(islandCentres[i], 0f, islandCentres[i + 1]);
-                    Vector3 d = ic - boatPos; d.y = 0f;
-                    if (Vector3.Dot(d, boatFwd) < -10f) continue;
-                    best = Mathf.Min(best, d.magnitude);
-                }
-            if (best < 900f) return best;
-            Vector3 a = path.Position(boatS), b = path.Position(boatS + 40f), c = path.Position(boatS + 80f);
-            Vector3 ab = b - a, bc = c - b; ab.y = 0f; bc.y = 0f;
-            if (ab.sqrMagnitude < 1f || bc.sqrMagnitude < 1f) return 999f;
-            float cross = Vector3.Cross(ab.normalized, bc.normalized).y;
-            if (Mathf.Abs(cross) < 0.08f) return 999f;
-            Vector3 mid = (a + c) * 0.5f; Vector3 inside = Vector3.Cross(Vector3.up, (c - a).normalized) * Mathf.Sign(cross);
-            var est = mid + inside * 35f;
-            return Vector3.Distance(new Vector3(boatPos.x, 0f, boatPos.z), new Vector3(est.x, 0f, est.z));
-        }
-        /// <summary>b10.7: keep the idle circle in open water on the tree side — clear of every turn island AND of dry ground.
-        /// Never shove the centre across the channel onto the outer beach (that was the b10.5 beach failure).</summary>
-        void DropKeepCircleInChannel()
-        {
-            float needFromIsland = 68f + dropR;   // path hugs islands at ~26–33 m; circle centre stays well outside
-            if (islandCentres != null)
-                for (int i = 0; i + 1 < islandCentres.Length; i += 2)
-                {
-                    var ic = new Vector3(islandCentres[i], 0f, islandCentres[i + 1]);
-                    Vector3 toC = dropC - ic; toC.y = 0f;
-                    if (toC.magnitude >= needFromIsland || toC.sqrMagnitude < 0.01f) continue;
-                    // Push away from the island, but prefer the tree-side / upstream open water — not across onto the outer bank.
-                    Vector3 tree = Vector3.Cross(Vector3.up, dropF) * dropSide;
-                    Vector3 away = (toC.normalized * 0.55f + tree.normalized * 0.35f - dropF * 0.25f).normalized;
-                    dropC = ic + away * needFromIsland;
-                    DropRelockCircleFromRelease();
-                    Debug.Log($"[SkiView] drop: circle nudged clear of island → R={dropR:0.0} C={dropC}");
-                }
-            // Shrink if any sample on the circle sits on land (GroundY > -WATER_MIN).
-            for (int guard = 0; guard < 6; guard++)
-            {
-                bool land = false;
-                for (int k = 0; k < 8; k++)
-                {
-                    float a = k * Mathf.PI * 0.25f;
-                    Vector3 p = dropC + dropR * (dropU * Mathf.Cos(a) + dropF * Mathf.Sin(a));
-                    if (GroundY(p) > -WATER_MIN) { land = true; break; }
-                }
-                if (!land) break;
-                dropR = Mathf.Max(8f, dropR * 0.82f);
-                Vector3 tree = Vector3.Cross(Vector3.up, dropF) * dropSide;
-                dropC = dropP0 + tree.normalized * dropR;   // pull centre toward trees / release
-                DropRelockCircleFromRelease();
-                Debug.Log($"[SkiView] drop: circle shrunk off land → R={dropR:0.0} C={dropC}");
-            }
-        }
-        void DropRelockCircleFromRelease()
-        {
-            Vector3 radial = dropP0 - dropC; radial.y = 0f;
-            if (radial.sqrMagnitude < 1f) return;
-            dropR = Mathf.Clamp(radial.magnitude, 8f, 22f);
-            dropU = radial.normalized;
-            dropC = dropP0 - dropU * dropR;
-            Vector3 wantF = Vector3.Cross(dropU, Vector3.up).normalized;
-            if (Vector3.Dot(wantF, dropF) < 0f) wantF = -wantF;
-            dropF = wantF;
-        }
 
         void DropKeys()
         {

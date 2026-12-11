@@ -1,0 +1,13 @@
+w3_all_default=0
+result=FAIL
+summary=editmode core 149/164 failed 1 inconclusive 14 FAIL; keys 40/40 failed 0 (isolated, never blocks); playmode total 8 passed 0 failed 7 inconclusive 1 FAIL
+off=w3_jump_pose,w3_trick_rules
+unverified=TRKEVT01_EVT03_clock_and_gear_scene_checks->w3_trick_rules,CJ2_legacy_sine_peaks_at_025_outside_the_band_so_it_is_a_parity_pin_not_a_pass->(unmapped, not forcing w3_all off),Gate3_flight_never_flat_and_vyaw_never_snaps->(unmapped, not forcing w3_all off),PMJMP01_flight_upright_pitch_at_most_36(0.0f,-4.0f)->w3_jump_pose,PMJMP01_flight_upright_pitch_at_most_36(0.0f,1.9f)->w3_jump_pose,PMJMP01_flight_upright_pitch_at_most_36(0.0f,7.0f)->w3_jump_pose,PMJMP01_flight_upright_pitch_at_most_36(0.5f,-4.0f)->w3_jump_pose,PMJMP01_flight_upright_pitch_at_most_36(0.5f,1.9f)->w3_jump_pose,PMJMP01_flight_upright_pitch_at_most_36(0.5f,7.0f)->w3_jump_pose,PMJMP01_flight_upright_pitch_at_most_36(1.0f,-4.0f)->w3_jump_pose,PMJMP01_flight_upright_pitch_at_most_36(1.0f,1.9f)->w3_jump_pose,PMJMP01_flight_upright_pitch_at_most_36(1.0f,7.0f)->w3_jump_pose,PMJMP01_landing_dip_at_most_060_legacy_switch_off->w3_jump_pose,PMJMP01_ramp_compressed_below_062_for_tau_lt_067->w3_jump_pose,PMJMP01_ramp_extended_at_least_090_as_tau_to_1->w3_jump_pose
+w3_trick_keys=0
+core_edit=149/164 failed 1
+keys_edit=40/40 failed 0
+keys_pass=1
+keys_signoff=0
+play=0/8 failed 7 inconclusive 1
+stamp=c48b7a501f1f0c003a0ed9386886295b
+written=2026-11-28T10:06:14.8006394Z

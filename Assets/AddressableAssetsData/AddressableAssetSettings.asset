@@ -15,7 +15,7 @@ MonoBehaviour:
   m_DefaultGroup: 8cad248401cab071ba2ec0c8ca285850
   m_currentHash:
     serializedVersion: 2
-    Hash: 00000000000000000000000000000000
+    Hash: 3cdd0e577e9076cbf0fcf6171ca81894
   m_DisableWriteTypeTree: 0
   m_OptimizeCatalogSize: 0
   m_BuildRemoteCatalog: 0
@@ -113,6 +113,8 @@ MonoBehaviour:
   m_LabelTable:
     m_LabelNames:
     - default
+    - shared-1
+    - shared-0
   m_SchemaTemplates: []
   m_GroupTemplateObjects:
   - {fileID: 11400000, guid: 3b0d8c0f7c92c3b10b533378a5764009, type: 2}

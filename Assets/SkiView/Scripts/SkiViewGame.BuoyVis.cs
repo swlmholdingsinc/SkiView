@@ -10,7 +10,7 @@ namespace SkiView
     /// positions), and every course ball is its own renderer outside any LOD group and never occlusion-culled, so far balls don't vanish.</summary>
     public partial class SkiViewGame
     {
-        class Vis { public Transform t; public Vector3 basePos, baseScale; public float wl; public bool big; }
+        class Vis { public Transform t; public Vector3 basePos, baseScale; public float wl; public bool big; public int turnIdx = -1; public float bobT; }
         List<Vis> buoyVis; bool buoyVisTried; float buoyVisScale = -1f; LakeDetail lakeDetail; bool slalomHidden; GameObject slalomCourse;
         public static bool BuoyVisOff; public static float BuoyScreenH = -1f;   // capture hooks (BuoyScreenH no longer used for sizing)
         static readonly Color BUOY_ORANGE = new Color(1f, 0.40f, 0.02f);
@@ -43,9 +43,36 @@ namespace SkiView
                 go.AddComponent<MeshFilter>().sharedMesh = sphere;
                 var r = go.AddComponent<MeshRenderer>(); r.allowOcclusionWhenDynamic = false;
                 r.sharedMaterial = (turn || gate) ? orange : guide ? guideM : preM;
-                buoyVis.Add(new Vis { t = go.transform, basePos = t.position, baseScale = Vector3.one * d0, big = turn || gate, wl = t.position.y + d0 * 0.5f - (turn ? 0.09f : 0.115f) });
+                int tIdx = -1; if (turn && t.name.Length == 5 && t.name[4] >= '1' && t.name[4] <= '6') tIdx = t.name[4] - '1';
+                buoyVis.Add(new Vis { t = go.transform, basePos = t.position, baseScale = Vector3.one * d0, big = turn || gate, wl = t.position.y + d0 * 0.5f - (turn ? 0.09f : 0.115f), turnIdx = tIdx });
             }
             foreach (var mr in course.GetComponentsInChildren<MeshRenderer>(true)) if (!mr.name.EndsWith("_vis")) mr.enabled = false;
+        }
+
+        /// <summary>Wave 2 diegetic beat: subtle physical water-wash dip &amp; damped bob on a cleanly cleared turn buoy (no UI/glow).</summary>
+        void TriggerBuoyWashBob(int buoyIndex0Based)
+        {
+            if (buoyVis == null || ReducedMotion || buoyIndex0Based < 0 || buoyIndex0Based > 5) return;
+            for (int i = 0; i < buoyVis.Count; i++)
+                if (buoyVis[i].turnIdx == buoyIndex0Based) buoyVis[i].bobT = 0.65f;
+        }
+
+        void TickBuoyWashBobs(float dt)
+        {
+            if (buoyVis == null) return;
+            float s = buoyVisScale > 0f ? buoyVisScale : 1f;
+            for (int i = 0; i < buoyVis.Count; i++)
+            {
+                var v = buoyVis[i];
+                if (v.bobT <= 0f) continue;
+                v.bobT = Mathf.Max(0f, v.bobT - dt);
+                float k = v.big ? s : 1f;
+                float baseY = v.wl + (v.basePos.y - v.wl) * k;
+                float elapsed = 0.65f - v.bobT;
+                // -4.5 cm initial wash dip, 2.8 Hz damped water bob
+                float dy = v.bobT > 0f ? -0.045f * Mathf.Exp(-elapsed * 4.5f) * Mathf.Cos(elapsed * 2.8f * Mathf.PI * 2f) : 0f;
+                v.t.position = new Vector3(v.basePos.x, baseY + dy, v.basePos.z);
+            }
         }
 
         void TickBuoyVis()
@@ -57,7 +84,7 @@ namespace SkiView
             if (buoyVis == null) return;
             var det = lakeDetail != null ? lakeDetail : (lakeDetail = FindFirstObjectByType<LakeDetail>());
             float s = (det != null ? det.Tier : LakeDetail.AutoTier) >= 2 ? PHONE_BUOY_SCALE : 1f;
-            if (Mathf.Approximately(s, buoyVisScale)) return; buoyVisScale = s;
+            if (Mathf.Approximately(s, buoyVisScale)) { TickBuoyWashBobs(Time.deltaTime); return; } buoyVisScale = s;
             foreach (var v in buoyVis)
             {
                 float k = v.big ? s : 1f;

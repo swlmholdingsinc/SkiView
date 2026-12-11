@@ -78,6 +78,7 @@ public static partial class SkiViewBuilder
             var sm = r.sharedMaterials; for (int i = 0; i < sm.Length; i++) sm[i] = KitMat(sm[i], b.kit); r.sharedMaterials = sm;
             bool lod2 = r.name.EndsWith("_LOD2");
             r.shadowCastingMode = lod2 ? ShadowCastingMode.Off : ShadowCastingMode.On; r.receiveShadows = !lod2;
+            r.reflectionProbeUsage = lod2 ? UnityEngine.Rendering.ReflectionProbeUsage.Off : UnityEngine.Rendering.ReflectionProbeUsage.BlendProbesAndSkybox;
             if (r.name.EndsWith("_LOD0")) { var mf = r.GetComponent<MeshFilter>(); if (mf && mf.sharedMesh) tris0 += mf.sharedMesh.triangles.Length / 3; }
         }
         var lg = inst.GetComponent<LODGroup>() ?? inst.AddComponent<LODGroup>();
@@ -280,7 +281,7 @@ public static partial class SkiViewBuilder
         var verts = new List<Vector3>(); var tris = new List<int>();
         void Q(float ax, float az, float bx, float bz)
         {
-            int k = verts.Count; verts.Add(new Vector3(ax, -0.02f, az)); verts.Add(new Vector3(ax, -0.02f, bz)); verts.Add(new Vector3(bx, -0.02f, bz)); verts.Add(new Vector3(bx, -0.02f, az));
+            int k = verts.Count; verts.Add(new Vector3(ax, 0f, az)); verts.Add(new Vector3(ax, 0f, bz)); verts.Add(new Vector3(bx, 0f, bz)); verts.Add(new Vector3(bx, 0f, az));   // lakes-bar
             tris.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
         }
         Q(-R, -R, x0, R); Q(x1, -R, R, R); Q(x0, -R, x1, z0); Q(x0, z1, x1, R);
@@ -331,6 +332,7 @@ public static partial class SkiViewBuilder
         mat.shader = Shader.Find("SkiView/BackdropHaze");
         mat.SetTexture("_BaseMap", EnvTex("hills_forest.png", false, 512, false, 256)); mat.SetColor("_BaseColor", new Color(0.46f, 0.50f, 0.44f));
         mat.SetColor("_HazeColor", new Color(fogColor[0], fogColor[1], fogColor[2])); mat.SetVector("_SunDir", sunDir); mat.SetFloat("_Light", 1f);
+        if (mat.HasProperty("_FogDensity")) mat.SetFloat("_FogDensity", Mathf.Max(0.0002f, RenderSettings.fogDensity));   // lakes-bar
         EditorUtility.SetDirty(mat);
         var g = MeshObj("FarShore", root, m, mat); var mr = g.GetComponent<MeshRenderer>(); mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
         Debug.Log($"[SkiView] far shore silhouette: {n} points, {(v.farHouses?.Length ?? 0) / 3} house impostors, {vs.Count} verts");

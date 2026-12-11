@@ -83,7 +83,6 @@ namespace SkiView
             Ensure();
             var L = Get(lessonId);
             if (L == null || game == null) return;
-            game.FlushSlalomSet();
             Active = true; ResultsOpen = false; ActiveLessonId = lessonId; ActiveCueId = cueId;
             LastFell = false; LastBuoys = 0f; LastHandleLow = -1f; LastGates = false; LastComplete = false;
             if (game.jumpMode) game.ToggleJumpMode();
@@ -165,8 +164,7 @@ namespace SkiView
             if (!Active) return;
             if (ActiveLessonId == "deep_water_start") return; // handled by NotifyDeepStartOutcome
             LastFell = fell; LastBuoys = buoys;
-            LastGates = gatesCleared || (game != null && game.sim != null && (game.sim.last.exitGate || game.sim.last.clean));
-            if (!LastGates && buoys >= 1f) LastGates = true; // buoy1 implies gates in our course
+            LastGates = gatesCleared && (game == null || game.sim == null || !game.sim.entryMissed);
             bool ok = EvaluateComplete(ActiveLessonId, fell, buoys, LastGates, game);
             LastComplete = ok;
             if (ok)

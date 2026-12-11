@@ -2,7 +2,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// Import settings for Christopher's SkiBoat.fbx (Assets/SkiView/Boat, see staging README):
-/// Generate Lightmap UVs ticked, no cameras/lights/animation, textures capped for mobile, data maps linear.
+/// Generate Lightmap UVs ticked, no cameras/lights/animation, textures capped at 2048 (aniso 8), data maps linear.
 public class SkiBoatImport : AssetPostprocessor
 {
     const string DIR = "Assets/SkiView/Boat/";
@@ -21,7 +21,9 @@ public class SkiBoatImport : AssetPostprocessor
     {
         if (!assetPath.StartsWith(DIR)) return;
         var ti = (TextureImporter)assetImporter;
-        ti.maxTextureSize = 1024;
+        // code-audit: 2048 cap (was 1024: T_Livery 2048x256 was being halved) + 8x aniso so grazing-angle helm / bow shots stay sharp
+        ti.maxTextureSize = 2048; ti.anisoLevel = 8; ti.mipmapEnabled = true;
+        var def = ti.GetDefaultPlatformTextureSettings(); def.maxTextureSize = 2048; ti.SetPlatformTextureSettings(def);
         if (assetPath.EndsWith("_Normal.png")) { ti.textureType = TextureImporterType.NormalMap; ti.sRGBTexture = false; }
         else if (assetPath.EndsWith("_MetallicSmoothness.png")) { ti.sRGBTexture = false; }
         if (assetPath.Contains("T_Livery") || assetPath.Contains("T_Glass")) ti.alphaIsTransparency = true;

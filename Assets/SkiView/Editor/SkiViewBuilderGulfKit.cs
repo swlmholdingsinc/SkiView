@@ -329,6 +329,7 @@ public static partial class SkiViewBuilder
         mat.SetColor("_BaseColor", new Color(0.36f, 0.42f, 0.32f));
         mat.SetColor("_HazeColor", new Color(fogColor[0], fogColor[1], fogColor[2]));
         mat.SetVector("_SunDir", sunDir); mat.SetFloat("_Light", 1f);
+        if (mat.HasProperty("_FogDensity")) mat.SetFloat("_FogDensity", Mathf.Max(0.0002f, RenderSettings.fogDensity));   // lakes-bar
         EditorUtility.SetDirty(mat);
         var g = MeshObj("Backdrop", root, m, mat);
         var mr = g.GetComponent<MeshRenderer>(); mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;

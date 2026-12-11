@@ -3,11 +3,10 @@ using UnityEngine;
 namespace SkiView
 {
     /// <summary>
-    /// Pass 17: player cameras, cycled with the CAM button or C and remembered between sessions (PlayerPrefs "skiview.cam"):
-    /// high chase (behind and above, the default), close chase (shoulder height, ~5 m back), first person (from the skier's eyes:
-    /// handle and hands, rope and boat ahead, ski tip at the bottom edge; lean roll damped and limited so it doesn't make
-    /// anyone sick), and the TV boat camera. Switching blends over 0.7 s; the jump shore camera still takes over unless first
-    /// person is on. No camera goes below 0.3 m over the water or inside the skier.
+    /// Pass 17 / 210: player cameras, cycled with the CAM button or C and remembered between sessions (PlayerPrefs "skiview.cam"):
+    /// close chase (the default: shoulder height, ~5 m back) and high chase (behind and above). First person is removed.
+    /// A saved high-chase pref is kept; first person or any other saved value falls back to close chase. Switching blends
+    /// over 0.7 s. No camera goes below 0.3 m over the water or inside the skier.
     /// </summary>
     public partial class SkiViewGame
     {
@@ -16,11 +15,12 @@ namespace SkiView
         public static bool ReducedMotion;
         /// <summary>Pass 18: Settings - camera at session start (-1 = the last one used).</summary>
         public static int DefaultCamera = -1;
-        public static void LoadCameraSettings() { DefaultCamera = PlayerPrefs.GetInt(CAM_DEFAULT_PREF, (int)CamMode.SkierChase); ReducedMotion = PlayerPrefs.GetInt(CAM_MOTION_PREF, 0) == 1; }   // kit §8: default High chase
+        public static void LoadCameraSettings() { DefaultCamera = (int)ClampPlayerCam(PlayerPrefs.GetInt(CAM_DEFAULT_PREF, (int)CamMode.CloseChase)); ReducedMotion = PlayerPrefs.GetInt(CAM_MOTION_PREF, 0) == 1; }   // 210: default Close chase
         public static void SaveCameraSettings(int defaultCam, bool reduced)
         {
-            DefaultCamera = defaultCam; ReducedMotion = reduced;
-            PlayerPrefs.SetInt(CAM_DEFAULT_PREF, defaultCam); PlayerPrefs.SetInt(CAM_MOTION_PREF, reduced ? 1 : 0); PlayerPrefs.Save();
+            var m = ClampPlayerCam(defaultCam);
+            DefaultCamera = (int)m; ReducedMotion = reduced;
+            PlayerPrefs.SetInt(CAM_DEFAULT_PREF, DefaultCamera); PlayerPrefs.SetInt(CAM_MOTION_PREF, reduced ? 1 : 0); PlayerPrefs.Save();
         }
         [Header("First-person rig (pass 18)")] public Transform fpRig, fpHandle, fpApex;
         [Header("First-person arms (pass 19)")] public Transform fpForearmL, fpForearmR, fpUpperL, fpUpperR, fpGloveL, fpGloveR;
@@ -49,28 +49,54 @@ namespace SkiView
             return skiTipLocal;
         }
         Vector3 ropePyl, ropeApex; float fpTilt, fpTiltVel, fpReach, fpReachVel; bool fpShown;
-        static readonly CamMode[] CamCycle = { CamMode.SkierChase, CamMode.CloseChase, CamMode.FirstPerson, CamMode.Broadcast };
+        /// <summary>210 (Scott, Nov 12 evening: only high chase and close chase; close chase is the default).
+        /// First person, athlete close-up and the boat cam stay in code for captures (?cam=face / ?cam=boat)
+        /// but are not reachable from CAM / C / RB, Settings or the pause stepper. jumptrick-211 0.10 s cap is unchanged.</summary>
+        public static readonly CamMode[] CamCycle = { CamMode.CloseChase, CamMode.SkierChase };
+        public static bool PlayerCam(CamMode m) => System.Array.IndexOf(CamCycle, m) >= 0;
+        public static CamMode ClampPlayerCam(CamMode m) => PlayerCam(m) ? m : CamMode.CloseChase;
+        public static CamMode ClampPlayerCam(int c) => System.Enum.IsDefined(typeof(CamMode), c) ? ClampPlayerCam((CamMode)c) : CamMode.CloseChase;
         CamMode camModeLast = (CamMode)(-1); bool jcLast; public bool JumpCamOn => jcLast;   // pass 19: audio hook (boat_passby_fast)
         float camBlend = 1f; Vector3 camFromPos; Quaternion camFromRot; float camFromFov = 52f, camFromNear = 0.2f;
+        const float CC_TURN_SMOOTH = 0.07f; Vector3 ccLook, ccLookVel;   // P1a close-chase turn smoothing
         Vector3 fpDir, fpDirVel, ccFwd, ccFwdVel, ccVel; float fpRoll, fpRollVel, fpEyeY, fpEyeYVel;
         Transform headBone; bool headLooked;
         [Header("Cameras (pass 17)")] public float camBlendTime = 0.7f, fpRollScale = 0.3f, fpRollMax = 9f, fpRollSmooth = 0.5f, fpFov = 80f, fpPitch = 24f, fpPitchMax = 40f, fpSkiYawShare = 0.35f, fpEyeBack = 0.14f, fpLookDownDeg = 26f,
-                                       ccBack = 5.0f, ccHeight = 1.55f, ccFov = 62f;
+                                       ccBack = 5.0f, ccHeight = 1.55f, ccFov = 62f, ccTurnSmooth = 0.07f, dynFovMax = 5.5f;
+        float dynFovCur, dynFovVel;
+        /// <summary>Wave 1: subtle dynamic speed/load FOV breathing (+3..6 deg, strictly 0 under ReducedMotion or Fallen/Sink).</summary>
+        float DynamicFovBonus(float dt, bool hard, float maxDeg)
+        {
+            if (!SkiFeatureFlags.W1CamFeel) { dynFovCur = 0f; dynFovVel = 0f; return 0f; }   // fold-in SKIVIEW_W1CAM=0: no FOV breathing
+            float target = 0f;
+            if (!ReducedMotion && mode != Mode.Fallen && mode != Mode.Sink)
+            {
+                float smph = SkierSpeed * 2.237f;
+                float speed01 = Mathf.InverseLerp(24f, 46f, smph);
+                float load01 = (mode == Mode.Pass || mode == Mode.Jump) ? Mathf.Clamp01(Mathf.Abs(LeanDeg) / 52f) : 0f;
+                if (mode == Mode.Jump && jphase == JPhase.Approach) load01 = Mathf.Max(load01, 0.55f);
+                target = Mathf.Clamp(3.0f * speed01 + 2.6f * load01, 0f, Mathf.Min(maxDeg, dynFovMax));
+            }
+            if (hard) { dynFovCur = target; dynFovVel = 0f; return dynFovCur; }
+            float smooth = target > dynFovCur ? 0.22f : 0.45f;
+            dynFovCur = Mathf.SmoothDamp(dynFovCur, target, ref dynFovVel, smooth, Mathf.Infinity, dt);
+            return dynFovCur;
+        }
 
-        public string CamLabel => camMode == CamMode.Broadcast ? "CAM: BOAT" : camMode == CamMode.FirstPerson ? "CAM: 1ST" : camMode == CamMode.CloseChase ? "CAM: CLOSE" : "CAM: HIGH";
+        public string CamLabel => camMode == CamMode.Broadcast ? "CAM: BOAT" : camMode == CamMode.FirstPerson ? "CAM: 1ST" : camMode == CamMode.CloseChase ? "CAM: CLOSE" : camMode == CamMode.FaceCloseUp ? "CAM: ATHLETE CLOSE-UP" : "CAM: HIGH";
 
         void LoadCameraPref()
         {
             if (!Application.isPlaying) return;   // editor captures keep the scene's camera
             LoadCameraSettings();
-            int c = DefaultCamera >= 0 ? DefaultCamera : PlayerPrefs.GetInt(CAM_PREF, (int)CamMode.SkierChase);
-            camMode = System.Enum.IsDefined(typeof(CamMode), c) ? (CamMode)c : CamMode.SkierChase;
+            int c = DefaultCamera >= 0 ? DefaultCamera : PlayerPrefs.GetInt(CAM_PREF, (int)CamMode.CloseChase);
+            camMode = ClampPlayerCam(c);   // 210: kept if high or close; first person / invalid / boat / close-up -> close chase
             camModeLast = camMode;   // no blend on load
         }
 
         public void CycleCamera()
         {
-            int i = System.Array.IndexOf(CamCycle, camMode);
+            int i = System.Array.IndexOf(CamCycle, camMode);   // -1 (capture-only view) -> the first player view
             SetCamera(CamCycle[(i + 1) % CamCycle.Length]);
             SkiAudio.Instance?.UiClick();
             var ui = SkiView.UI.SkiViewUI.Instance;
@@ -144,7 +170,7 @@ namespace SkiView
             if (hard) { fpDir = dir; fpDirVel = Vector3.zero; fpRoll = 0f; fpRollVel = 0f; fpEyeY = eye.y; fpEyeYVel = 0f; }
             else
             {
-                fpDir = Vector3.SmoothDamp(fpDir, dir, ref fpDirVel, ReducedMotion ? 0.3f : 0.12f, Mathf.Infinity, dt);
+                fpDir = Vector3.SmoothDamp(fpDir, dir, ref fpDirVel, ReducedMotion ? 0.3f : JtCam211(0.12f), Mathf.Infinity, dt);   // jumptrick-211
                 fpEyeY = Mathf.SmoothDamp(fpEyeY, eye.y, ref fpEyeYVel, ReducedMotion ? 0.2f : 0.08f, Mathf.Infinity, dt);   // damp head bob
             }
             Vector3 d = fpDir; d.y = 0f; d = d.sqrMagnitude > 1e-4f ? d.normalized : dir;
@@ -177,40 +203,168 @@ namespace SkiView
             float pitch = fpPitchCur + fpLookDown;
             cam.transform.position = eye;
             cam.transform.rotation = Quaternion.LookRotation(d, Vector3.up) * Quaternion.Euler(pitch, 0f, fpRoll);
-            cam.fieldOfView = fpFov; cam.nearClipPlane = 0.06f;
+            cam.fieldOfView = fpFov + DynamicFovBonus(dt, hard, 4.5f); cam.nearClipPlane = 0.06f;
         }
 
-        /// <summary>Close chase: right behind the skier on the rope line at shoulder height, ~5 m back, looking past the skier at the boat.</summary>
+        /// <summary>Close chase: shoulder height, ~5 m back, 62 deg, looking past the skier. 210 steering-feel patch
+        /// (Scott, Nov 12: close-chase direction must feel like high chase). Place and aim on the boat/course axis like
+        /// high chase, not the lagged rope line. The old 0.25 s (0.45 s out of the course) rope-yaw SmoothDamp hid the
+        /// edge change and yawed the view ~40 deg inward at the balls, so screen left/right and the next buoy no longer
+        /// matched high chase. Distance, height and FOV stay close; high chase is unchanged.</summary>
+        // 210 (Scott 12:35 AM CT, 13 Nov): post-pass / turnaround camera stays at eye level (1.6-2.5 m
+        // over the water), frames skier and boat, and never swings through trees or terrain. In-pass
+        // placement is unchanged. Used by close chase and high chase.
+        const float PostCamYMin = 1.6f, PostCamYMax = 2.5f, PostCamY = 2.1f;
+        bool IsPostPassCam => !jumpMode && !trickMode && mode != Mode.Pass;
+
+        void ClampPostPassCam(ref Vector3 want, Vector3 look)
+        {
+            float wy = WaterY(want);
+            want.y = Mathf.Clamp(want.y, wy + PostCamYMin, wy + PostCamYMax);
+            Vector3 mid = look; mid.y = 0f;
+            Vector3 p = want;
+            for (int i = 0; i < 18 && GroundY(p) > -0.3f; i++)
+            {
+                p = Vector3.Lerp(p, mid, 0.22f);
+                p.y = wy + PostCamY;   // stay at eye level while sliding off terrain / trees
+            }
+            if (GroundY(p) > -0.3f)
+            {
+                Vector3 toOpen = new Vector3(-mid.x, 0f, -mid.z);
+                if (toOpen.sqrMagnitude > 1f)
+                {
+                    Vector3 q = mid + toOpen.normalized * 16f;
+                    q.y = wy + PostCamY;
+                    if (GroundY(q) <= -0.3f) p = q;
+                }
+            }
+            want = p;
+            want.y = Mathf.Clamp(want.y, wy + PostCamYMin, wy + PostCamYMax);
+            Vector3 origin = look;
+            origin.y = Mathf.Max(origin.y, wy + 1.2f);
+            Vector3 delta = want - origin;
+            float dist = delta.magnitude;
+            if (dist > 0.5f && Physics.Raycast(origin, delta / dist, out RaycastHit hit, dist - 0.15f, ~((1 << PlanarReflection.SKIER_BODY_LAYER) | (1 << PlanarReflection.FP_LAYER) | (1 << PlanarReflection.NO_REFLECT_LAYER)), QueryTriggerInteraction.Ignore))
+            {
+                want = hit.point - (delta / dist) * 0.6f;
+                want.y = Mathf.Clamp(want.y, wy + PostCamYMin, wy + PostCamYMax);
+                if ((want - origin).sqrMagnitude < 9f)
+                {
+                    Vector3 side = Vector3.Cross(Vector3.up, delta); side.y = 0f;
+                    if (side.sqrMagnitude > 1e-4f)
+                    {
+                        side.Normalize();
+                        Vector3 a = origin + side * 12f; a.y = wy + PostCamY;
+                        Vector3 b = origin - side * 12f; b.y = wy + PostCamY;
+                        want = GroundY(a) <= GroundY(b) ? a : b;
+                        want.y = Mathf.Clamp(want.y, wy + PostCamYMin, wy + PostCamYMax);
+                    }
+                }
+            }
+        }
+
         void UpdateCloseChaseCamera(bool snap)
         {
-            Vector3 tow = boatTow != null ? boatTow.position : boatPos;
-            Vector3 f = tow - skierPos; f.y = 0f; f = f.sqrMagnitude > 1f ? f.normalized : Flat(boatFwd);
+            Vector3 f = Flat(boatFwd);
             bool hard = snap || !Application.isPlaying || ccFwd == Vector3.zero;
             float dt = Mathf.Max(1e-4f, Time.deltaTime);
-            if (hard) { ccFwd = f; ccFwdVel = Vector3.zero; } else ccFwd = Vector3.SmoothDamp(ccFwd, f, ref ccFwdVel, (mode == Mode.Pass ? 0.25f : 0.45f) * (ReducedMotion ? 1.6f : 1f), Mathf.Infinity, dt);
-            Vector3 cf = ccFwd; cf.y = 0f; cf = cf.sqrMagnitude > 1e-4f ? cf.normalized : f;
+            // P1a (Scott OK 2:46 AM CT): a tiny ~0.07 s yaw smoothing (207 used 0.25 s) so the 60 Hz heading steps don't become
+            // camera rotation jumps at 5 m; short enough that the edge change stays readable
+            // Wave 1 (Sol) on top: Pass uses the tunable ccTurnSmooth (0.06-0.08) and ReducedMotion slows the turn; other modes keep the store P1a 0.07 s.
+            float turnTau = !SkiFeatureFlags.W1CamFeel ? CC_TURN_SMOOTH   // fold-in SKIVIEW_W1CAM=0: store P1a 0.07 s (the shipped 211 behaviour)
+                          : mode == Mode.Pass ? (ReducedMotion ? 0.22f : Mathf.Clamp(ccTurnSmooth, 0.06f, 0.08f)) : (ReducedMotion ? 0.65f : CC_TURN_SMOOTH);
+            if (hard) { ccFwd = f; ccFwdVel = Vector3.zero; }
+            else { ccFwd = Vector3.SmoothDamp(ccFwd, f, ref ccFwdVel, turnTau, Mathf.Infinity, dt); ccFwd.y = 0f; ccFwd = ccFwd.sqrMagnitude > 1e-6f ? ccFwd.normalized : f; }
+            Vector3 cf = ccFwd;
             bool fallen = mode == Mode.Fallen;
-            float back = fallen ? ccBack + 2f : ccBack, hgt = fallen ? 2.2f : ccHeight;
-            Vector3 want = skierPos - cf * back + Vector3.up * hgt;
-            want.y = Mathf.Max(want.y, WaterY(want) + 0.6f);
-            Vector3 cur = (hard) ? want : Vector3.SmoothDamp(cam.transform.position, want, ref ccVel, 0.14f, Mathf.Infinity, dt);
+            Vector3 want, look;
+            if (IsPostPassCam)
+            {
+                // post-pass: stay low (eye level), frame skier + boat, clamp off trees / terrain
+                Vector3 mid = Vector3.Lerp(skierPos, boatPos, 0.4f);
+                float span = Vector3.Distance(new Vector3(skierPos.x, 0f, skierPos.z), new Vector3(boatPos.x, 0f, boatPos.z));
+                // 210: keep the post-pass swing short and low so the camera stays over
+                // the water (eye level / a little higher) and does not arc through the
+                // trees on tight lakes like Heron Marsh.
+                float backM = Mathf.Clamp(Mathf.Max(ccBack + 2f, span * 0.4f), 7f, 14f);
+                want = mid - cf * backM;
+                want.y = WaterY(want) + Mathf.Clamp(ccHeight + 0.25f, PostCamYMin, PostCamYMax);
+                look = mid + Vector3.up * 1.15f;
+                ClampPostPassCam(ref want, look);
+            }
+            else
+            {
+                float back = fallen ? ccBack + 2f : ccBack, hgt = fallen ? 2.2f : ccHeight;
+                want = skierPos - cf * back + Vector3.up * hgt;
+                if (!fallen) want += Vector3.Cross(Vector3.up, cf) * M2Lat * 0.15f;
+                want.y = Mathf.Max(want.y, WaterY(want) + 0.6f);
+                look = skierPos + Vector3.up * (fallen ? 0.4f : 1.15f) + cf * (fallen ? 1f : 7f);
+            }
+            // P1a: aim point smoothed ~0.07 s (the lateral shift above stays on the 0.14 s position damp only)
+            if (hard || ccLook == Vector3.zero) { ccLook = look; ccLookVel = Vector3.zero; }
+            else ccLook = Vector3.SmoothDamp(ccLook, look, ref ccLookVel, CC_TURN_SMOOTH, Mathf.Infinity, dt);
+            look = ccLook;
+            Vector3 cur = hard ? want : Vector3.SmoothDamp(cam.transform.position, want, ref ccVel, JtCam211(!SkiFeatureFlags.W1CamFeel ? 0.14f : ReducedMotion ? 0.18f : 0.08f), Mathf.Infinity, dt);   // jumptrick-211; Wave 1 follow 0.08 s (store 0.14 s)
             // keep out of the skier: at least 3.5 m from the body centre
             Vector3 body = skierPos + Vector3.up * 1.0f, off = cur - body;
             if (off.magnitude < 3.5f) cur = body + (off.sqrMagnitude > 1e-4f ? off.normalized : -cf) * 3.5f;
             cur.y = Mathf.Max(cur.y, WaterY(cur) + 0.6f);
-            Vector3 look = skierPos + Vector3.up * (fallen ? 0.4f : 1.15f) + cf * (fallen ? 1f : 7f);
+            if (IsPostPassCam) ClampPostPassCam(ref cur, look);
             cam.transform.position = cur;
             cam.transform.rotation = Quaternion.LookRotation(look - cur, Vector3.up);
-            cam.fieldOfView = ccFov; cam.nearClipPlane = 0.15f;
+            cam.fieldOfView = ccFov + DynamicFovBonus(dt, hard, 5.5f); cam.nearClipPlane = 0.15f;
+        }
+        bool fpBareArms207;
+        /// <summary>207 (Scott, since Oct 29: board shorts, a vest and gloves only, bare wet skin, no shirt look under the vest).
+        /// The baked first-person rig still carried a dark rash-guard sleeve and rolled hem on each upper arm. Re-skin the sleeve
+        /// with the rig's own wet-skin material and hide the hem, so the 1ST camera shows bare arms like every other camera.</summary>
+        void FpBareArms207()
+        {
+            fpBareArms207 = true;
+            foreach (var ua in new[] { fpUpperL, fpUpperR })
+            {
+                if (ua == null) continue;
+                Material skin = null;
+                var sk = ua.Find("Skin"); if (sk != null) { var r = sk.GetComponent<Renderer>(); if (r != null) skin = r.sharedMaterial; }
+                if (skin == null && fpForearmL != null) { var fs = fpForearmL.Find("Skin"); if (fs != null && fs.GetComponent<Renderer>() != null) skin = fs.GetComponent<Renderer>().sharedMaterial; }
+                var hem = ua.Find("Hem"); if (hem != null) { var r = hem.GetComponent<Renderer>(); if (r != null) r.enabled = false; }
+                var sl = ua.Find("Sleeve"); if (sl != null) { var r = sl.GetComponent<Renderer>(); if (r != null && skin != null) r.sharedMaterial = skin; else if (r != null) r.enabled = false; }
+            }
+            // the lake builder's merge pass bakes the sleeves into Merged_FP_Sleeve19 renderers: re-skin any FP material named *Sleeve*
+            Material skin2 = null; int swapped = 0;
+            if (fpForearmL != null) { var fs = fpForearmL.Find("Skin"); if (fs != null && fs.GetComponent<Renderer>() != null) skin2 = fs.GetComponent<Renderer>().sharedMaterial; }
+            if (skin2 == null && fpRig != null) foreach (var r in fpRig.GetComponentsInChildren<Renderer>(true)) foreach (var m in r.sharedMaterials) if (skin2 == null && m != null && m.name.Contains("FP_Skin")) skin2 = m;
+            if (fpRig != null && skin2 != null)
+                foreach (var r in fpRig.GetComponentsInChildren<Renderer>(true))
+                {
+                    var ms = r.sharedMaterials; bool ch = false;
+                    for (int i = 0; i < ms.Length; i++) if (ms[i] != null && ms[i].name.Contains("Sleeve")) { ms[i] = skin2; ch = true; swapped++; }
+                    if (ch) r.sharedMaterials = ms;
+                }
+            Debug.Log("[SkiView] 207 first-person arms: bare skin (rash-guard sleeve/hem removed, " + swapped + " sleeve slots re-skinned)");
+        }
+        /// <summary>207: the #125 body, face, hair and gear are skinned meshes added at runtime on the default layer, so the
+        /// first-person eye (which culls only SKIER_BODY_LAYER) sat inside the head and saw the inside of the face and hair.
+        /// Put the rider's skinned meshes on the body layer when 1ST turns on (other cameras draw every layer, and the
+        /// planar reflection keeps its own mask, so nothing else changes). The ski and handle are not skinned and stay put.</summary>
+        void FpHideBody207()
+        {
+            if (rig == null) return;
+            int n = 0;
+            foreach (var r in rig.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if (r.gameObject.layer != PlanarReflection.SKIER_BODY_LAYER) { r.gameObject.layer = PlanarReflection.SKIER_BODY_LAYER; n++; }
+            if (n > 0) Debug.Log("[SkiView] 207 first-person: " + n + " rider skinned meshes moved to the body layer");
         }
         /// <summary>Pass 18: first-person forearms, gloves and handle (camera-space rig, never reflected). The handle sits low in the
         /// frame, the bridle points up the real rope, the bar tilts with the real handle, and it reaches forward as the line slackens
         /// at the ball. The rope's near end is moved onto the rig's bridle apex, and the world handle is hidden while it shows.</summary>
         void FirstPersonRig()
         {
+            if (!fpBareArms207) FpBareArms207();
             bool on = fpRig != null && camMode == CamMode.FirstPerson && !jcLast && mode != Mode.Fallen && camBlend >= 0.6f;
             if (fpRig != null && fpRig.gameObject.activeSelf != on) fpRig.gameObject.SetActive(on);
-            if (handle != null) { var hr = handle.GetComponent<Renderer>(); if (hr != null) hr.enabled = !on; }
+            if (handle != null) foreach (var hr in handle.GetComponentsInChildren<Renderer>(true)) hr.enabled = !on;   // code-audit: lofted handle = child renderers (one-off toggle, not per frame)
+            if (on && !fpShown) FpHideBody207();
             fpShown = on;
             // DWS plow spray starts at the chest, right under a first-person eye: cap its on-screen size so drops near the lens
             // read as droplets, not blobs filling the frame
@@ -223,7 +377,7 @@ namespace SkiView
             float dt = Application.isPlaying ? Mathf.Max(1e-4f, Time.deltaTime) : 0f;
             Transform ct = cam.transform;
             // reach: the handle comes forward / down a little when the line goes slack at the ball, back in under load
-            float reachWant = mode == Mode.Pass ? Mathf.InverseLerp(0.72f, 0.97f, Mathf.Abs(sim.Lateral) / SkierSim.BUOY_OFFSET) * Mathf.InverseLerp(1.2f, 0.3f, Mathf.Abs(sim.omega)) : 0f;
+            float reachWant = mode == Mode.Pass ? Mathf.InverseLerp(0.72f, 0.97f, Mathf.Abs(PresLateral) / SkierSim.BUOY_OFFSET) * Mathf.InverseLerp(1.2f, 0.3f, Mathf.Abs(PresOmega)) : 0f;
             fpReach = dt > 0f ? Mathf.SmoothDamp(fpReach, reachWant, ref fpReachVel, 0.18f, Mathf.Infinity, dt) : reachWant;
             // pass 19: lean-driven motion - the handle stays at the inside hip as the body tips (shifts across the frame toward the
             // rope side), and comes in a little under load; Reduced motion halves it

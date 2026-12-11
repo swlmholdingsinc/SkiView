@@ -2,9 +2,9 @@ using UnityEngine;
 
 namespace SkiView
 {
-    /// <summary>?gates=1 : draws the gate hit areas exactly as the scoring code judges them (same frame as CheckCourse): a green box
-    /// ±GATE_ENTRY_HALF wide and ±GATE_WIN deep at each end of the course (cyan outer box: ±4.5 m for angled crossings ≥15°), the gate line itself, the 9.6 m buoy rounding lines,
-    /// and a marker on the point the scoring uses for the skier (the sim position, not the boat).</summary>
+    /// <summary>?gates=1 : draws the gate judging exactly as the scoring code does it (same frame as CheckCourse): the gate line at each
+    /// end of the course with the ±GATE_BALL (1.25 m) span the skier must cross inside (209: judged on the line itself, no window), the
+    /// 9.6 m buoy rounding lines, and a marker on the point the scoring uses for the skier (the sim position, not the boat).</summary>
     public partial class SkiViewGame
     {
         Transform gateDbgSkier;
@@ -12,7 +12,7 @@ namespace SkiView
         {
             var root = new GameObject("GateDebug").transform;
             var course = GameObject.Find("SlalomCourse"); float y = (course != null ? course.transform.position.y : 0f) + 0.06f;
-            Material Mat(Color c) { var m = rope != null ? new Material(rope.sharedMaterial) : new Material(Shader.Find("Universal Render Pipeline/Unlit")); if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c); if (m.HasProperty("_Color")) m.SetColor("_Color", c); return m; }
+            Material Mat(Color c) { var m = rope != null ? new Material(rope.sharedMaterial) : new Material((Shader.Find("SkiView/ContactShadow") ?? FindLitShader125())); if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c); if (m.HasProperty("_Color")) m.SetColor("_Color", c); return m; }
             Vector3 cf = path.CourseFwd(1), rt = Vector3.Cross(Vector3.up, cf);
             Vector3 P(float x, float zTs) { float a = -(zTs + SkierSim.COURSE_LENGTH * 0.5f); return cf * a + rt * x + Vector3.up * y; }
             void Line(Color c, float w, params Vector3[] pts)
@@ -22,10 +22,7 @@ namespace SkiView
             }
             foreach (float gz in new[] { SkierSim.GATE_Z, SkierSim.EXIT_Z })
             {
-                float h = SkierSim.GATE_ENTRY_HALF, wv = SkierSim.GATE_WIN;
-                Line(new Color(0.1f, 1f, 0.3f, 0.9f), 0.15f, P(-h, gz + wv), P(h, gz + wv), P(h, gz - wv), P(-h, gz - wv), P(-h, gz + wv));
-                float h2 = SkierSim.GATE_ANGLED_HALF;   // dashed-looking outer box: the hit area for an angled crossing
-                Line(new Color(0.1f, 0.8f, 1f, 0.8f), 0.08f, P(-h2, gz + wv), P(h2, gz + wv), P(h2, gz - wv), P(-h2, gz - wv), P(-h2, gz + wv));
+                float h = SkierSim.GATE_ENTRY_HALF;
                 Line(new Color(1f, 1f, 1f, 0.9f), 0.08f, P(-h - 2f, gz), P(h + 2f, gz));
                 Line(new Color(1f, 0.3f, 0.1f, 0.9f), 0.25f, P(-SkierSim.GATE_BALL, gz), P(SkierSim.GATE_BALL, gz));   // the drawn gate balls span
             }

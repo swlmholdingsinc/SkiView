@@ -14,6 +14,17 @@ namespace SkiView.UI
         public bool symmetricHorizontal = true;                          // landscape-left/right flip shouldn't move the layout
 
         VisualElement root, safe; Rect lastArea; Vector2Int lastSize;
+        /// <summary>ui-206: last applied insets (panel px, l/t/r/b). Before this, only the FIRST .sv-safe (the HUD) was inset, so every
+        /// menu's .sv-safe was position:absolute with no left/top/right/bottom: it sized to its content, had no height bound, and the
+        /// menu ScrollViews (Run Setup, Settings, ...) grew to their content with a scroll range of 0 - content ran off the bottom.</summary>
+        static Vector4 insets = new Vector4(48, 48, 48, 48); static bool haveInsets;
+        /// <summary>Inset a Menu() .sv-safe built after startup (lazy menus). Safe to call before SafeAreaRoot exists.</summary>
+        public static void Fit(VisualElement s)
+        {
+            if (s == null) return;
+            var v = insets; if (!haveInsets) { bool ph = Application.isMobilePlatform; v = ph ? new Vector4(88, 24, 88, 24) : new Vector4(48, 48, 48, 48); }
+            s.style.left = v.x; s.style.top = v.y; s.style.right = v.z; s.style.bottom = v.w;
+        }
 
         void OnEnable()
         {
@@ -44,7 +55,9 @@ namespace SkiView.UI
             float r = Mathf.Max(full.x - br.x, m.z), b = Mathf.Max(full.y - br.y, m.w);
             if (symmetricHorizontal) l = r = Mathf.Max(l, r);
 
+            insets = new Vector4(l, t, r, b); haveInsets = true;
             safe.style.left = l; safe.style.top = t; safe.style.right = r; safe.style.bottom = b;
+            root.Query(className: "sv-safe--menu").ForEach(s => { s.style.left = l; s.style.top = t; s.style.right = r; s.style.bottom = b; });   // ui-206: every Menu() box too, not just the HUD's
             // b10.27 T24: phone USS (.sv-skipick row hits, start-tall) + desktop 48 via SafeAreaRoot mins
             bool phone = Application.isMobilePlatform || Mathf.Min(size.x, size.y) <= 520;
             root.EnableInClassList("sv-phone", phone);

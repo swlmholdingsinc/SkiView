@@ -21,8 +21,8 @@ public static class SkiViewRiderKit
     public const float FRONT_HEEL = 0.762f;  // front boot heel 30 in from the tail
     public const float BOOT_LEN = 0.30f;
     public const float FRONT_ANKLE = FRONT_HEEL + 0.065f;
-    public const float REAR_ANKLE = FRONT_HEEL - 0.012f - BOOT_LEN + 0.065f;   // rear boot right behind, ~12 in ankle to ankle
-    public const float REAR_YAW = 12f;
+    public const float REAR_ANKLE = FRONT_HEEL - 0.290f + 0.065f;   // Nora v3.1: rear heel 0.472 m from tail (11.4 in heel spacing); was FRONT_HEEL - 0.012f - BOOT_LEN + 0.065f
+    public const float REAR_YAW = 3f;   // #125 PM: ~3° toes-out (forum median, SLALOM-STANCE-SPEC §8c); 12° had no source
 
     static float Smooth(float a, float b, float t) { t = Mathf.Clamp01((t - a) / (b - a)); return t * t * (3 - 2 * t); }
     public static float HalfW(float t)

@@ -1,4 +1,7 @@
-// SKI VIEW lake water (URP, self-written, no paid assets) - realism pass v5.
+// SKI VIEW lake water (URP, self-written, no paid assets) - realism pass v5 + WAVE1 (Colin).
+// WAVE1 blocks are gated on _SVW1On (0 = v5 shipping path, bit-exact). WaterLookWave1.cs publishes
+// the _SVW1* globals and finally samples Game's existing _WakeLambda/_WakeAmp (v5 never did).
+// Do not add WAVE1 uniforms to UnityPerMaterial (keep the v5 CBUFFER identical).
 // Calm, dark, glassy Pacific-NW lake: planar mirror reflection (PlanarReflection.cs, reduced-res RT) with Schlick
 // Fresnel, reflection-probe (HDRI cubemap) fallback, tiny gentle swell, small capillary ripples gathered into drifting
 // breeze patches (cat's-paws) with glassy lanes between them, sun glint. Boat wake: Kelvin V crests with real slope
@@ -63,6 +66,17 @@ Shader "SkiView/Water"
             float _SkiCount;
             float4 _SVSplash[6];   // pass 12: x, z, start time, strength (> 0 crash/patch: foam + ring ripples; < 0 continuous ripples)
             float4 _BoatPos, _BoatFwd; // _BoatPos.w speed ; _BoatFwd.w WakeEmitter local z (stern)
+            float _WakeLambda;         // metres; 0 = derive λ = 2π v² / 9.81 from the per-point speed
+            float _WakeAmp;            // 0 = use material _WakeHeight (editor / existing mats)
+            // WAVE1 globals (not in UnityPerMaterial). Default 0 = store 211 shipping path if C# is not applied.
+            float _SVW1On;         // 0 = shipping, 1 = Wave 1 water/wake/foam polish
+            float _SVW1Tier;       // 0 Low, 1 Med, 2 High (cost: foam tex samples + inner-crest + glint)
+            float _SVW1FoamGlint;  // sun-lit specular on foam lips / wake crests
+            float _SVW1DualCrest;  // crisp inner+outer Kelvin foam streaks
+            float _SVW1PropWash;   // aerated prop-wash trail boost
+            // WAVE1CUT (Wave 1a r3.1 PROPOSAL): published by WaterLookWave1CutFoam.cs only when SKIVIEW_W1CUT=1. Not in UnityPerMaterial.
+            // x,y = world XZ of the cut foam, z = foam drive 0..1 (0 = off: Wake() takes the path above bit-exactly), w = sideSign*(1+trail): sign = Side (+1 lean right, Sol W1CutSideRule), |w|-1 = deposited trail level 0..1 (r3.1, C# W1CutPack).
+            float4 _SVW1CutPos;
 
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings
@@ -178,7 +192,7 @@ Shader "SkiView/Water"
                     float spd = saturate(v / 15.0);
                     // every term decays with distance behind the transom AND with age, so old path segments die out even when
                     // the boat idles, and nothing survives past ~60 m (no lane lines across the lake)
-                    float life = exp(-a / 6.0) * smoothstep(75.0, 40.0, s);
+                    float life = exp(-a / 6.0) * smoothstep(75.0, 40.0, s) * saturate((9.5 - a) * 0.5);   // code-audit: fade to 0 before the 40-pt (10 s) buffer drops its oldest point (slow-turn tail popped at ~19 %)
                     // water-anchored along-track coordinate: the time the boat passed this spot x a fixed speed (foam stays put on
                     // the water instead of sliding with the boat)
                     trackOut = float3(d * bside, s, (_SVTime - a) * 15.0);
@@ -191,24 +205,65 @@ Shader "SkiView/Water"
                     float xs = d / (ww * 0.24);
                     slick = exp(-xs * xs) * smoothstep(8.0, 20.0, s) * exp(-s / 55.0) * life * spd;
                     bubbles = exp(-(d * d) / (ww * ww * 1.6)) * exp(-s / 20.0) * life * spd * 0.6;   // aerated jade trail after the churn calms
+                    // WAVE1: longer aerated trail, slightly tighter near-stern wash (shipping lines above unchanged when off)
+                    if (_SVW1On > 0.5 && _SVW1PropWash > 0.5)
+                    {
+                        float lifeW = exp(-s / 32.0) * smoothstep(80.0, 40.0, s) * life * spd;
+                        bubbles = max(bubbles, exp(-(d * d) / (ww * ww * 2.1)) * exp(-s / 28.0) * life * spd * 0.85);
+                        wash = max(wash, band * lifeW * 0.85);
+                    }
                     // V-wake on the Kelvin angle (19.5 deg half-angle, tan = 0.354): crests diverge, wander a little (they are
                     // not rulers), widen and flatten with distance
                     float wob = (vnoise(float2(s * 0.035, bside * 7.3 + 1.7)) - 0.5) * s * 0.07;
                     float arm = 0.9 + s * 0.354 + wob;
                     float cw = 0.45 + s * 0.045;
                     float decay = exp(-s / 22.0) * life * spd;
-                    float x1 = (d - arm) / cw, x2 = (d - arm * 0.78) / (cw * 0.8);
+                    // WAVE1: when on, pull the inner crest off the 0.78× arm so two foam lines read as a pair;
+                    // shipping path keeps arm*0.78. _WakeAmp (Game) scales height only when Wave 1 is on.
+                    float arm2 = arm * ((_SVW1On > 0.5 && _SVW1DualCrest > 0.5) ? 0.58 : 0.78);
+                    float x1 = (d - arm) / cw, x2 = (d - arm2) / (cw * 0.8);
                     float g1 = exp(-x1 * x1), g2 = exp(-x2 * x2);
-                    float amp = decay * smoothstep(0.0, 4.0, s) * _WakeHeight;
+                    // Transverse crests at λ = 2π U² / g (MIT OCW 2.20 L21 §6.8). U is the path speed at
+                    // this sample (_WakePts.y, m/s); _WakeLambda is the C# fallback from the live boat speed.
+                    // crest in [0,1] peaks every λ. Adding ∂h/∂s would steepen the normal, so amp is scaled
+                    // to keep max |∇h| at or below today's lateral-only bound (see README-211-wake-drop.md):
+                    // today's conservative max |dh/dd| at s=4, life=spd=1 is 0.511 * H; max |h_shape| is 0.42;
+                    // max |crest'| is π/λ; scale = 1 / sqrt(1 + (2.153/λ)²) with 0.42*π/0.511 = 2.153.
+                    float wakeH = _WakeAmp > 0.0 ? _WakeAmp : _WakeHeight;
+                    float lam = v > 0.5 ? (2.0 * PI * v * v / 9.81) : _WakeLambda;
+                    // No usable λ (editor, or an idle sample with no C# fallback): keep today's unmodulated ridge.
+                    float hasLam = lam >= 1.0 ? 1.0 : 0.0;
+                    lam = max(lam, 1.0);
+                    float kCrest = 2.0 * PI / lam;
+                    float crest = hasLam > 0.0 ? 0.5 * (1.0 + cos(kCrest * s)) : 1.0;
+                    float slopeScale = hasLam > 0.0 ? rsqrt(1.0 + (2.153 / lam) * (2.153 / lam)) : 1.0;
+                    float amp = decay * smoothstep(0.0, 4.0, s) * wakeH * slopeScale * crest;
                     // asymmetric rolling crest: steep outer face, long gentle back
                     float x1s = x1 > 0 ? x1 * 1.8 : x1 * 0.7;
                     float g1s = exp(-x1s * x1s);
                     float dh = amp * (-2 * x1s * g1s / cw * 0.30 - 2 * x2 * g2 / (cw * 0.8) * 0.12);
-                    slope = dir * dh;
+                    float hShape = g1s * 0.30 + g2 * 0.12;
+                    float dhs = hasLam * decay * smoothstep(0.0, 4.0, s) * wakeH * slopeScale * (-0.5 * kCrest * sin(kCrest * s)) * hShape;
+                    // bside = sign of cross(segment, dir); segment points along +s (stern toward older samples)
+                    float2 along = bside > 0.0 ? float2(dir.y, -dir.x) : float2(-dir.y, dir.x);
+                    slope = dir * dh + along * dhs;
                     // foam caps on the crest lips: white in the first ~15 m, breaking into patches (frag) and gone by ~45 m
                     float cb = (d - arm - cw * 0.1) / (0.3 + s * 0.015);   // a narrow lip, not the whole crest
                     float capI = exp(-cb * cb) * smoothstep(1.0, 4.0, s) * exp(-s / 18.0) * smoothstep(48.0, 25.0, s) * life * spd;
-                    caps = capI + g2 * exp(-s / 6.0) * life * spd * 0.3;
+                    caps = (capI + g2 * exp(-s / 6.0) * life * spd * 0.3) * crest;
+                    // WAVE1: second crisp cap on the inner arm + along-track streak breaks (water-anchored).
+                    // Off: the line above is the store 211 caps assignment (bit-exact). On: Colin's dual crest, still on the store λ crests.
+                    if (_SVW1On > 0.5 && _SVW1DualCrest > 0.5)
+                    {
+                        float capW = 0.22 + s * 0.012;
+                        float cb1 = (d - arm - cw * 0.08) / capW;
+                        float capOuter = exp(-cb1 * cb1) * smoothstep(1.0, 4.0, s) * exp(-s / 18.0) * smoothstep(48.0, 25.0, s) * life * spd;
+                        float cb2 = (d - arm2) / (capW * 1.05);
+                        float capInner = exp(-cb2 * cb2) * smoothstep(2.0, 6.0, s) * exp(-s / 16.0) * smoothstep(42.0, 22.0, s) * life * spd * 0.85;
+                        float lamW1 = _WakeLambda > 1.0 ? _WakeLambda : 8.0;   // renamed: the store block above already declares lam
+                        float streakBrk = 0.70 + 0.30 * sin((_SVTime - a) * 15.0 / max(lamW1, 1.0) * 6.2831853 + bside * 1.7);
+                        caps = ((capOuter + capInner) * streakBrk + g2 * exp(-s / 6.0) * life * spd * 0.22) * crest;
+                    }
                     // disturbed (rougher) water between and around the arms
                     // hull zone: right behind the transom the whole boat width is stirred up, so no clean mirror (the white
                     // stern used to reflect there as two big soft blobs either side of the trough in the boat cam)
@@ -230,6 +285,96 @@ Shader "SkiView/Water"
                     turb += g * exp(-a / 4.0) * 0.5;
                     sp = q; sa = age;
                 }
+                // WAVE1CUT begin (Wave 1a r3.1 PROPOSAL, Colin Dec 4 2026; NOT in the apply order). Justin rulings 423e0524 Q1, Q2, Q5, gloss line.
+                // Off path: everything below sits in ONE global-uniform branch. _SVW1CutPos.z == 0 and |w| <= 1 (C# off / never applied = (0,0,0,0);
+                // r3.1: after a fall, once Sol's emission and the deposited trail have both decayed out)
+                // skips it all: no loop, no ddx/ddy, no _FoamTex fetch. The _SkiPts loop above is byte-identical to the fold-in (Gate 1).
+                // On: (1) Option B: the cut term is its own loop over the same _SkiPts trail (read only), offset to the lean-side (INSIDE)
+                // edge, with water-anchored per-sample uv; (2) a small head at the ski, <= 1/3 of r2's puck width and gain.
+                // Rougher, not brighter: the cut also feeds `turb`, the existing foam roughness path (frag: rough = max(rough, wk.y),
+                // chop = saturate(wk.y*1.6) -> mirror broken up, roughCap widened), and the foam gain is lower than r2 (trail 1.4 / 0.75, head 1.4 / 0.30; r2 puck was 2.2 / 0.90).
+                // Every width, gain, N and distance below is an UNTUNED proposal (no renders). Mateo owns p95.
+                if (_SVW1CutPos.z > 0.0 || abs(_SVW1CutPos.w) > 1.0)   // ONE global; (0,0,0,0) when W1CUT is off / never applied: uniform branch
+                {
+                    float cz = saturate(_SVW1CutPos.z);
+                    float ctl = saturate(abs(_SVW1CutPos.w) - 1.0);   // deposited trail level (C# W1CutTrailHold), separate from the head drive z
+                    // Lean side: Sol r2v3 puts the foam at skier + right*Side*0.05 (W1CutSideRule, OutSign = -Side); w = Side (+1 = lean right).
+                    // The trail term uses the SAME side rule: inside normal = sign(w) * skier right. Side sign is Sol-owned; not re-derived here.
+                    float cside = _SVW1CutPos.w >= 0.0 ? 1.0 : -1.0;   // Side 0 follows Sol's OutSign(0) = -1 branch, i.e. treated as +1
+                    bool cHigh = _SVW1Tier > 1.5;                       // 0 Low, 1 Med, 2 High (WaterLookWave1.cs:94-97); unset => Low path
+                    int cN = cHigh ? m : (_SVW1Tier > 0.5 ? min(m, 13) : min(m, 7));   // Med newest 12 segments, Low newest 6 (Q1: Colin proposes N)
+                    // camera distance to this water point; water plane y = 0 (SkiViewGame.Cams.cs:132 WaterY, PlanarReflection waterY = 0)
+                    float camD = length(float3(p.x - _WorldSpaceCameraPos.x, _WorldSpaceCameraPos.y, p.y - _WorldSpaceCameraPos.z));
+                    float cDistFade = saturate((camD - 12.0) / 40.0);            // Q5: cft -> its mean on all tiers (0 at <= 12 m, 1 at >= 52 m)
+                    float cLod = clamp(log2(max(camD, 1.0) / 6.0), 0.0, 6.0);  // Q5: Med/Low distance LOD (mip 0 inside 6 m)
+                    // Q5: derivatives in uniform control flow, inside the outer z > 0 branch, never in W1CUT=0 code. Used by High only.
+                    float2 cdx = 0, cdy = 0;
+                    if (cHigh) { cdx = ddx(p); cdy = ddy(p); }
+                    // (1) Option B cut term on the trail (newest _SkiPts[0] is pushed every 0.1 s, so the head (2) covers the last gap).
+                    // Nearest segment per pixel, evaluated ONCE after the loop (bible L196 / Wake() pass 10 rule: summing per-segment
+                    // capsules drew rings at the joints). The loop is ALU only; at most one _FoamTex fetch per pixel for the trail.
+                    float2 csp = _SkiPts[0].xz; float csa = 0;
+                    float cbd = 1e6, cba_ = 0, cbl = 0, cbAl = 0; float2 cbin = 0, cbt = 0;
+                    [loop] for (int cj = 1; cj < cN; cj++)
+                    {
+                        float2 cq = _SkiPts[cj].xz;
+                        float cage = max(0, _SVTime - _SkiPts[cj].w);
+                        float2 cba = cq - csp; float cL = length(cba);
+                        float2 ct = cL > 1e-4 ? cba / cL : float2(0, 1);     // backward tangent (newer -> older)
+                        float2 cin = cside * float2(-ct.y, ct.x);            // skier right = (-t.y, t.x); inside = sign(w) * right
+                        float ch = saturate(dot(p - csp, cba) / max(dot(cba, cba), 1e-4));
+                        float ca = lerp(csa, cage, ch);
+                        float2 crel = p - (csp + cba * ch) - cin * (0.06 + ca * 0.05);   // inside-edge line, drifts a little inward as it ages
+                        float cd2 = dot(crel, crel);
+                        if (cd2 < cbd)
+                        {
+                            cbd = cd2; cba_ = ca; cbin = cin; cbt = ct;
+                            cbl = dot(p - (csp + cba * ch), cin);
+                            cbAl = -15.0 * (cage - csa) / max(cL, 1e-3) / 2.2;   // d(along uv)/d(metres along ct), chain rule through ch
+                        }
+                        csp = cq; csa = cage;
+                    }
+                    if (cN > 1)
+                    {
+                        float cw = 0.07 + cba_ * 0.10;                                   // narrow at the ski, widens with age
+                        // age shape: full to 1.6 s, gone by 2.3 s (the 24-point _SkiPts buffer is 2.4 s, SkiViewGame.cs:181/582). Karthik 5:10 PM:
+                        // in-place linger >= 1.6 s at 38 off (Sol FOAM-TAIL-TUNING-PROPOSAL 0a266466, V8). r3.1: 1.0 at 1.6 s (r3 was 0.87).
+                        float cg = exp(-cbd / (cw * cw)) * (1.0 - smoothstep(1.6, 2.3, cba_));
+                        if (cg > 0.004)
+                        {
+                            // water-anchored uv (bible L198 rule, as Wake() trackOut.z): along = (time - age) * 15, lateral in metres, ~4:1 along the track
+                            float2 cuv = float2(cbl / 0.55, (_SVTime - cba_) * 15.0 / 2.2);
+                            float cft;
+                            if (cHigh)
+                            {
+                                // analytic gradients from the uniform-flow ddx/ddy(p): d lat = cin, d along = cbAl * ct
+                                float2 gx = float2(dot(cdx, cbin) / 0.55, dot(cdx, cbt) * cbAl);
+                                float2 gy = float2(dot(cdy, cbin) / 0.55, dot(cdy, cbt) * cbAl);
+                                cft = SAMPLE_TEXTURE2D_GRAD(_FoamTex, sampler_FoamTex, cuv, gx, gy).r;
+                            }
+                            else cft = SAMPLE_TEXTURE2D_LOD(_FoamTex, sampler_FoamTex, cuv, cLod).r;
+                            cft = lerp(cft, 0.5, cDistFade);                  // 0.5 = assumed _FoamTex mean (default "gray"); measure on the real asset
+                            float cbrk = saturate(0.15 + 0.85 * cft);         // breakup: lower floor than r2's 0.45 core, so it reads as lace, not a disc
+                            foam += cg * saturate(ctl * 1.4) * cbrk * 0.75;
+                            turb += cg * ctl * (0.55 + 0.45 * cft) * 0.70;     // rougher: the cut roughens and breaks the mirror where it lies
+                        }
+                    }
+                    // (2) Q2 head at the ski: r2 puck was width 0.16+0.08z, gain sat(2.2z)*0.90. Head = 1/3 width, gain <= 1/3 (1.4 gain, 0.30).
+                    // Position is Sol r2v3's foam point (0.05 m on the lean side), so it sits inside the edge, not on the ski centre.
+                    float2 cdv = p - _SVW1CutPos.xy;
+                    float cwx = (0.16 + 0.08 * cz) / 3.0;
+                    float chg = exp(-dot(cdv, cdv) / (cwx * cwx));
+                    if (chg > 0.004)
+                    {
+                        float2 chuv = p / 0.55;   // world = water-fixed (no _SVTime drift; the lake does not flow)
+                        float chft = cHigh ? SAMPLE_TEXTURE2D_GRAD(_FoamTex, sampler_FoamTex, chuv, cdx / 0.55, cdy / 0.55).r
+                                           : SAMPLE_TEXTURE2D_LOD(_FoamTex, sampler_FoamTex, chuv, cLod).r;
+                        chft = lerp(chft, 0.5, cDistFade);
+                        foam += chg * saturate(cz * 1.4) * saturate(0.15 + 0.85 * chft) * 0.30;
+                        turb += chg * cz * 0.50;
+                    }
+                }
+                // WAVE1CUT end
                 // pass 12: splash sources (falls, the floating ski, deep-water starts)
                 [unroll] for (int k = 0; k < 6; k++)
                 {
@@ -360,11 +505,25 @@ Shader "SkiView/Water"
                 body *= 1.0 - 0.3 * slick;   // slick: darker, smoother water down the centre of the trough
                 float3 col = lerp(body, refl, saturate(fres * (1.0 - 0.35 * wakeBubbles) * (1.0 - 0.95 * saturate(wash * 1.6) * (1.0 - 0.7 * slick)) * (1.0 - 0.6 * chop)));
 
+                // AAA: Smith-GGX dual-scale sun glitter (capillary + swell) replacing Blinn-Phong
                 float3 H = normalize(L.direction + V);
                 float NoH = saturate(dot(n, H));
-                float spec = pow(NoH, _SunSharpness) * 30.0 * (0.3 + 0.7 * rough) + pow(NoH, 220) * 0.25 * rough;
-                spec *= _SunSpec;
+                float NoL = saturate(dot(n, L.direction));
+                float NoV2 = saturate(dot(n, V));
+                float roughCap = max(0.02, 0.12 / max(0.25, _SunSharpness / 80.0)) * (0.55 + 0.45 * rough);
+                float roughSwell = max(roughCap * 2.8, 0.08);
+                float a1 = roughCap * roughCap, a2 = roughSwell * roughSwell;
+                float d1 = NoH * NoH * (a1 * a1 - 1.0) + 1.0;
+                float d2 = NoH * NoH * (a2 * a2 - 1.0) + 1.0;
+                float D = (a1 * a1) / max(1e-5, 3.14159265 * d1 * d1) + 0.35 * (a2 * a2) / max(1e-5, 3.14159265 * d2 * d2);
+                float k = roughCap * 0.5; float G = 0.5 / max(1e-4, (NoL * (NoV2 * (1.0 - k) + k) + NoV2 * (NoL * (1.0 - k) + k)));
+                float Fsun = 0.02 + 0.98 * pow(1.0 - saturate(dot(V, H)), 5.0);
+                float spec = D * G * Fsun * _SunSpec * 0.45;
                 col += L.color * spec * shadow * saturate(fres * 4.0);
+                // Sea of Thieves / Horizon: sunlit jade-emerald crest subsurface scattering
+                float sssCrest = pow(saturate(dot(V, -L.direction + n * 0.65)), 3.0)
+                    * saturate(wash * 0.6 + caps * 1.1 + wk.y * 0.5);
+                col += sssCrest * L.color * shadow * float3(0.05, 0.22, 0.19);
                 if (aerialT4 > 0.0)   // aerial only: fade the sun mirror and clamp to [0,1] so the course centre can't blow out
                 {
                     col -= L.color * spec * shadow * saturate(fres * 4.0) * (0.9 * aerialT4);
@@ -386,7 +545,12 @@ Shader "SkiView/Water"
                 float ftS = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, float2(uw / 1.6, al / 6.0)).r;
                 streak += ftS * 0.30;
                 // first ~10 m: fine boils churned up by the prop, already drawn out ~3:1 along the track (never big soft blobs)
-                float boilN = vnoise(float2(uw * 4.5, al * 1.5 + t * 2.0)) * 0.5 + SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, float2(uw / 1.4, al / 4.2) + t * 0.03).r * 0.5;
+                // WAVE1 Low: skip the 2nd foam-tex fetch (reuse ftS). Med/High and shipping (_SVW1On==0) keep both.
+                float boilN;
+                if (_SVW1On > 0.5 && _SVW1Tier < 0.5)
+                    boilN = vnoise(float2(uw * 4.5, al * 1.5 + t * 2.0)) * 0.5 + ftS * 0.5;
+                else
+                    boilN = vnoise(float2(uw * 4.5, al * 1.5 + t * 2.0)) * 0.5 + SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, float2(uw / 1.4, al / 4.2) + t * 0.03).r * 0.5;
                 streak = lerp(streak, boilN, 0.3 * tur10);
                 streak = saturate((streak - 0.5) * 2.0 + 0.5);   // stretch the contrast so the threshold carves streaks, not one mass
                 float cover = saturate(wash * (0.7 + 0.3 * tur10) + 0.15 * aer15) * smoothstep(60.0, 20.0, track.y) * (1.0 - 0.8 * slick);
@@ -395,7 +559,10 @@ Shader "SkiView/Water"
                 float pc = vnoise(float2(al * 0.3, u * 0.5)) * 0.55 + vnoise(float2(al * 0.9 + 5.3, u * 1.6)) * 0.30;
                 pc += SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, float2(u / 3.0, al / 6.0)).r * 0.15;
                 // ...and frothy edges from the foam texture (stretched along the crest), so the curling lips read as foam, not paint
-                float capLace = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, float2(u / 0.9, al / 3.5) + t * 0.02).r;
+                // WAVE1 Low: reuse ftS for cap lace (one less fetch). Shipping / Med / High keep the dedicated sample.
+                float capLace = (_SVW1On > 0.5 && _SVW1Tier < 0.5)
+                    ? ftS
+                    : SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, float2(u / 0.9, al / 3.5) + t * 0.02).r;
                 float capThr = 0.30 + 0.22 * saturate(track.y / 35.0);   // the lips break up more the older they are
                 float capFoam = smoothstep(capThr, capThr + 0.25, caps * (0.25 + 0.7 * pc + 0.6 * capLace)) * (0.35 + 0.65 * capLace) * smoothstep(40.0, 4.0, track.y);   // b9: soft lacy lips that fade with age
                 foam = saturate(max(foam, max(washFoam, capFoam)));
@@ -407,6 +574,15 @@ Shader "SkiView/Water"
                 foamCol *= 1.0 + 0.32 * fresh;
                 foamCol *= lerp(1.0, 0.68 + 0.42 * ftS, saturate(wash * 2.0));   // pass 10: bubbly shading inside the trough foam
                 col = lerp(col, foamCol, foam * lerp(0.50, 0.72, fresh));   // b9: translucent foam, the water shows through
+                // WAVE1: sun-lit specular glint on foam lips and wake crests (shipping path adds nothing when off).
+                if (_SVW1On > 0.5 && _SVW1FoamGlint > 0.5)
+                {
+                    float crestMask = saturate(caps * 1.4 + washFoam * 0.35 + fresh);
+                    float sharp = (_SVW1Tier < 0.5) ? 90.0 : lerp(120.0, 420.0, fresh);
+                    float foamSpec = pow(NoH, sharp) * lerp(0.20, 1.20, fresh);
+                    float washSpec = pow(NoH, 55.0) * saturate(washFoam) * 0.22;
+                    col += L.color * shadow * (foamSpec * crestMask + washSpec) * saturate(L.direction.y + 0.15);
+                }
 
                 float alpha = max(saturate(thick / 0.35), max(foam, wash));
                 if (_SVWaterDebug > 0.5) return half4(wash, caps, slick, 1);   // capture diagnostic (SV_WATER_DEBUG=1)

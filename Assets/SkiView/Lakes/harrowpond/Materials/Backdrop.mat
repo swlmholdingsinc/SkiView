@@ -29,6 +29,8 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _FogDensity: 0.00055
+    - _HazeScaleY: 180
     - _Light: 1
     m_Colors:
     - _BaseColor: {r: 0.42, g: 0.46, b: 0.42, a: 1}

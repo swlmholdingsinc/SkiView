@@ -45,8 +45,8 @@ public static partial class SkiViewBuilder
     {
         PlayerSettings.companyName = "SWLM Holdings";
         PlayerSettings.productName = SkiView.SkiViewBranding.ProductName;   // Wade T2: from branding.json
-        PlayerSettings.bundleVersion = "2.0.1";
-        PlayerSettings.Android.bundleVersionCode = 201;
+        PlayerSettings.bundleVersion = SkiViewBuild.Version;
+        PlayerSettings.Android.bundleVersionCode = SkiViewBuild.BuildCode;
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.swlm.cutline");
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.swlm.cutline");
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
@@ -67,7 +67,7 @@ public static partial class SkiViewBuilder
             if (rp == null) { Debug.LogWarning("[SkiView] missing " + path); continue; }
             rp.supportsCameraDepthTexture = true;
             rp.supportsHDR = true;
-            rp.shadowDistance = 220f;
+            // lakes-bar: ConfigureQualityTiers is the single shadowDistance writer
             rp.shadowCascadeCount = path.Contains("PC") ? 4 : 2;
             rp.msaaSampleCount = path.Contains("PC") ? 4 : 2;
             try { rp.mainLightShadowmapResolution = path.Contains("PC") ? 4096 : 2048; } catch { }
@@ -251,11 +251,47 @@ public static partial class SkiViewBuilder
         Debug.Log($"[SkiView] no-reflect layer: {nr} small renderers");
         HomeLakeDetail(root, venue);
         game.Init();
+        StripBakedGear125(game);   // DUP-VEST builder fix: never save the runtime-spawned #125 gear into the scene
 
         EditorSceneManager.SaveScene(scene, SCENE);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(SCENE, true) };
         AssetDatabase.SaveAssets();
         Debug.Log("[SkiView] scene saved " + SCENE);
+    }
+
+    // DUP-VEST builder fix (#125): game.Init() runs EnsureGear125 in edit mode, which spawns Resources/Gear125
+    // SkiView_Gear_Slalom_125 / SkiView_Gear_Jump_125 under the rider. Saving the scene with them baked in gives the player a
+    // second vest/shorts/gloves set that SetGear125 never toggles (the runtime spawns its own). Remove those roots, and their
+    // entries in the rider LODGroup(s), before EditorSceneManager.SaveScene. Hair/helmet keep their existing runtime cleanup
+    // (EnsureHair125) and are not touched here.
+    static readonly string[] BakedGear125 = { "SkiView_Gear_Slalom_125", "SkiView_Gear_Jump_125" };
+    static int StripBakedGear125(SkiViewGame game)
+    {
+        if (game == null) return 0;
+        var tops = new List<Transform>();
+        if (game.skier != null) tops.Add(game.skier);
+        if (game.rig != null && !tops.Contains(game.rig.transform)) tops.Add(game.rig.transform);
+        var roots = new List<GameObject>();
+        foreach (var top in tops)
+            foreach (var t in top.GetComponentsInChildren<Transform>(true))
+                if (Array.IndexOf(BakedGear125, t.name) >= 0 && !roots.Contains(t.gameObject)) roots.Add(t.gameObject);
+        if (roots.Count == 0) return 0;
+        bool UnderGear(Renderer r) { if (r == null) return false; foreach (var g in roots) if (r.transform.IsChildOf(g.transform)) return true; return false; }
+        foreach (var top in tops)
+            foreach (var lg in top.GetComponentsInChildren<LODGroup>(true))
+            {
+                var lods = lg.GetLODs(); bool changed = false;
+                for (int i = 0; i < lods.Length; i++)
+                {
+                    var keep = new List<Renderer>();
+                    foreach (var r in lods[i].renderers) { if (UnderGear(r)) { changed = true; continue; } keep.Add(r); }
+                    lods[i].renderers = keep.ToArray();
+                }
+                if (changed) { lg.SetLODs(lods); lg.RecalculateBounds(); }
+            }
+        foreach (var g in roots) if (g != null) UnityEngine.Object.DestroyImmediate(g);
+        Debug.Log($"[SkiView] #125 builder: stripped {roots.Count} baked gear root(s) before SaveScene");
+        return roots.Count;
     }
 
     static void BuildVolume(Transform root)
@@ -425,8 +461,8 @@ public static partial class SkiViewBuilder
             Ball($"Gate{(sgn < 0 ? "N" : "S")}_L", g - r * v.course.gateOffset, 0.115f, gate);
             Ball($"Gate{(sgn < 0 ? "N" : "S")}_R", g + r * v.course.gateOffset, 0.115f, gate);
             Vector3 pg = f * (sgn * (half + v.course.preGate));
-            Ball($"PreGate{(sgn < 0 ? "N" : "S")}_L", pg - r * v.course.gateOffset, 0.115f, pre);
-            Ball($"PreGate{(sgn < 0 ? "N" : "S")}_R", pg + r * v.course.gateOffset, 0.115f, pre);
+            Ball($"PreGate{(sgn < 0 ? "N" : "S")}_L", pg - r * v.course.guideOffset, 0.115f, pre);   // #124 IWWF Dim G / lakes-bar
+            Ball($"PreGate{(sgn < 0 ? "N" : "S")}_R", pg + r * v.course.guideOffset, 0.115f, pre);
         }
         for (int i = 0; i < 6; i++)
         {
@@ -508,8 +544,9 @@ public static partial class SkiViewBuilder
                     for (int i = 0; i < 3; i++) Box("Terrace" + i, h, new Vector3(0, -0.2f - i * 0.5f, 10 + i * 4), new Vector3(20, 1.2f, 0.8f), stone);
                     for (int i = 0; i < 3; i++)
                     {
-                        Prim(PrimitiveType.Cylinder, "PalmTrunk" + i, h, new Vector3(-9 + i * 9, 3, 9), new Vector3(0.35f, 3, 0.35f), wood);
-                        Prim(PrimitiveType.Sphere, "PalmTop" + i, h, new Vector3(-9 + i * 9, 6.2f, 9), new Vector3(3.2f, 1.2f, 3.2f), Lit("PalmLeaf", new Color(0.20f, 0.40f, 0.15f), 0.2f));
+                        // code-audit: authored RoyalPalm prefab (trunk + frond cards); the lofted fallback never uses a sphere top
+                        if (!PlacePalm(h, new Vector3(-9 + i * 9, 0, 9), 6.8f + 0.6f * i, 37f * i + 11f, 1100 + i))
+                            BuildFrondPalm(h, "Palm" + i, new Vector3(-9 + i * 9, 0, 9), 6.8f + 0.6f * i, 37f * i + 11f, wood);
                     }
                     Windows(h, glass, 22, 4.2f, 6.55f, 1, 6); break;
             }
@@ -576,7 +613,7 @@ public static partial class SkiViewBuilder
             for (int i = 0; i < 4; i++)
             {
                 float a = i * Mathf.PI / 2 + 0.4f;
-                Box("Adirondack" + i, d, new Vector3(Mathf.Cos(a) * 1.9f, 0.85f, len + 1.5f + Mathf.Sin(a) * 1.2f), new Vector3(0.7f, 0.6f, 0.8f), Lit("ChairWhite", new Color(0.9f, 0.9f, 0.88f), 0.3f), new Vector3(0, -a * Mathf.Rad2Deg + 90, 0));
+                AdirondackChair(d, "Adirondack" + i, new Vector3(Mathf.Cos(a) * 1.9f, 0.85f, len + 1.5f + Mathf.Sin(a) * 1.2f) + Vector3.down * 0.3f, -a * Mathf.Rad2Deg + 90, Lit("ChairWhite", new Color(0.9f, 0.9f, 0.88f), 0.3f));   // code-audit: multi-part chair (was one white cube)
             }
         }
     }
@@ -753,6 +790,23 @@ public static partial class SkiViewBuilder
         EditorUtility.SetDirty(m); return m;
     }
 
+    /// <summary>code-audit: driver figure material. Uses T_&lt;tex&gt;_BaseColor/_Normal when SkiBoat_r5 ships them, else a null (white) base map
+    /// so the tint is the true colour; dielectric, fixed smoothness, no metallic map.</summary>
+    static Material DriverMat(string slot, string tex, Color tint, float smooth)
+    {
+        string mp = MAT + "Boat/" + slot + ".mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(mp);
+        if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, mp); }
+        var bm = AssetDatabase.LoadAssetAtPath<Texture2D>(BOAT + "textures/T_" + tex + "_BaseColor.png");
+        m.SetTexture("_BaseMap", bm); m.SetColor("_BaseColor", bm != null ? Color.white : tint);
+        var nrm = AssetDatabase.LoadAssetAtPath<Texture2D>(BOAT + "textures/T_" + tex + "_Normal.png");
+        if (nrm != null) { m.SetTexture("_BumpMap", nrm); m.EnableKeyword("_NORMALMAP"); } else { m.SetTexture("_BumpMap", null); m.DisableKeyword("_NORMALMAP"); }
+        var ms = AssetDatabase.LoadAssetAtPath<Texture2D>(BOAT + "textures/T_" + tex + "_MetallicSmoothness.png");
+        if (ms != null) { m.SetTexture("_MetallicGlossMap", ms); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Metallic", 1f); m.SetFloat("_Smoothness", 1f); }
+        else { m.SetTexture("_MetallicGlossMap", null); m.DisableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Metallic", 0f); m.SetFloat("_Smoothness", smooth); }
+        EditorUtility.SetDirty(m); return m;
+    }
+
     static Color Hex(string h, Color fallback) => ColorUtility.TryParseHtmlString(h, out var c) ? c : fallback;
 
     static GameObject BuildBoat(Transform root)
@@ -764,9 +818,13 @@ public static partial class SkiViewBuilder
         boat.name = "Boat_SWLM_SkiView";
         boat.transform.localPosition = Vector3.zero; boat.transform.localRotation = Quaternion.identity; boat.transform.localScale = Vector3.one;
         // URP Lit materials per slot (the FBX importer only carries the base map and tint)
-        var glass = BoatMat("M_Glass", "Glass", Color.white, false);
+        var glass = BoatMat("M_Glass", "Glass", Color.white, false, false);
+        // code-audit: curved marine windshield - dielectric, near-mirror gloss, specular kept at full strength through the alpha
+        glass.SetFloat("_Metallic", 0f); glass.SetFloat("_Smoothness", 0.95f); glass.SetFloat("_SpecularHighlights", 1f); glass.SetFloat("_EnvironmentReflections", 1f);
+        glass.DisableKeyword("_SPECULARHIGHLIGHTS_OFF"); glass.DisableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+        if (glass.HasProperty("_BlendModePreserveSpecular")) { glass.SetFloat("_BlendModePreserveSpecular", 1f); glass.EnableKeyword("_ALPHAPREMULTIPLY_ON"); glass.SetFloat("_SrcBlend", (float)BlendMode.One); }
         glass.SetFloat("_Surface", 1f); glass.SetFloat("_Blend", 0f); glass.SetFloat("_ZWrite", 0f);
-        glass.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); glass.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        if (!glass.IsKeywordEnabled("_ALPHAPREMULTIPLY_ON")) glass.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); glass.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
         glass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); glass.SetOverrideTag("RenderType", "Transparent"); glass.renderQueue = (int)RenderQueue.Transparent;
         var livery = BoatMat("M_Livery", "Livery", Color.white, false, false);
         livery.SetFloat("_AlphaClip", 1f); livery.SetFloat("_Cutoff", 0.4f); livery.EnableKeyword("_ALPHATEST_ON"); livery.renderQueue = (int)RenderQueue.AlphaTest;
@@ -777,8 +835,10 @@ public static partial class SkiViewBuilder
             { "M_Dash", BoatMat("M_Dash", "Dash", Color.white) }, { "M_Chrome", BoatMat("M_Chrome", "Chrome", Color.white, false) },
             { "M_Glass", glass }, { "M_Trim", BoatMat("M_Trim", "Trim", Color.white) }, { "M_Teak", BoatMat("M_Teak", "Teak", Color.white) }, { "M_Livery", livery },
             // r4: driver figure slots (no dedicated maps yet — solid URP Lit so they are not pink)
-            { "M_Driver_Clothes", BoatMat("M_Driver_Clothes", "Trim", Hex("#1E2A44", Color.blue), false, false) },
-            { "M_Driver_Skin", BoatMat("M_Driver_Skin", "Trim", Hex("#C48A6A", Color.white), false, false) } };
+            // code-audit: driver slots use their own maps (SkiBoat_r5 T_Driver_*) or a clean white base - never the dark T_Trim rubber
+            { "M_Driver_Clothes", DriverMat("M_Driver_Clothes", "Driver_Clothes", Hex("#1E2A44", Color.blue), 0.25f) },
+            { "M_Driver_Skin", DriverMat("M_Driver_Skin", "Driver_Skin", Hex("#D29979", Color.white), 0.38f) },
+            { "M_Driver_SWLM", DriverMat("M_Driver_SWLM", "Driver_SWLM", Color.white, 0.28f) } };
         int swapped = 0;
         foreach (var r in boat.GetComponentsInChildren<MeshRenderer>(true))
         {
@@ -795,13 +855,19 @@ public static partial class SkiViewBuilder
         var towT = FindDeep(boat.transform, "TowPoint");
         int pylonTris = towT != null ? SplitPylon(boat.transform, boat.transform.InverseTransformPoint(towT.position), mats["M_Chrome"], pylonMat) : 0;
         // LOD group (README: 35 % / 8 %, then cull)
-        var lod0 = FindDeep(boat.transform, "SkiBoat_LOD0"); var lod1 = FindDeep(boat.transform, "SkiBoat_LOD1");
+        // code-audit: SkiBoat.fbx carries LOD0, LOD1, LOD2 AND SkiBoat_Phone. Only LOD0/1 were registered, so LOD2 + Phone drew on top of
+        // LOD0 at every distance (z-fighting low-poly shell in helm / bow / chase). All three LODs go in the group; Phone is off.
+        var lod0 = FindDeep(boat.transform, "SkiBoat_LOD0"); var lod1 = FindDeep(boat.transform, "SkiBoat_LOD1"); var lod2 = FindDeep(boat.transform, "SkiBoat_LOD2");
+        var phone = FindDeep(boat.transform, "SkiBoat_Phone"); if (phone != null) phone.gameObject.SetActive(false);
         var lg = boat.GetComponent<LODGroup>(); if (lg == null) lg = boat.AddComponent<LODGroup>();
         if (lod0 != null && lod1 != null)
         {
-            lg.SetLODs(new[] { new LOD(0.35f, lod0.GetComponentsInChildren<Renderer>()), new LOD(0.08f, lod1.GetComponentsInChildren<Renderer>()) });
+            var lods = new List<LOD> { new LOD(0.35f, lod0.GetComponentsInChildren<Renderer>(true)), new LOD(0.12f, lod1.GetComponentsInChildren<Renderer>(true)) };
+            if (lod2 != null) lods.Add(new LOD(0.03f, lod2.GetComponentsInChildren<Renderer>(true)));
+            lg.SetLODs(lods.ToArray()); lg.fadeMode = LODFadeMode.None;
             lg.RecalculateBounds();
         }
+        else Debug.LogError("[SkiView] boat LODGroup NOT built: SkiBoat_LOD0/LOD1 missing - every LOD mesh will draw at once");
         // per-lake gelcoat tint (boat_palettes.json -> skiview), applied with his MaterialPropertyBlock snippet
         var pal = boat.AddComponent<BoatPalette>();
         var pj = File.Exists(BOAT + "boat_palettes.json") ? JsonUtility.FromJson<PaletteFile>(File.ReadAllText(BOAT + "boat_palettes.json")) : null;
@@ -811,7 +877,7 @@ public static partial class SkiViewBuilder
             pal.deck = Hex(e.deck, pal.deck); pal.band = Hex(e.band, pal.band); pal.accent = Hex(e.accent, pal.accent); pal.livery = Hex(e.livery, pal.livery); pal.accentMetallic = e.accent_metallic;
         }
         pal.Apply();
-        Debug.Log($"[SkiView] boat: SkiBoat.fbx, {swapped} material slots, LOD0={(lod0 != null)} LOD1={(lod1 != null)}, palette band={ColorUtility.ToHtmlStringRGB(pal.band)} accent={ColorUtility.ToHtmlStringRGB(pal.accent)} deck={ColorUtility.ToHtmlStringRGB(pal.deck)}, tow={FindDeep(boat.transform, "TowPoint")?.localPosition}, dark pylon tris={pylonTris}");
+        Debug.Log($"[SkiView] boat: SkiBoat.fbx, {swapped} material slots, LOD0={(lod0 != null)} LOD1={(lod1 != null)} LOD2={(lod2 != null)} phoneOff={(phone != null)}, palette band={ColorUtility.ToHtmlStringRGB(pal.band)} accent={ColorUtility.ToHtmlStringRGB(pal.accent)} deck={ColorUtility.ToHtmlStringRGB(pal.deck)}, tow={FindDeep(boat.transform, "TowPoint")?.localPosition}, dark pylon tris={pylonTris}");
         return boat;
     }
 
@@ -972,7 +1038,7 @@ public static partial class SkiViewBuilder
         ski = skiT;
         var spray = SkiSpray.Create(skiT, SprayMaterial(), SprayMaterial("sheet"), SprayMaterial("mist"), SprayMaterial("foam"));
         UseSlalomSkiV3(skiT, spray);
-        handle = Prim(PrimitiveType.Cylinder, "Handle", root, Vector3.zero, new Vector3(0.028f, 0.165f, 0.028f), Lit("HandleGrip", new Color(0.1f, 0.1f, 0.1f), 0.3f)).transform;
+        handle = BuildTowHandle3P(root);   // code-audit: lofted tournament handle (was a bare black cylinder primitive)
 
         // Remy's textures are embedded in the FBX: extract once so the URP materials pick them up
         if (AssetImporter.GetAtPath(MIXAMO + "Remy.fbx") is ModelImporter rmi && !Directory.Exists(MIXAMO + "Textures"))
@@ -1017,7 +1083,13 @@ public static partial class SkiViewBuilder
             if (!useWade) SkiViewRiderKit.Reskin(rider);
             // ankle height above the sole, from the bind pose (feet on y = 0, sneaker soles ~2.5 cm)
             var lf = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
-            float ankle = lf != null ? Mathf.Clamp(s.transform.InverseTransformPoint(lf.position).y - 0.025f, 0.05f, 0.12f) : 0.075f;
+            // #125 (Diego SPEC-IMPORTER §5): measure from the real sole (min y of the rider's bind-pose bounds), not a fixed 2.5 cm shoe
+            float sole = float.MaxValue;
+            foreach (var r in rider.GetComponentsInChildren<Renderer>(true)) if (r.enabled) sole = Mathf.Min(sole, s.transform.InverseTransformPoint(r.bounds.min).y);
+            float lfY = lf != null ? s.transform.InverseTransformPoint(lf.position).y : 0f;
+            if (sole == float.MaxValue) sole = 0f;
+            float ankle = lf != null ? Mathf.Clamp(lfY - sole, 0.05f, 0.12f) : 0.075f;
+            Debug.Log($"[SkiViewBuilder] #125 ankle: LeftFoot y {lfY:0.0000} sole {sole:0.0000} -> ankleAboveSole {ankle:0.0000}");
             if (!useWade) SkiViewRiderKit.BuildVest(rider, anim, s.transform);
             var rig = rider.AddComponent<SkierRig>();
             rig.animator = anim; rig.ankleAboveSole = ankle;
@@ -1037,13 +1109,13 @@ public static partial class SkiViewBuilder
             return s;
         }
         Debug.LogWarning("[SkiView] Mixamo Remy not imported (or not Humanoid); using the capsule skier");
-        var suit = Lit("Wetsuit", new Color(0.05f, 0.05f, 0.06f), 0.35f);
+        var suit = Lit("BoardShorts", new Color(0.08f, 0.10f, 0.14f), 0.35f);   // #125 Scott: no wetsuit; shorts + vest + gloves, bare wet skin
         var vestC = Lit("VestNavy", new Color(0.06f, 0.12f, 0.35f), 0.3f);
         var skin = Lit("Skin", new Color(0.78f, 0.58f, 0.45f), 0.3f);
         body = Prim(PrimitiveType.Capsule, "Body", s.transform, new Vector3(0, 0.95f, 0), new Vector3(0.36f, 0.78f, 0.3f), suit).transform;
         Prim(PrimitiveType.Capsule, "Vest", s.transform, new Vector3(0, 1.22f, 0), new Vector3(0.42f, 0.32f, 0.36f), vestC);
         Prim(PrimitiveType.Sphere, "Head", s.transform, new Vector3(0, 1.80f, 0.02f), new Vector3(0.22f, 0.25f, 0.24f), skin);
-        Prim(PrimitiveType.Capsule, "Arms", s.transform, new Vector3(0, 1.25f, 0.25f), new Vector3(0.12f, 0.32f, 0.12f), suit).transform.localEulerAngles = new Vector3(70, 0, 0);
+        Prim(PrimitiveType.Capsule, "Arms", s.transform, new Vector3(0, 1.25f, 0.25f), new Vector3(0.12f, 0.32f, 0.12f), skin).transform.localEulerAngles = new Vector3(70, 0, 0);
         return s;
     }
 }

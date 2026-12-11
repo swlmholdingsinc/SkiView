@@ -188,6 +188,7 @@ public static partial class SkiViewBuilder
         mat.SetColor("_BaseColor", backdropTint ?? new Color(0.42f, 0.46f, 0.42f));
         mat.SetColor("_HazeColor", backdropStyle == "pnw" ? new Color(0.62f, 0.68f, 0.66f) : backdropStyle == "flat" ? new Color(0.50f, 0.55f, 0.46f) : new Color(fogColor[0], fogColor[1], fogColor[2]));   // T3: green-grey distance haze (the tan fog colour read as tan mountains / a beige plain)
         mat.SetVector("_SunDir", sunDir); mat.SetFloat("_Light", 1f);
+        if (mat.HasProperty("_FogDensity")) mat.SetFloat("_FogDensity", Mathf.Max(0.0002f, RenderSettings.fogDensity));   // lakes-bar
         EditorUtility.SetDirty(mat);
         var g = MeshObj("Backdrop", root, m, mat);
         var mr = g.GetComponent<MeshRenderer>(); mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
@@ -223,6 +224,7 @@ public static partial class SkiViewBuilder
         mat.SetColor("_BaseColor", new Color(0xc9 / 255f, 0xb4 / 255f, 0x7a / 255f));   // straw #c9b47a
         mat.SetColor("_HazeColor", new Color(0.72f, 0.74f, 0.70f));                       // light warm haze
         mat.SetVector("_SunDir", sunDir); mat.SetFloat("_Light", 1f);
+        if (mat.HasProperty("_FogDensity")) mat.SetFloat("_FogDensity", Mathf.Max(0.0002f, RenderSettings.fogDensity));   // lakes-bar
         EditorUtility.SetDirty(mat);
         var g = MeshObj("BackdropFarm", root, m, mat);
         var mr = g.GetComponent<MeshRenderer>(); mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;

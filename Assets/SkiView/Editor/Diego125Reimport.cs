@@ -1,0 +1,1 @@
+using UnityEditor; public static class Diego125Reimport { public static void Run() { AssetDatabase.ImportAsset("Assets/SkiView/Scripts", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport); UnityEngine.Debug.Log("[D125] reimported scripts"); } }

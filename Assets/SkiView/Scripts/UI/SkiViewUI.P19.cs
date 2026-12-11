@@ -75,9 +75,14 @@ namespace SkiView.UI
             if (id == "skiview") return PackState.Included;
             if (!SkiViewBoot.Active) return id == game?.lakeId ? PackState.Installed : PackState.Unknown;
             var p = SkiViewBoot.PackInfo(id); size = p.size; pct = p.progress; got = p.got;
-            if (p.downloading) return PackState.Downloading; if (p.failed) return PackState.Failed;
-            if (p.size < 0) return PackState.Unknown; if (p.size == 0) return PackState.Installed;
-            return Application.internetReachability == NetworkReachability.NotReachable ? PackState.Offline : PackState.NotDownloaded;
+            if (p.downloading) return PackState.Downloading;
+            if (p.failed) return PackState.Failed;
+            bool web = Application.platform == RuntimePlatform.WebGLPlayer;
+            bool offline = Application.internetReachability == NetworkReachability.NotReachable;
+            if (!SkiViewLakeChoice.Selectable(web, id, false, false, p.size, offline))
+                return offline ? PackState.Offline : PackState.NotDownloaded;
+            if (!web && p.size < 0) return PackState.Unknown;
+            return PackState.Installed;
         }
         static string Mb(long b) => (b / 1000000f).ToString("0.0") + " MB";
 
@@ -86,7 +91,7 @@ namespace SkiView.UI
             lakes = Menu(out var safe, "STEP 2 OF 3 · " + "SLALOM", "SELECT LAKE", NavBack);
             Btn("TITLE", "sv-btn sv-btn--ghost", lakes.Q(className: "sv-header"), ToTitle, "back");   // b9: always a way to the title
             var body = El("sv-body", safe);
-            var listPlate = El("sv-lakes19__list", body); var sv = new ScrollView(ScrollViewMode.Vertical); sv.style.flexGrow = 1; listPlate.Add(sv); lakeList = sv.contentContainer;
+            var listPlate = El("sv-lakes19__list", body); var sv = MenuScroll(); sv.style.flexGrow = 1; listPlate.Add(sv); lakeList = sv.contentContainer;
             for (int i = 0; i < LAKES.Length; i++)
             {
                 int k = i; var l = LAKES[i];
@@ -101,6 +106,8 @@ namespace SkiView.UI
         void RefreshLakes(bool resetSel)
         {
             if (lakes == null) return;
+            var crumb = lakes.Q<Label>(className: "t-micro");
+            if (crumb != null) crumb.text = "STEP 2 OF 3 · " + (panelTricks ? "TRICKS" : panelJump ? "JUMP" : "SLALOM");
             if (resetSel) { int c = System.Array.FindIndex(LAKES, l => l.id == (forcedPack != null ? (forcedPack == "lakes" ? "cedarbend" : "saltwhite") : game?.lakeId)); lakeSel = c < 0 ? 0 : c; }
             for (int i = 0; i < lakeRows.Count; i++)
             {
@@ -146,7 +153,7 @@ namespace SkiView.UI
             }
         }
         static string Title(string n) => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(n.ToLowerInvariant());
-        public void OpenLakes() { lakesFromSetup = TitleFlow; Open(lakes); }
+        public void OpenLakes() { lakesFromEvent = false; lakesFromSetup = TitleFlow; Open(lakes); }
         void Select(string id)
         {
             CloseMenus();
@@ -164,22 +171,14 @@ namespace SkiView.UI
             var col = El("sv-pause19", body);
             pauseCrumb = Lb("", "t-micro", col); Lb("PAUSED", "t-h1", col);
             Btn("RESUME", "sv-btn sv-btn--primary", col, CloseMenus, "play");
-            Btn("RESTART PASS", "sv-btn", col, () => { CloseMenus(); game?.RetryPass(); }, "retry");
+            Btn("RESTART PASS", "sv-btn", col, () => { CloseMenus(); game?.RestartFromPause(); }, "retry");
             var cam = El("sv-btn sv-pause19__cam", col); var ci = El("sv-icon", cam); ci.style.backgroundImage = new StyleBackground(Resources.Load<VectorImage>("SkiViewUI/Icons/camera"));
             Lb("CAMERA", "sv-pause19__lab", cam); var stp = El("sv-pause19__step", cam);
             Btn(null, "sv-btn sv-btn--icon sv-pause19__arrow", stp, () => StepCam(-1), "arrow-left"); camStep = Lb("", "t-label sv-pause19__view", stp); Btn(null, "sv-btn sv-btn--icon sv-pause19__arrow", stp, () => StepCam(1), "arrow-right");
             Btn("SETTINGS", "sv-btn", col, () => { pauseReturn = true; Open(settings); }, "settings");
             Btn("CONTROLS HELP", "sv-btn", col, () => { pauseReturn = true; Open(help); }, "controls");
             pauseJump = Btn("JUMP MODE: OFF", "sv-btn", col, () => { game?.ToggleJumpMode(); CloseMenus(); }, "jump-distance");
-            Btn("CHANGE LAKE", "sv-btn", col, () => { lakesFromSetup = false; Open(lakes); }, "back");
-            Btn("WORLD RECORDS", "sv-btn", col, () =>
-            {
-                pauseReturn = true; titleReturn = false;
-                var d = SkiViewRecords.Discipline.Slalom;
-                if (game != null && game.trickMode) d = SkiViewRecords.Discipline.Trick;
-                else if (game != null && game.jumpMode) d = SkiViewRecords.Discipline.Jump;
-                OpenRecords(d, "PAUSED");
-            }, "trophy");
+            Btn("CHANGE LAKE", "sv-btn", col, () => { lakesFromSetup = false; lakesFromEvent = false; Open(lakes); }, "back");
             Btn("MAIN MENU", "sv-btn sv-btn--ghost", col, ToTitle, "back");   // b9: the title screen, not lake select
             var tp = El("sv-plate sv-plate--card sv-pause19__this", body); El("sv-strip", tp); Lb("THIS PASS", "t-label", tp);
             Label KV(string k, string icon) { var r = El("sv-pause19__kv", tp); var ic = El("sv-key19__icon", r); ic.style.backgroundImage = new StyleBackground(Resources.Load<VectorImage>("SkiViewUI/Icons/" + icon)); Lb(k, "t-micro sv-pause19__k", r); return Lb("", "t-label", r); }
@@ -187,7 +186,7 @@ namespace SkiView.UI
             tpPips = El("sv-pause19__pips", tp); for (int i = 0; i < 7; i++) { if (i == 0) GatePill(tpPips, true); else El("sv-pip", tpPips); };
         }
         public void OpenPause() { Open(pause); }
-        void StepCam(int d) { if (game == null) return; int i = (CycleIndex(game.camMode) + d + 4) % 4; game.SetCamera(FromCycle(i)); ShowCamToast(game.camMode); if (camStep != null) camStep.text = ViewNames[i]; }
+        void StepCam(int d) { if (game == null) return; int n = Cycle.Length; int i = (CycleIndex(game.camMode) + d + n) % n; game.SetCamera(FromCycle(i)); ShowCamToast(game.camMode); if (camStep != null) camStep.text = ViewNames[i]; }
         void RefreshPause()
         {
             if (pauseJump == null || game == null) return;
@@ -204,10 +203,17 @@ namespace SkiView.UI
             tpPb.text = PbText(game.lakeId);
             int k = 0; foreach (var e in tpPips.Children()) { if (k > 0) { e.EnableInClassList("sv-pip--done", b >= k); e.EnableInClassList("sv-pip--half", b > k - 1 && b < k); } k++; }
         }
-        // personal best per lake: score = rope index * 6 + buoys (PlayerPrefs sv.pb.<lake>)
+        // personal best per lake: packed score = rope index * 6 + buoys (PlayerPrefs sv.pb.<lake>).
+        // The rope and buoy count are stored beside it so 0 @ 43 OFF is not read back as 6 @ 41 OFF.
         static float Pb(string lake) => PlayerPrefs.GetFloat("sv.pb." + lake, -1f);
-        static string PbFmt(float sc) => sc < 0f ? "—" : $"{(sc % 6f < 0.01f && sc > 0f ? 6f : sc % 6f):0.#} @ {SkierSim.ROPE_LABEL[Mathf.Clamp(Mathf.FloorToInt((sc - 0.01f) / 6f), 0, 8)]}";
-        static string PbText(string lake) => PbFmt(Pb(lake));
+        static string PbRopeKey(string lake) => "sv.pb." + lake + ".rope";
+        static string PbBuoysKey(string lake) => "sv.pb." + lake + ".buoys";
+        static string PbText(string lake)
+        {
+            if (PlayerPrefs.HasKey(PbRopeKey(lake)))
+                return SkiView.Logic.SlalomBest.FormatPass(PlayerPrefs.GetInt(PbRopeKey(lake), 0), PlayerPrefs.GetFloat(PbBuoysKey(lake), 0f));
+            return SkiView.Logic.SlalomBest.FormatPacked(Pb(lake));
+        }
 
         Label trickTbdChip;
         void EnsureTrickTbdChip(VisualElement host)
@@ -236,17 +242,12 @@ namespace SkiView.UI
             Lb("PASS COMPLETE", "t-micro", results);
             var row = El("sv-results19__row", results); rsScore = Lb("", "t-num-xl sv-results19__num", row); rsSuffix = Lb("", "t-h2", row);
             rsRope = Lb("", "t-label", results); rsPb = Lb("", "t-caption", results);
-            rsRecordBox = El("sv-results19__records", results);
-            rsRecordHead = Lb("", "t-micro", rsRecordBox);
-            var rsScroll = new ScrollView(ScrollViewMode.Vertical); rsScroll.AddToClassList("sv-results19__recscroll"); rsRecordBox.Add(rsScroll); rsRecordLines = rsScroll.contentContainer;
-            rsRecordBox.style.display = DisplayStyle.None;
             var det = El("sv-results19__details", results); Lb("DETAILS", "t-micro sv-results19__dk", det); rsDetails = Lb("", "t-caption sv-results19__dv", det);
             var act = El("sv-results19__act", results);
             // b10.27 T24 Gap A: NEXT continues drop (SAME if rope choice still open); TITLE matches Jump/Tricks
-            rsMain = Btn("NEXT PASS", "sv-btn sv-btn--primary", act, () => { if (game != null && game.DropPhase >= 2 && game.RopeChoicePending) game.ChooseRope(false); results.style.display = DisplayStyle.None; }, "play");   // b9.1: the boat tows him round the island to the next pass (skip pill still jumps ahead)
+            rsMain = Btn("NEXT PASS", "sv-btn sv-btn--primary", act, () => { game?.NextPassFromResults();   /* 207: default SHORTEN (was SAME) */ results.style.display = DisplayStyle.None; }, "play");   // b9.1: the boat tows him round the island to the next pass (skip pill still jumps ahead)
             rsNextCap = Lb("", "t-caption", results);
             rsAlt = Btn("RETRY PASS", "sv-btn", act, () => { results.style.display = DisplayStyle.None; game?.RetryPass(); }, "retry");
-            Btn("RECORDS", "sv-btn sv-btn--ghost", act, OpenRecordsFromResults, "trophy");
             rsTitle = Btn("TITLE", "sv-btn sv-btn--ghost", act, () => { results.style.display = DisplayStyle.None; ToTitle(); }, "back");
             results.style.display = DisplayStyle.None;
             // b9.1a: rope choice while he floats and the boat circles back (touch here; keys: left/right + Enter, S = shorten)
@@ -303,19 +304,26 @@ namespace SkiView.UI
                     if (Kmh) { rsScore.text = game.JumpBest.ToString("0.0"); rsSuffix.text = " m"; }
                     else { rsScore.text = Mathf.FloorToInt(game.JumpBest / 0.3048f + 0.5f).ToString(); rsSuffix.text = " ft"; }
                     // T32: setup line + live best; primary "JUMP AGAIN"
-                    float mph = game.jumpBoatKmh / 1.609344f;
-                    rsRope.text = $"{game.jumpBoatKmh:0} km/h · {mph:0.0} mph · {game.rampHeight:0.00} m ramp · 23 m rope";
+                    rsRope.text = SkiView.Logic.ResultLines.JumpSetup(game.jumpBoatKmh, game.rampHeight);   // jump-control v3e: rope dropped (fixed 23 m) so it fits on one line on phones
                     rsDetails.text = game.JumpResultsSummary();
-                    rsPb.text = game.JumpBest > 0f ? "LONGEST OF 3" : "3 PASSES COMPLETE";
+                    // jump-control v3c/v3d: persistent jump best (sv.best.jump.<lake>, metres to 0.1 m). v3d: each pass stands alone - the best
+                    // UNASSISTED (SCORED) distance saves; ASSISTED passes score 0; all assisted / deep link / clinic = nothing saved
+                    float jpb0 = EventPb(SkiView.Logic.EventRecord.Jump, game.lakeId);
+                    float jRaw = game.JumpBestUnassisted(out int jAssisted);
+                    bool jEligible = game.RecordEligible(SkiViewGame.RunEvent.Jump);
+                    float jDist = SkiView.Logic.JumpDistanceBest.Round(jRaw);
+                    bool jNew = jEligible && SkiView.Logic.JumpDistanceBest.IsBetter(jpb0, jRaw);
+                    if (jNew) SaveEventPb(SkiView.Logic.EventRecord.Jump, game.lakeId, jDist, game.JumpSetupRankEligible, jAssisted, game.jumpBoatKmh, game.rampHeight, game.jumpRopeM, game.AthleteDivision);
+                    results.EnableInClassList("sv-results19--pb", jNew); rsBanner.text = "NEW PERSONAL BEST"; rsBanner.style.display = jNew ? DisplayStyle.Flex : DisplayStyle.None;
+                    rsPb.text = SkiView.Logic.ResultLines.Jump(game.RecordSessionBlocked, jNew, jRaw, jpb0, jAssisted, Kmh);   // v3d: one line at phone width
                     rsMain.style.display = DisplayStyle.Flex; rsNextCap.style.display = DisplayStyle.None;
-                    rsMain.text = "JUMP AGAIN"; rsAlt.text = "TITLE"; rsAlt.EnableInClassList("sv-btn--primary", false);
+                    SetBtnText(rsMain, "JUMP AGAIN"); SetBtnText(rsAlt, "TITLE"); rsAlt.EnableInClassList("sv-btn--primary", false);
                     rsMain.EnableInClassList("sv-btn--primary", true);
                     if (rsTitle != null) rsTitle.style.display = DisplayStyle.None;
-                    rsMain.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; results.RemoveFromClassList("sv-results19--jump"); recordListSeq = int.MinValue; recordListShown = false; game.BeginJumpRound(); });
-                    rsAlt.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; results.RemoveFromClassList("sv-results19--jump"); recordListSeq = int.MinValue; recordListShown = false; game.CloseJumpResults(); if (game.jumpMode) game.ToggleJumpMode(); OpenTitle(); });
+                    rsMain.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; results.RemoveFromClassList("sv-results19--jump"); game.BeginJumpRound(); });
+                    rsAlt.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; results.RemoveFromClassList("sv-results19--jump"); game.CloseJumpResults(); if (game.jumpMode) game.ToggleJumpMode(); OpenTitle(); });
                     results.style.display = DisplayStyle.Flex;
                 }
-                ShowRecordList(SkiViewRecords.Discipline.Jump);
                 rsModePrev = m;
                 return;
             }
@@ -323,9 +331,9 @@ namespace SkiView.UI
             {
                 results.RemoveFromClassList("sv-results19--jump");
                 results.style.display = DisplayStyle.None;
-                rsMain.text = "NEXT PASS"; rsAlt.text = "RETRY PASS";
+                SetBtnText(rsMain, "NEXT PASS"); SetBtnText(rsAlt, "RETRY PASS");
                 if (rsTitle != null) rsTitle.style.display = DisplayStyle.Flex;
-                rsMain.clickable = new Clickable(() => { if (game != null && game.DropPhase >= 2 && game.RopeChoicePending) game.ChooseRope(false); results.style.display = DisplayStyle.None; });
+                rsMain.clickable = new Clickable(() => { game?.NextPassFromResults();   /* 207: default SHORTEN (was SAME) */ results.style.display = DisplayStyle.None; });
                 rsAlt.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; game?.RetryPass(); });
             }
 
@@ -341,16 +349,21 @@ namespace SkiView.UI
                     if (trickTbdChip != null) trickTbdChip.style.display = DisplayStyle.None;
                     rsRope.text = $"{SpeedKmh(game.trickBoatKmh)} · {game.trickRopeM:0.0} m · 2 × 20 s";
                     rsDetails.text = game.TrickResultsSummary();
-                    rsPb.text = game.TrickRoundOver ? "ROUND OVER · FALL IN PASS 1" : "BOTH PASSES COMPLETE";
+                    // jump-control v3c/v3d: persistent trick best (sv.best.trick.<lake>, round points); every saved trick run is top-10 eligible (RankRule)
+                    float tpb0 = EventPb(SkiView.Logic.EventRecord.Trick, game.lakeId);
+                    bool tEligible = game.RecordEligible(SkiViewGame.RunEvent.Trick);
+                    bool tNew = tEligible && SkiView.Logic.TrickBest.IsBetter(tpb0, game.TrickScore);
+                    if (tNew) SaveEventPb(SkiView.Logic.EventRecord.Trick, game.lakeId, game.TrickScore, SkiView.Logic.RankRule.TrickEligible(), 0, game.trickBoatKmh, 0f, game.trickRopeM, game.AthleteDivision);
+                    results.EnableInClassList("sv-results19--pb", tNew); rsBanner.text = "NEW PERSONAL BEST"; rsBanner.style.display = tNew ? DisplayStyle.Flex : DisplayStyle.None;
+                    rsPb.text = SkiView.Logic.ResultLines.Trick(!tEligible, tNew, game.TrickScore, tpb0, game.TrickRoundOver);   // v3d: one line at phone width
                     rsMain.style.display = DisplayStyle.Flex; rsNextCap.style.display = DisplayStyle.None;
-                    rsMain.text = "TRICK AGAIN"; rsAlt.text = "TITLE"; rsAlt.EnableInClassList("sv-btn--primary", false);
+                    SetBtnText(rsMain, "TRICK AGAIN"); SetBtnText(rsAlt, "TITLE"); rsAlt.EnableInClassList("sv-btn--primary", false);
                     rsMain.EnableInClassList("sv-btn--primary", true);
                     if (rsTitle != null) rsTitle.style.display = DisplayStyle.None;
-                    rsMain.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; results.RemoveFromClassList("sv-results19--trick"); recordListSeq = int.MinValue; recordListShown = false; game.BeginTrickRound(); });
-                    rsAlt.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; results.RemoveFromClassList("sv-results19--trick"); recordListSeq = int.MinValue; recordListShown = false; game.CloseTrickResults(); OpenTitle(); });
+                    rsMain.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; results.RemoveFromClassList("sv-results19--trick"); game.BeginTrickRound(); });
+                    rsAlt.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; results.RemoveFromClassList("sv-results19--trick"); game.CloseTrickResults(); OpenTitle(); });
                     results.style.display = DisplayStyle.Flex;
                 }
-                ShowRecordList(SkiViewRecords.Discipline.Trick);
                 rsModePrev = m;
                 return;
             }
@@ -360,33 +373,72 @@ namespace SkiView.UI
                 results.style.display = DisplayStyle.None;
                 if (trickTbdChip != null) trickTbdChip.style.display = DisplayStyle.None;
                 // restore slalom button labels
-                rsMain.text = "NEXT PASS"; rsAlt.text = "RETRY PASS";
+                SetBtnText(rsMain, "NEXT PASS"); SetBtnText(rsAlt, "RETRY PASS");
                 if (rsTitle != null) rsTitle.style.display = DisplayStyle.Flex;
-                rsMain.clickable = new Clickable(() => { if (game != null && game.DropPhase >= 2 && game.RopeChoicePending) game.ChooseRope(false); results.style.display = DisplayStyle.None; });
+                rsMain.clickable = new Clickable(() => { game?.NextPassFromResults();   /* 207: default SHORTEN (was SAME) */ results.style.display = DisplayStyle.None; });
                 rsAlt.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; game?.RetryPass(); });
             }
             if (game.trickMode) { rsModePrev = m; return; }
 
             if ((m == SkiViewGame.Mode.Sink || m == SkiViewGame.Mode.Fallen || m == SkiViewGame.Mode.Turn) && rsModePrev == SkiViewGame.Mode.Pass && !game.jumpMode && !game.JumpResultsOpen && !SkiViewClinic.Active && tutStep < 0)
             {
-                var res = sim.last; rsRopeIdx = res.rope; float b = res.buoys; bool full = res.clean; float sc = rsRopeIdx * 6f + b;
-                float pb0 = Pb(game.lakeId); bool newPb = sc > pb0 + 0.01f; if (newPb) { PlayerPrefs.SetFloat("sv.pb." + game.lakeId, sc); PlayerPrefs.Save(); }
+                var res = sim.last; rsRopeIdx = res.rope; float b = res.buoys; bool full = res.clean; float sc = SkiView.Logic.SlalomBest.Pack(rsRopeIdx, b);
+                float pb0 = Pb(game.lakeId); string was = pb0 < 0f ? null : PbText(game.lakeId);
+                bool assisted = game.IsRunAssisted(SkiViewGame.RunEvent.Slalom);   // jump-control v3: autopilot passes never write sv.pb.<lake>
+                bool newPb = !assisted && SkiView.Logic.SlalomBest.IsBetter(pb0, rsRopeIdx, b);
+                if (newPb)
+                {
+                    PlayerPrefs.SetFloat("sv.pb." + game.lakeId, sc);
+                    PlayerPrefs.SetInt(PbRopeKey(game.lakeId), rsRopeIdx);
+                    PlayerPrefs.SetFloat(PbBuoysKey(game.lakeId), b);
+                    PlayerPrefs.Save();
+                }
+                results.EnableInClassList("sv-results19--pb", newPb); rsBanner.style.display = newPb ? DisplayStyle.Flex : DisplayStyle.None;
                 rsScore.text = SkierSim.Fmt(b); rsSuffix.text = " @ " + SkierSim.ROPE_LABEL[rsRopeIdx];
                 rsRope.text = $"{RopeOff(rsRopeIdx)} | {SpeedMph(game != null ? game.RunMph : 34f)} | Pass {Mathf.Max(1, game.passes)}";
                 rsDetails.text = $"{sim.Breakdown(res)} · rope {SkierSim.ROPE_M[rsRopeIdx]:0.00} m · {SpeedMph(game != null ? game.RunMph : 34f)}";
-                rsPb.text = newPb ? $"PERSONAL BEST {PbFmt(sc)}" + (pb0 >= 0f ? $" · WAS {PbFmt(pb0)}" : "") : $"PERSONAL BEST {PbFmt(Mathf.Max(pb0, sc))}";
-                bool wr = game.LastRecord.attempted && game.LastRecord.discipline == SkiViewRecords.Discipline.Slalom && game.LastRecord.qualified && game.LastRecord.rank == 1;
-                rsBanner.text = wr ? "NEW WORLD RECORD" : "NEW PERSONAL BEST";
-                results.EnableInClassList("sv-results19--pb", newPb || wr); rsBanner.style.display = (newPb || wr) ? DisplayStyle.Flex : DisplayStyle.None;
-                ShowRecordList(SkiViewRecords.Discipline.Slalom);
+                { string sf = SkiViewGame.SlackFallDetail(sim, res); if (sf.Length > 0) rsDetails.text += "\n" + sf; }   // CHALLENGE-LADDER-SCORE: why a slack-line fall is half a buoy
+                string bestNow = newPb ? SkiView.Logic.SlalomBest.FormatPass(rsRopeIdx, b) : PbText(game.lakeId);
+                rsPb.text = newPb ? "PERSONAL BEST " + bestNow + (was != null ? " · WAS " + was : "") : "PERSONAL BEST " + bestNow;
+                if (assisted) rsPb.text = SkiView.Logic.ResultLines.SlalomAssisted(pb0 < 0f ? null : bestNow);   // v3d: "ASSISTED · NOT SAVED · PB …"
                 int next = Mathf.Min(rsRopeIdx + 1, SkierSim.ROPE_M.Length - 1);
-                // NEXT PASS only after a full pass (the rope shortens only then); after a partial pass RETRY is the main action
-                rsMain.style.display = full ? DisplayStyle.Flex : DisplayStyle.None; rsNextCap.style.display = full ? DisplayStyle.Flex : DisplayStyle.None;
-                rsNextCap.text = $"Next: same length or shorten to {SkierSim.ROPE_LABEL[next].ToLowerInvariant()} ({SkierSim.ROPE_M[next]:0.0} m)";
-                rsAlt.EnableInClassList("sv-btn--primary", !full);
-                results.style.display = DisplayStyle.Flex; results.schedule.Execute(() => results.style.display = DisplayStyle.None).StartingIn(9000);
+                if (game.ChallengeActive)
+                {
+                    bool won = game.ChallengeJustWon || (rsRopeIdx == 8 && b > 3.01f);
+                    results.EnableInClassList("sv-results19--pb", won || newPb);
+                    rsBanner.style.display = (won || newPb) ? DisplayStyle.Flex : DisplayStyle.None;
+                    rsBanner.text = won
+                        ? (SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? $"FREE SKI UNLOCKED! · CLAIM CODE: {SkiViewGame.ChallengeClaimCode}" : "CHALLENGE COMPLETE · 3+ @ 43 OFF")
+                        : "NEW CHALLENGE PERSONAL BEST";
+                    rsPb.text = won
+                        ? (SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? $"OFFICIAL WINNER · SAVE CLAIM CODE {SkiViewGame.ChallengeClaimCode} FOR SWLM HOLDINGS" : $"CHALLENGE BEST {SkiViewGame.FormatChallengeScore(SkiViewGame.ChallengeBestScore)} · 3+ @ 43 OFF")
+                        : $"CHALLENGE BEST {SkiViewGame.FormatChallengeScore(SkiViewGame.ChallengeBestScore)} · GOAL: 3.5+ @ 43 OFF";
+                    bool canAdvance = full && !game.ChallengeDirect43 && rsRopeIdx < 8;
+                    rsMain.style.display = canAdvance ? DisplayStyle.Flex : DisplayStyle.None;
+                    SetBtnText(rsMain, canAdvance ? $"SHORTEN TO {SkierSim.ROPE_LABEL[next]}" : "NEXT PASS");
+                    rsMain.EnableInClassList("sv-btn--primary", canAdvance);
+                    rsMain.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; rsBanner.text = "NEW PERSONAL BEST"; game.ChallengeNextOrRetry(true); });
+                    SetBtnText(rsAlt, $"RETRY {SkierSim.ROPE_LABEL[rsRopeIdx]}");
+                    rsAlt.EnableInClassList("sv-btn--primary", !canAdvance);
+                    rsAlt.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; rsBanner.text = "NEW PERSONAL BEST"; game.ChallengeNextOrRetry(false); });
+                    rsNextCap.style.display = DisplayStyle.Flex;
+                    rsNextCap.text = rsRopeIdx == 8 ? (SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? "43 OFF (9.75 m · 36 mph) · Beat 3 buoys to win a Free Ski" : "43 OFF (9.75 m · 36 mph) · Beat 3 buoys") : $"Clean 6 advances toward 43 OFF ({SkierSim.ROPE_M[next]:0.00} m)";
+                    results.style.display = DisplayStyle.Flex;
+                }
+                else
+                {
+                    rsBanner.text = "NEW PERSONAL BEST";
+                    SetBtnText(rsMain, "NEXT PASS"); SetBtnText(rsAlt, "RETRY PASS");
+                    rsMain.clickable = new Clickable(() => { game?.NextPassFromResults();   /* 207: default SHORTEN (was SAME) */ results.style.display = DisplayStyle.None; });
+                    rsAlt.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; game?.RetryPass(); });
+                    // NEXT PASS only after a full pass (the rope shortens only then); after a partial pass RETRY is the main action
+                    rsMain.style.display = full ? DisplayStyle.Flex : DisplayStyle.None; rsNextCap.style.display = full ? DisplayStyle.Flex : DisplayStyle.None;
+                    rsNextCap.text = next != rsRopeIdx ? $"Next: shorten to {SkierSim.ROPE_LABEL[next].ToLowerInvariant()} ({SkierSim.ROPE_M[next]:0.0} m) · SAME is on the rope card" : "Next: same length (shortest rope)";   // 207
+                    rsAlt.EnableInClassList("sv-btn--primary", !full);
+                    results.style.display = DisplayStyle.Flex; results.schedule.Execute(() => results.style.display = DisplayStyle.None).StartingIn(9000);
+                }
             }
-            if (m == SkiViewGame.Mode.Pass) { results.style.display = DisplayStyle.None; recordListSeq = int.MinValue; recordListShown = false; }
+            if (m == SkiViewGame.Mode.Pass) results.style.display = DisplayStyle.None;
             rsModePrev = m;
         }
 
@@ -396,11 +448,11 @@ namespace SkiView.UI
             help = Menu(out var safe, "PAUSE", "CONTROLS", NavBack);
             var hd = safe.Q(className: "sv-header"); var right = El("sv-header__right", hd);
             Btn("REPLAY TUTORIAL", "sv-btn sv-btn--sm", right, () => { CloseMenus(); StartTutorial(0); }, "retry");
-            safe.style.left = 0; safe.style.top = 0; safe.style.width = Length.Percent(100); safe.style.height = Length.Percent(100);   // the card grid has no fixed-width column to size the menu (SafeAreaRoot only insets the first .sv-safe)
+            // ui-206: SafeAreaRoot now insets every .sv-safe (was: only the first), so the old 0/0/100%/100% override is gone
             var body = El("sv-body", safe);
             // Phase 1 review #5 (Julia 20e, T20 spec): card grid; binding chips wrap instead of truncating. 1 column at 16:9/4:3, 2 at >= 20:9 and on desktop
             var plate = El("sv-plate sv-plate--card sv-panel sv-help19__table", body);
-            var sv = new ScrollView(ScrollViewMode.Vertical); sv.style.flexGrow = 1; plate.Add(sv); var c = sv.contentContainer;
+            var sv = MenuScroll(); sv.style.flexGrow = 1; plate.Add(sv); var c = sv.contentContainer;
             var grid = El("sv-ctl-grid", c); bool touchDev = Application.isMobilePlatform;   // headless desktop Chrome reports touchSupported, so the platform decides; .input-touch still swaps the highlight on a real touch grid.EnableInClassList("sv-ctl-grid--touch", touchDev);
             void Chip(VisualElement parent, string cls, string icon, System.Action<VisualElement> fill)
             {
@@ -421,9 +473,11 @@ namespace SkiView.UI
             R("LEAN / CUT RIGHT", "HOLD RIGHT HALF", k => { Key(k, "D"); Key(k, null, "arrow-right"); }, "L-STICK RIGHT");
             R("JUMP: START THE CUT", "TAP", k => { Key(k, "SPACE"); Key(k, "CLICK"); }, "A");
             R("JUMP: POP ON THE RAMP", "TAP", k => { Key(k, "SPACE"); Key(k, "CLICK"); }, "A");
+            R("JUMP: AIR SKI PITCH TRIM", "—", k => { Key(k, "W"); Key(k, "S"); }, "L-STICK UP/DOWN");
+            R("TRICKS: SPINS (180 / 360 / 540)", "TRICK DECK", k => { Key(k, "Q"); Key(k, "E"); Key(k, "3"); Key(k, "8"); }, "X / B");
+            R("TRICKS: WAKE POP & FLIPS", "TRICK DECK", k => { Key(k, "SPACE"); Key(k, "W"); Key(k, "F"); Key(k, "7"); }, "A / Y");
             R("SKIP THE TURNAROUND", "TAP", k => Key(k, "SPACE"), "A");
             R("CHANGE CAMERA", "CAM BUTTON", k => Key(k, "C"), "RB");
-            R("1ST PERSON: LOOK DOWN", "\u2014", k => { Key(k, "S"); Key(k, null, "arrow-down"); }, "R-STICK DOWN");
             R("PAUSE", "PAUSE BUTTON", k => Key(k, "ESC"), "MENU");
             help.RegisterCallback<GeometryChangedEvent>(e => { var w = help.resolvedStyle.width; var h = help.resolvedStyle.height; grid.EnableInClassList("sv-ctl-grid--2", h > 0f && (!touchDev || w / h >= 2.1f)); });
             // T5: buoy legend, "Reading the HUD"
@@ -454,9 +508,9 @@ namespace SkiView.UI
         bool OpenFromArg(string v)
         {
             if (v == "pause") { root.schedule.Execute(() => Open(pause)).StartingIn(300); return true; }
-            if (v == "records" || v == "worldrecords") { root.schedule.Execute(() => OpenRecords(SkiViewRecords.Discipline.Slalom, "TITLE")).StartingIn(300); return true; }
             if (v == "help") { root.schedule.Execute(() => Open(help)).StartingIn(300); return true; }
             if (v == "setup" || v == "ski") { root.schedule.Execute(() => OpenSetupCapture()).StartingIn(300); return true; }
+            if (v == "challenge") { root.schedule.Execute(OpenChallengeModal).StartingIn(300); return true; }
             if (v == "clinic" || v == "clinic_list") { root.schedule.Execute(OpenClinicList).StartingIn(300); return true; }
             if (v == "clinic_plan") { root.schedule.Execute(() => OpenClinicPlan("stance")).StartingIn(300); return true; }
             if (v.StartsWith("lakes")) { forcedPack = v; root.schedule.Execute(() => Open(lakes)).StartingIn(300); return true; }
@@ -470,7 +524,8 @@ namespace SkiView.UI
             var id = El("sv-bug__id", bug); Lb(SkiViewBranding.Badge, "t-h3", id);   // fallback text badge (SV)
             {   // Scott Oct 24 ~11:54: hex SWLM Holdings logo in HUD bug (where Wade logo was); not Wade-gated
                 var lp = SkiViewBranding.CompanyLogoPath("icon") ?? SkiViewBranding.CompanyLogoPath("primary") ?? "Branding/slots/icon";
-                var tex = !string.IsNullOrEmpty(lp) ? Resources.Load<Texture2D>(lp) : null;
+                var tex = Resources.Load<Texture2D>("Branding/SeeleyCrest");   // r6b7: Seeley Family Crest in gameplay HUD
+                if (tex == null && !string.IsNullOrEmpty(lp)) tex = Resources.Load<Texture2D>(lp);
                 if (tex != null) { id.Clear(); var im = new Image { image = tex, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore }; im.style.width = 56; im.style.height = 56; id.Add(im); }
             }
             VisualElement Cell(string lab, out Label val, out Label labEl) { var c = El("sv-bug__cell", bug); labEl = Lb(lab, "sv-bug__lab", c); val = Lb("", "t-hud-val", c); return c; }
@@ -515,6 +570,7 @@ namespace SkiView.UI
             jbar = El("sv-jbar", safe); jbar.pickingMode = PickingMode.Ignore; jbarLab = Lb("", "sv-jbar__lab", jbar);
             var tr = El("sv-jbar__track", jbar); jbarZone = El("sv-jbar__zone", tr); jbarMark = El("sv-jbar__mark", tr);
             foreach (var e in jbar.Query<VisualElement>().ToList()) e.pickingMode = PickingMode.Ignore; jbar.style.display = DisplayStyle.None;
+            BuildTrickDeck(safe);
             BuildTutorial(safe); BuildResults(safe);
             if (SkiViewGame.HudHidden) root.style.display = DisplayStyle.None;
         }
@@ -537,7 +593,7 @@ namespace SkiView.UI
             }
             else
             {
-                bugRope.text = jump ? game.RampRatio.ToString("0.000") + " ramp" : (sim != null ? RopeOff(sim.ropeIndex) : "");
+                bugRope.text = jump ? $"{game.rampHeight:0.00} m ramp" : (sim != null ? RopeOff(sim.ropeIndex) : "");
                 bugSpeed.text = jump ? SpeedKmh(game.jumpBoatKmh) : SpeedMph(game != null ? game.RunMph : 34f);
                 bugPass.text = jump
                     ? (game.JumpResultsOpen
@@ -547,12 +603,19 @@ namespace SkiView.UI
                             : $"Jump {Mathf.Min(SkiViewGame.JUMP_PASSES, game.JumpPassCount + 1)}/{SkiViewGame.JUMP_PASSES}"))
                     : "Pass " + Mathf.Max(1, game.passes + (game.mode == SkiViewGame.Mode.Pass ? 1 : 0));
             }
-            if (keyStrip != null) keyStrip.style.display = Hints ? DisplayStyle.Flex : DisplayStyle.None;
+            if (game.ChallengeActive && !jump && !trick && sim != null)
+            {
+                bugRope.text = SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? RopeOff(sim.ropeIndex) + " · WIN A SKI" : RopeOff(sim.ropeIndex);
+                bugPass.text = sim.ropeIndex == 8 ? "BEAT 3 @ 43 OFF" : $"LADDER {sim.ropeIndex - 1}/7";
+            }
+            if (keyStrip != null) keyStrip.style.display = (Hints && !trick) ? DisplayStyle.Flex : DisplayStyle.None;
+            TickTrickDeck(trick);
             bool inPass = !trick && game.mode == SkiViewGame.Mode.Pass && sim != null;
             pips.style.display = inPass ? DisplayStyle.Flex : DisplayStyle.None;
             if (inPass)
             {
-                pipEls[0].EnableInClassList("is-cleared", sim.gatesCleared); pipEls[0].EnableInClassList("is-pending", !sim.gatesCleared);
+                bool gateOk = sim.gatesCleared && !sim.entryMissed;
+                pipEls[0].EnableInClassList("is-cleared", gateOk); pipEls[0].EnableInClassList("is-pending", !gateOk);
                 for (int i = 0; i < 6; i++)
                 {
                     var e = pipEls[i + 1]; float got = sim.passBuoys - i;
@@ -586,7 +649,6 @@ namespace SkiView.UI
 
         // ---------------- tutorial (13-13d, tutorial-script.md) ----------------
         int tutStep = -1; float tutT; int tutCross0, tutCam0; SkiViewGame.CamMode tutCamLast; const string TUT_PREF = "sv.tutorial.done";
-        public bool TutorialRunning => tutStep >= 0;
         struct TutCopy { public string title, touch, keys; }
         static readonly TutCopy[] TUT =
         {
@@ -596,7 +658,7 @@ namespace SkiView.UI
             new TutCopy { title = "GATES, THEN SIX BUOYS", touch = "Go through the gate, then round the outside of each orange buoy. Half a buoy still counts.", keys = "Go through the gate, then round the outside of each orange buoy. Half a buoy still counts." },
             new TutCopy { title = "CUT EARLIER", touch = "Start your lean before the wakes, not at the buoy.", keys = "Start your lean before the wakes, not at the buoy." },
             new TutCopy { title = "TURNAROUND", touch = "The boat idles and you settle in, still holding the handle. Then it's a deep-water start and a pull round the island, while the rope shortens for the next pass.", keys = "The boat idles and you settle in, still holding the handle. Then it's a deep-water start and a pull round the island, while the rope shortens for the next pass." },
-            new TutCopy { title = "CHANGE THE VIEW", touch = "Tap CAM to switch the camera: HIGH, CLOSE, 1ST, BOAT. Your choice is remembered.", keys = "Press C to switch the camera: HIGH, CLOSE, 1ST, BOAT. Your choice is remembered." },
+            new TutCopy { title = "CHANGE THE VIEW", touch = "Close chase is the default. Tap CAM to switch between close and high chase.", keys = "Close chase is the default. Press C to switch between close and high chase." },
             new TutCopy { title = "WAIT WIDE", touch = "Hold wide on the far side of the boat. When it says CUT NOW, tap once to start your cut to the ramp.", keys = "Hold wide on the far side of the boat. When it says CUT NOW, press Space or click once to start your cut to the ramp." },
             new TutCopy { title = "POP AT THE TOP", touch = "Tap again on the ramp to POP. Best near the top: about the last fifth before the lip.", keys = "Press Space again on the ramp to POP. Best near the top: about the last fifth before the lip." },
             new TutCopy { title = "NICE. KEEP GOING", touch = "Late cuts are faster and steeper. Early pops fall back; late pops go out the front.", keys = "Late cuts are faster and steeper. Early pops fall back; late pops go out the front." },
@@ -640,7 +702,7 @@ namespace SkiView.UI
             }
             else if (tutStep == 5 || tutStep == 7 || tutStep == 8) { if (touch) Lb("TAP", "sv-key", tutKeys); else Key(tutKeys, "SPACE"); Lb(tutStep == 5 ? "TO SKIP" : tutStep == 7 ? "TO CUT" : "TO POP", "t-micro sv-tut19__kl", tutKeys); }
             else if (tutStep == 3) { var lg = El("sv-tut19__legend", tutKeys); lg.style.flexDirection = FlexDirection.Column; lg.style.flexGrow = 1; Legend(lg); }   // T5: legend in tutorial step 3
-            else if (tutStep == 6) { if (touch) Lb("CAM", "sv-key", tutKeys); else { Key(tutKeys, "C"); } Lb("HIGH → CLOSE → 1ST → BOAT", "t-micro sv-tut19__kl", tutKeys); tutCamLast = game.camMode; }
+            else if (tutStep == 6) { if (touch) Lb("CAM", "sv-key", tutKeys); else { Key(tutKeys, "C"); } Lb("CLOSE → HIGH", "t-micro sv-tut19__kl", tutKeys); tutCamLast = game.camMode; }
             if (tutStep == 8) tutProg.text = "FELL BACK < 0.6 · EARLY · BEST 0.78–0.95 · LATE · OUT THE FRONT";
             foreach (var e in tutCard.Query<VisualElement>().ToList()) e.pickingMode = PickingMode.Ignore;
         }

@@ -10,12 +10,36 @@ class SkiViewSkierImport : AssetPostprocessor
     {
         if (!assetPath.StartsWith(DIR)) return;
         var mi = (ModelImporter)assetImporter;
-        mi.globalScale = 1f; mi.useFileScale = true; mi.importBlendShapes = false; mi.importCameras = false; mi.importLights = false;
+        mi.globalScale = 1f; mi.useFileScale = true; mi.importCameras = false; mi.importLights = false;
+        bool skinned125 = assetPath.Contains("Felderpuss_V3_WadeCox") && !assetPath.Contains("@");  // body + (later) gear with SK_ keys
+        bool lidKeys211 = IsRedesignLidKeyFbx(assetPath);
+        mi.importBlendShapes = skinned125 || lidKeys211;
+        if (skinned125) { mi.importBlendShapeNormals = ModelImporterNormals.Calculate; mi.importBlendShapeDeformPercent = true; mi.skinWeights = ModelImporterSkinWeights.Standard; }
+        else if (lidKeys211)
+        {
+            // Unity's default for importNormals and importBlendShapeNormals is Calculate.
+            // importNormals is left untouched (that default). Blendshape normals are set to Calculate
+            // to match the default and the Felderpuss branch above. Deform-percent is on so lid keys can be driven.
+            mi.importBlendShapeNormals = ModelImporterNormals.Calculate;
+            mi.importBlendShapeDeformPercent = true;
+        }
         mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
         if (assetPath.Contains("FelderpussSki") || assetPath.Contains("TrickSki") || assetPath.Contains("JumpSki") || assetPath.Contains("/Ramp/")) { mi.animationType = ModelImporterAnimationType.None; mi.importAnimation = false; return; }
         mi.animationType = ModelImporterAnimationType.Human; mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         mi.importAnimation = assetPath.Contains("@");
     }
+
+    // Holly lid-key heads (*_v4b.fbx) and Nora LOD v3 skier base bodies (redesignLOD_v3, including the lidLOD0only alt).
+    // Everything else keeps the existing importBlendShapes policy (on only for Felderpuss_V3_WadeCox, off otherwise).
+    static bool IsRedesignLidKeyFbx(string path)
+    {
+        if (path.Contains("@")) return false;
+        string n = System.IO.Path.GetFileName(path);
+        if (!n.Contains("INTERNAL_ONLY_skierBase_")) return false;
+        if (n.EndsWith("_v4b.fbx")) return true;
+        return n.Contains("Body") && n.Contains("redesignLOD_v3") && n.EndsWith(".fbx") && !n.Contains("Shadow");
+    }
+
     void OnPreprocessTexture()
     {
         if (!assetPath.StartsWith(DIR)) return;
@@ -128,9 +152,7 @@ public static class SkiViewSkierSetup
                 }
                 else
                 {
-                    if (src.mainTexture != null) m.SetTexture("_BaseMap", src.mainTexture);
-                    m.SetFloat("_Smoothness", src.name.Contains("hardware") ? 0.7f : 0.35f);
-                    m.SetFloat("_Metallic", src.name.Contains("hardware") ? 0.6f : 0.05f);
+                    V4Hardware(m, src.name);   // skis-runsetup: v4 boots / plates / bolts are untextured - real colours, not white
                 }
                 EditorUtility.SetDirty(m);
                 imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), src.name), m);
@@ -186,6 +208,7 @@ public static class SkiViewSkierSetup
             imp.animationType = ModelImporterAnimationType.Human;
             imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             imp.importAnimation = false;
+            if (!phone) { imp.importBlendShapes = true; imp.importBlendShapeNormals = ModelImporterNormals.Calculate; imp.importBlendShapeDeformPercent = true; imp.skinWeights = ModelImporterSkinWeights.Standard; }
             imp.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
             string baseMap = phone
                 ? D + "INTERNAL_ONLY_T_Felderpuss_V3_WadeCox_Phone_BaseColor_2k.png"
@@ -208,6 +231,20 @@ public static class SkiViewSkierSetup
                 var m = AssetDatabase.LoadAssetAtPath<Material>(pth);
                 if (m == null) { m = new Material(lit) { name = src.name }; AssetDatabase.CreateAsset(m, pth); }
                 m.shader = lit;
+                if (src.name.Contains("mat_125_"))
+                {
+                    var sAlb = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SkiView/Resources/Gear125/T_125_SetA_BaseColor_2k.png");
+                    var sNrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SkiView/Resources/Gear125/T_125_SetA_Normal_2k.png");
+                    var sMs = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SkiView/Resources/Gear125/T_125_SetA_MaskMS_2k.png");
+                    m.SetColor("_BaseColor", Color.white);
+                    if (sAlb != null) m.SetTexture("_BaseMap", sAlb);
+                    if (sNrm != null) { m.SetTexture("_BumpMap", sNrm); m.EnableKeyword("_NORMALMAP"); m.SetFloat("_BumpScale", 1f); }
+                    if (sMs != null) { m.SetTexture("_MetallicGlossMap", sMs); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Smoothness", 1f); m.SetFloat("_Metallic", 1f); }
+                    m.SetTexture("_OcclusionMap", null);
+                    EditorUtility.SetDirty(m);
+                    imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), src.name), m);
+                    continue;
+                }
                 bool isHair = src.name.Contains("mat_hair");
                 bool isEye = src.name.Contains("mat_eye");
                 bool isAtlas = src.name.Contains("atlas") || src.name.Contains("Phone") || src.name.Contains("Felderpuss_V3");
@@ -552,6 +589,23 @@ public static class SkiViewSkierSetup
         Object.DestroyImmediate(tmp);
         AssetDatabase.SaveAssets();
         Debug.Log("[SkiView] Ramp_V1 materials + Resources prefab set up");
+    }
+
+    /// <summary>skis-runsetup (v4 skis): colour for untextured hardware materials - black composite boot shell, dark straps and
+    /// plates, brushed metal bolts / buckles. Returns false for materials that are not hardware.</summary>
+    public static bool V4Hardware(Material m, string name)
+    {
+        string k = name.ToLowerInvariant();
+        if (!(k.Contains("boot") || k.Contains("strap") || k.Contains("plate") || k.Contains("hardware"))) return false;
+        bool hw = k.Contains("hardware");
+        Color c = hw ? new Color(0.62f, 0.64f, 0.67f) : k.Contains("strap") ? new Color(0.05f, 0.05f, 0.055f) : k.Contains("plate") ? new Color(0.045f, 0.046f, 0.05f) : new Color(0.03f, 0.03f, 0.034f);
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", null);
+        if (m.HasProperty("_BumpMap")) { m.SetTexture("_BumpMap", null); m.DisableKeyword("_NORMALMAP"); }
+        if (m.HasProperty("_MetallicGlossMap")) { m.SetTexture("_MetallicGlossMap", null); m.DisableKeyword("_METALLICSPECGLOSSMAP"); }
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", hw ? 0.9f : 0f);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", hw ? 0.7f : k.Contains("strap") ? 0.2f : 0.45f);
+        return true;
     }
 
     public static void ApplyV3Skin(Material m, string colourId)

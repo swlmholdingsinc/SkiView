@@ -214,8 +214,10 @@ public static partial class SkiViewBuilder
         l.diffuseRemapMin = Vector4.zero; l.diffuseRemapMax = new Vector4(tint.r, tint.g, tint.b, 1);
         // smoothness from the layer constant, not the (opaque = 1.0) albedo alpha - otherwise the ground mirrors the sky like snow
         l.smoothnessSource = TerrainLayerSmoothnessSource.Constant;   // NOT DiffuseAlpha: jpg alpha=1 mirrored the sky as snow
-        // Unity sometimes serializes the enum wrong on first write — force the Constant = 1 bit via SerializedObject
-        var so = new SerializedObject(l); so.FindProperty("m_SmoothnessSource").intValue = 1; so.ApplyModifiedPropertiesWithoutUndo();
+        // snowground-20261110: in Unity 6000.3 TerrainLayerSmoothnessSource is Constant = 0, DiffuseAlphaChannel = 1.
+        // Forcing 1 here made the home ground take smoothness from the albedo alpha; on iOS/Android the JPGs import as
+        // ASTC (always reports alpha, a = 1), so the lawn rendered at smoothness 1.0 and mirrored the sky (white "snow").
+        var so = new SerializedObject(l); so.FindProperty("m_SmoothnessSource").intValue = (int)TerrainLayerSmoothnessSource.Constant; so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(l);
         return l;
     }

@@ -32,6 +32,7 @@ Shader "SkiView/SprayParticle"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            float _SV211SprayBacklit;   // 6d2n global, 0 = shipping, 1 = droplet glint + sun-forward lift
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST; float4 _Tint; float _Ambient, _Sun, _Scatter, _ScatterPow, _SoftDist, _AlphaMul, _WaterFade;
             CBUFFER_END
@@ -58,7 +59,20 @@ Shader "SkiView/SprayParticle"
                 float3 v = normalize(i.ws - _WorldSpaceCameraPos);
                 half fwd = pow(saturate(dot(v, L.direction)), _ScatterPow);
                 half3 sky = max(SampleSH(half3(0, 1, 0)), 0.05);
-                half3 c = _Tint.rgb * t.rgb * i.col.rgb * (sky * _Ambient + L.color * (_Sun + _Scatter * fwd));
+                half sun = _Sun;
+                half sc = _Scatter;
+                half amb = _Ambient;
+                if (_SV211SprayBacklit > 0.5)
+                {
+                    // Translucent droplet read: keep sky cool/low so the sun lobe is the colour, add a tight glint.
+                    sun = max(_Sun, 0.85);
+                    sc = max(_Scatter, 2.6);
+                    amb = min(_Ambient, 0.70);
+                    fwd = max(fwd, pow(saturate(dot(v, L.direction)), max(_ScatterPow * 0.65, 2.5)));
+                }
+                half3 c = _Tint.rgb * t.rgb * i.col.rgb * (sky * amb + L.color * (sun + sc * fwd));
+                if (_SV211SprayBacklit > 0.5)
+                    c += L.color * _Tint.rgb * t.rgb * pow(saturate(dot(v, L.direction)), 12) * 1.4;
                 c = MixFog(c, i.fog);
                 return half4(c, saturate(a));
             }
