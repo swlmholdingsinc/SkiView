@@ -697,6 +697,14 @@ public static partial class SkiViewCapture
             p += step.normalized * 2.4f;
             p.y = Mathf.Max(p.y, 1.6f);
         }
+        if (CamInsideShoreSolid(p) || Physics.CheckSphere(p, 0.7f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            Vector3 toLake = aim - start; toLake.y = 0f;
+            if (toLake.sqrMagnitude < 0.01f) toLake = -start; 
+            toLake.y = 0f;
+            if (toLake.sqrMagnitude > 0.01f) p = start + toLake.normalized * 8f;
+            p.y = Mathf.Max(start.y, 2.4f);
+        }
         if ((p - start).sqrMagnitude > 0.01f)
             Debug.Log($"[SkiView] shore cam moved {Vector3.Distance(start, p):0.0} m out of geometry");
         return p;
@@ -713,9 +721,9 @@ public static partial class SkiViewCapture
             if (n.IndexOf("Water", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
             if (n.IndexOf("Terrain", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
             Bounds b = r.bounds;
-            if (b.size.x > 60f && b.size.z > 60f) continue;
-            if (b.size.y < 1.2f) continue;
-            b.Expand(0.45f);
+            if (b.size.x > 120f && b.size.z > 120f) continue;
+            if (b.size.y < 0.8f) continue;
+            b.Expand(0.7f);
             if (b.Contains(p)) return true;
         }
         return false;

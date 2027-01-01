@@ -170,7 +170,7 @@ Shader "SkiView/HumanSkin"
                 LODFadeCrossFade(i.cs);   // first: dither out before any clip/lighting work
                 #endif
                 // Chest-deep sit and vest float: hide skin below the waterline. The lake shader alone leaves the body drawn on top.
-                if (_SVSkierCover.w > 0.05 && i.ws.y < 0.02) discard;
+                if (_SVSkierCover.w > 0.05 && i.ws.y < _SVWaterClipY) discard;
                 // r6b5: head-only clip = world plane at mid-neck along head up (set per frame by SkierHeadClip); Face125 neck extends below it into the vest collar
                 if (_ClipHeadUV > 0.5) { float3 dClip = i.ws - _HeadClipOrigin.xyz; float hClip = dot(_HeadClipPlane.xyz, dClip); float3 rClip = dClip - _HeadClipPlane.xyz * hClip; if (hClip > 0.0 && hClip < 0.30 && dot(rClip, rClip) < _HeadClipOrigin.w * _HeadClipOrigin.w) discard; }
                 float4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
@@ -374,6 +374,7 @@ Shader "SkiView/HumanSkin"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
             float4 _SVSkierCover;
+            float _SVWaterClipY;
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST; float4 _BaseColor; float _BumpScale, _Smoothness, _Metallic;
             float _SSSStrength, _Thickness, _Wetness, _PoreScale, _PoreStrength, _ClipHeadUV, _TransMaskG; float4 _HeadClipPlane; float4 _HeadClipOrigin;
@@ -412,7 +413,7 @@ Shader "SkiView/HumanSkin"
                 #ifdef LOD_FADE_CROSSFADE
                 LODFadeCrossFade(i.cs);   // first: dither out before any clip/lighting work
                 #endif
-                if (_SVSkierCover.w > 0.05 && i.ws.y < 0.02) discard;
+                if (_SVSkierCover.w > 0.05 && i.ws.y < _SVWaterClipY) discard;
                 if (_ClipHeadUV > 0.5) { float3 dClip = i.ws - _HeadClipOrigin.xyz; float hClip = dot(_HeadClipPlane.xyz, dClip); float3 rClip = dClip - _HeadClipPlane.xyz * hClip; if (hClip > 0.0 && hClip < 0.30 && dot(rClip, rClip) < _HeadClipOrigin.w * _HeadClipOrigin.w) discard; }
                 return 0;
             }
@@ -434,6 +435,7 @@ Shader "SkiView/HumanSkin"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
             float4 _SVSkierCover;
+            float _SVWaterClipY;
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST; float4 _BaseColor; float _BumpScale, _Smoothness, _Metallic;
             float _SSSStrength, _Thickness, _Wetness, _PoreScale, _PoreStrength, _ClipHeadUV, _TransMaskG; float4 _HeadClipPlane; float4 _HeadClipOrigin;
@@ -472,7 +474,7 @@ Shader "SkiView/HumanSkin"
                 #ifdef LOD_FADE_CROSSFADE
                 LODFadeCrossFade(i.cs);   // first: dither out before any clip/lighting work
                 #endif
-                if (_SVSkierCover.w > 0.05 && i.ws.y < 0.02) discard;
+                if (_SVSkierCover.w > 0.05 && i.ws.y < _SVWaterClipY) discard;
                 if (_ClipHeadUV > 0.5) { float3 dClip = i.ws - _HeadClipOrigin.xyz; float hClip = dot(_HeadClipPlane.xyz, dClip); float3 rClip = dClip - _HeadClipPlane.xyz * hClip; if (hClip > 0.0 && hClip < 0.30 && dot(rClip, rClip) < _HeadClipOrigin.w * _HeadClipOrigin.w) discard; }
                 return 0;
             }

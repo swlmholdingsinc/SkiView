@@ -1210,12 +1210,7 @@ namespace SkiView
             float uWake = path.Speed(boatS);
             Shader.SetGlobalFloat(ID_WakeLambda, uWake > 0.5f ? (2f * Mathf.PI * uWake * uWake / 9.81f) : 0f);   // λ=2πU²/g, MIT OCW 2.20 L21 §6.8; shader prefers _WakePts.y
             Shader.SetGlobalFloat(ID_WakeAmp, trickMode ? WakeAmpToday : WakeAmpToday * WakeAmpSkiScale);
-            // Close the water over a chest-deep sit and a vest float. Radius 0 leaves the riding shots unchanged.
-            float coverR = (mode == Mode.DeepStart || mode == Mode.Sink || (mode == Mode.Fallen && actionT >= 1.15f)) ? 1.45f : 0f;
-            Vector3 coverAt = skier != null ? skier.position : skierPos;
-            Shader.SetGlobalVector("_SVSkierCover", new Vector4(coverAt.x, coverAt.y, coverAt.z, coverR));
-            Shader.SetGlobalFloat("_SVWaterClipY", 0.02f);
-            SkierWaterClip216.Sync(skier, coverR > 0.05f);
+            PublishSkierWaterCover();
 
             if (cam != null && cameraFollow) { UpdateCamera(snapCamera); FirstPersonRig(); }
             // COLIN-OCC210: spray view corridor from the player camera to the skier (high chase / close chase, slalom pass only)
@@ -1393,6 +1388,23 @@ namespace SkiView
             // Sink until the waterline crosses the vest, and keep the face clear.
             if (chest != null && chest.position.y > 0.05f && head != null && head.position.y > 0.22f)
                 skier.position += Vector3.down * Mathf.Min(chest.position.y - 0.02f, head.position.y - 0.20f);
+        }
+
+        /// <summary>Close the lake over the chest-deep sit and the vest float. The cover follows the posed body, not the root.</summary>
+        public void PublishSkierWaterCover()
+        {
+            float coverR = (mode == Mode.DeepStart || mode == Mode.Sink || (mode == Mode.Fallen && actionT >= 1.15f)) ? 2.8f : 0f;
+            Vector3 coverAt = skier != null ? skier.position : skierPos;
+            if (rig != null && rig.animator != null)
+            {
+                Transform hips = rig.animator.GetBoneTransform(HumanBodyBones.Hips);
+                Transform head = rig.animator.GetBoneTransform(HumanBodyBones.Head);
+                if (hips != null && head != null) coverAt = (hips.position + head.position) * 0.5f;
+                else if (hips != null) coverAt = hips.position;
+            }
+            Shader.SetGlobalVector("_SVSkierCover", new Vector4(coverAt.x, coverAt.y, coverAt.z, coverR));
+            Shader.SetGlobalFloat("_SVWaterClipY", 0.02f);
+            SkierWaterClip216.Sync(skier, coverR > 0.05f);
         }
 
         /// <summary>Edit-mode captures pose the rig, then render immediately. Skinned meshes otherwise keep the previous fall pose.</summary>

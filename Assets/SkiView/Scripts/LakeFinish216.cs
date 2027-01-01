@@ -73,13 +73,24 @@ namespace SkiView
             float y0 = terrain.transform.position.y;
             float sy = td.size.y;
             if (sy < 0.01f) return;
+            int step = Mathf.Max(1, Mathf.RoundToInt(res * 8f / Mathf.Max(1f, td.size.x)));
             int sloped = 0;
             for (int z = 0; z < res; z++)
             for (int x = 0; x < res; x++)
             {
                 float wy = y0 + h[z, x] * sy;
-                if (wy < 0.16f || wy > 1.35f) continue;
-                float want = Mathf.Lerp(wy, 0.10f, 0.62f);
+                if (wy < 0.08f || wy > 2.2f) continue;
+                bool shore = false;
+                int[] ox = { step, -step, 0, 0 };
+                int[] oz = { 0, 0, step, -step };
+                for (int k = 0; k < 4 && !shore; k++)
+                {
+                    int nx = Mathf.Clamp(x + ox[k], 0, res - 1);
+                    int nz = Mathf.Clamp(z + oz[k], 0, res - 1);
+                    if (y0 + h[nz, nx] * sy < 0.12f) shore = true;
+                }
+                if (!shore) continue;
+                float want = Mathf.Lerp(wy, 0.08f, 0.84f);
                 h[z, x] = Mathf.Clamp01((want - y0) / sy);
                 sloped++;
             }
@@ -294,7 +305,8 @@ namespace SkiView
                 if (t == null) continue;
                 string name = t.name;
                 if (name.IndexOf("seawall", System.StringComparison.OrdinalIgnoreCase) < 0
-                    && name.IndexOf("retaining", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    && name.IndexOf("retaining", System.StringComparison.OrdinalIgnoreCase) < 0
+                    && name.IndexOf("shorewall", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
                 t.gameObject.SetActive(false);
                 n++;
             }

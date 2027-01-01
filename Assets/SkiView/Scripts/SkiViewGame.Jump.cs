@@ -840,8 +840,15 @@ namespace SkiView
         {
             if (!JumpCamWanted) { jcActive = false; return false; }
             Vector3 tgt = skierPos + Vector3.up * (mode == Mode.Fallen ? 0.35f : 1.0f) + skierVel * 0.06f;
-            // Position over the open water channel (-jSide is toward boat/course center, completely clear of shoreline trees!)
-            Vector3 wantPos = skierPos - jFwd * 8.4f - jSide * 6.8f + Vector3.up * (2.65f + Mathf.Max(0f, skierPos.y) * 0.35f);
+            // Position over the open water channel. -jSide is usually the course side; if that lens sits on rock or the bank, use the other side.
+            Vector3 lift = Vector3.up * (2.65f + Mathf.Max(0f, skierPos.y) * 0.35f);
+            Vector3 wantPos = skierPos - jFwd * 8.4f - jSide * 6.8f + lift;
+            Vector3 otherSide = skierPos - jFwd * 8.4f + jSide * 6.8f + lift;
+            if (GroundY(wantPos) > -0.15f || CameraInsideSolid(wantPos) || CameraInsideTree(wantPos))
+            {
+                if (GroundY(otherSide) < GroundY(wantPos) && !CameraInsideSolid(otherSide)) wantPos = otherSide;
+                else wantPos += Vector3.up * 1.6f;
+            }
             bool hard = snap || !Application.isPlaying || !jcActive;
             float dt = Mathf.Max(1e-4f, Time.deltaTime);
             float wantFov = 46f;

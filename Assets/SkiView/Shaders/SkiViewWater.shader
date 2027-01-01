@@ -508,12 +508,11 @@ Shader "SkiView/Water"
                 float skierCover = 0;
                 if (_SVSkierCover.w > 0.05)
                 {
-                    // Cover the water over the sit and the vest float. Use the water pixel, not only the reconstructed body,
-                    // and allow the 6 ft bed (about 1.83 m) so bed-clarity cannot open a hole and show the skier on top.
-                    float nearWater = saturate(1.0 - length(P.xz - _SVSkierCover.xz) / _SVSkierCover.w);
-                    float3 sceneWS = ComputeWorldSpacePosition(suv, rawDepth, UNITY_MATRIX_I_VP);
-                    float under = (sceneWS.y < P.y + 0.08 && sceneWS.y > P.y - 1.95) ? 1.0 : 0.0;
-                    skierCover = nearWater * under;
+                    // Close the lake over the sit and the vest float. The body is already in the depth buffer, so a
+                    // reconstructed-height test misses him and the clear water draws him sitting on the surface.
+                    // Opaque water plus the depth test hides only the part below the waterline.
+                    float dist = length(P.xz - _SVSkierCover.xz);
+                    skierCover = saturate((_SVSkierCover.w - dist) / 0.45);
                 }
 
                 float4 shadowCoord = TransformWorldToShadowCoord(P);
@@ -699,8 +698,7 @@ Shader "SkiView/Water"
                 }
                 if (skierCover > 0.01)
                 {
-                    alpha = lerp(alpha, 0.97, skierCover);
-                    col = lerp(col, body, skierCover * 0.70);
+                    alpha = lerp(alpha, 1.0, skierCover);
                 }
                 if (_SVWaterDebug > 0.5) return half4(wash, caps, slick, 1);   // capture diagnostic (SV_WATER_DEBUG=1)
                 col = MixFog(col, i.fogFactor);

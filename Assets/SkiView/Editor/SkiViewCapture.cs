@@ -348,6 +348,7 @@ public static partial class SkiViewCapture
         cam.aspect = (float)W / H;   // the shot's aspect, so the broadcast camera's aspect-aware zoom matches what is rendered
         game.ApplyVisuals(true);
         place?.Invoke();
+        game.PublishSkierWaterCover();
         var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
         rt.Create();
         bool ok = false;
@@ -494,12 +495,12 @@ public static partial class SkiViewCapture
                 StepUntil(game, () => game.JumpRunT >= -6.0f, 8f);
                 Shot(cam, game, "jump_1_approach", null);   // boat camera (counter-cut through the wakes)
                 StepUntil(game, () => game.JumpRunT >= -1.4f, 6f);
-                Shot(cam, game, "jump_2_cut", () => { Vector3 c = lip - side * 12f + fwd * 10f + Vector3.up * 3.0f, at = Vector3.Lerp(lip - fwd * 5f, Sk(0.8f), 0.5f); cam.transform.position = c; cam.transform.LookAt(at); cam.fieldOfView = Fov(c, at, Vector3.Distance(lip, game.SkierPos) * 0.8f + 5f); });
+                Shot(cam, game, "jump_2_cut", () => { Vector3 c = lip - side * 12f + fwd * 10f + Vector3.up * 3.0f, at = Vector3.Lerp(lip - fwd * 5f, Sk(0.8f), 0.5f); c = ClearSolidCam(c, at); cam.transform.position = c; cam.transform.LookAt(at); cam.fieldOfView = Fov(c, at, Vector3.Distance(lip, game.SkierPos) * 0.8f + 5f); });
             }
             StepUntil(game, () => game.jphase == SkiViewGame.JPhase.Ramp && game.RampProgress >= 0.45f, 14f, 1f / 60f);
             if (rc.name == "ideal")
             {
-                Shot(cam, game, "jump_3_on_ramp", () => { Vector3 c = lip - side * 9f - fwd * 7f + Vector3.up * 1.3f; cam.transform.position = c; cam.transform.LookAt(Sk(0.9f)); cam.fieldOfView = Fov(c, Sk(0.9f), 6.5f); });
+                Shot(cam, game, "jump_3_on_ramp", () => { Vector3 c = lip - side * 9f - fwd * 7f + Vector3.up * 1.3f; c = ClearSolidCam(c, Sk(0.9f)); cam.transform.position = c; cam.transform.LookAt(Sk(0.9f)); cam.fieldOfView = Fov(c, Sk(0.9f), 6.5f); });
                 StepUntil(game, () => game.jphase == SkiViewGame.JPhase.Flight && game.JumpT >= 0.08f, 2f, 1f / 60f);
                 Shot(cam, game, "jump_4_takeoff", () => { Vector3 c = lip + side * 14f + fwd * 2.0f + Vector3.up * 2.2f; c = ClearSolidCam(c, Sk(0.6f)); cam.transform.position = c; cam.transform.LookAt(Vector3.Lerp(Sk(0.6f), lip, 0.25f)); cam.fieldOfView = Fov(c, Sk(0.6f), 8f); });
             }
@@ -786,7 +787,16 @@ public static partial class SkiViewCapture
                     if (br != null && br.enabled && br.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0)
                         Debug.Log($"[SkiView] bodyrend {n} {br.name} c={br.bounds.center.ToString("F2")} minY={br.bounds.min.y:0.00} maxY={br.bounds.max.y:0.00}");
             }
-            Debug.Log($"[SkiView] posedbg {n} mode={game.mode} t={game.ActionT:0.00} head={(head != null ? head.position.ToString("F2") : "-")} hips={(hips != null ? hips.position.ToString("F2") : "-")} chestFwd={(chest != null ? chest.forward.ToString("F2") : "-")} footL={(lFoot != null ? lFoot.position.y.ToString("F2") : "-")} footR={(rFoot != null ? rFoot.position.y.ToString("F2") : "-")} skierEuler={game.skier.eulerAngles.ToString("F1")} cam={cam.transform.position.ToString("F2")} ski={skiP} skin={skin} cover={Shader.GetGlobalVector("_SVSkierCover")}");
+            Debug.Log($"[SkiView] posedbg {n} mode={game.mode} t={game.ActionT:0.00} head={(head != null ? head.position.ToString("F2") : "-")} hips={(hips != null ? hips.position.ToString("F2") : "-")} chestFwd={(chest != null ? chest.forward.ToString("F2") : "-")} footL={(lFoot != null ? lFoot.position.y.ToString("F2") : "-")} footR={(rFoot != null ? rFoot.position.y.ToString("F2") : "-")} skierEuler={game.skier.eulerAngles.ToString("F1")} root={(game.skier != null ? game.skier.position.ToString("F2") : "-")} cam={cam.transform.position.ToString("F2")} ski={skiP} skin={skin} cover={Shader.GetGlobalVector("_SVSkierCover")}");
+            if (n.StartsWith("dws_") || n.StartsWith("fall_3"))
+            {
+                foreach (var rr in game.skier.GetComponentsInChildren<Renderer>(false))
+                {
+                    if (rr == null || !rr.enabled || rr.sharedMaterial == null || rr.sharedMaterial.shader == null) continue;
+                    if (rr is ParticleSystemRenderer) continue;
+                    Debug.Log($"[SkiView] watershader {n} {rr.name} {rr.sharedMaterial.shader.name}");
+                }
+            }
         });
         RunTo(SkiViewGame.Mode.Fallen, 0.35f); Side("fall_1_catch", new Vector3(4.2f, 0.9f, 0.2f), new Vector3(0, 0.05f, 0), 40f);
         RunTo(SkiViewGame.Mode.Fallen, 1.15f); Side("fall_2_into_water", new Vector3(4.2f, 0.8f, 0.2f), new Vector3(0, 0.0f, 0), 40f);
@@ -806,26 +816,33 @@ public static partial class SkiViewCapture
     static Vector3 ClearSolidCam(Vector3 p, Vector3 aim)
     {
         var rends = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
-        for (int step = 0; step < 10; step++)
+        var terrain = Terrain.activeTerrain;
+        for (int step = 0; step < 16; step++)
         {
             bool inside = false;
-            for (int i = 0; i < rends.Length; i++)
+            if (terrain != null && terrain.SampleHeight(p) + terrain.transform.position.y > 0.45f) inside = true;
+            for (int i = 0; i < rends.Length && !inside; i++)
             {
                 var r = rends[i];
                 if (r == null || !r.enabled || r is ParticleSystemRenderer || r is SkinnedMeshRenderer) continue;
                 string n = r.name;
                 if (n.IndexOf("Water", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (n.IndexOf("Terrain", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 Bounds b = r.bounds;
                 if (b.size.x > 80f && b.size.z > 80f) continue;
                 if (b.size.y < 1.1f) continue;
-                b.Expand(0.55f);
+                b.Expand(0.85f);
                 if (b.Contains(p)) { inside = true; break; }
+                Vector3 toAim = aim - p;
+                float dist = toAim.magnitude;
+                if (dist > 0.4f && b.IntersectRay(new Ray(p, toAim / dist), out float hit) && hit < 2.4f) { inside = true; break; }
             }
             if (!inside) break;
             Vector3 away = p - aim; away.y = 0f;
             if (away.sqrMagnitude < 0.01f) away = Vector3.right;
-            p += away.normalized * 2.2f + Vector3.up * 0.8f;
+            p += away.normalized * 2.4f + Vector3.up * 0.7f;
         }
+        if (p.y < 1.2f) p.y = 1.2f;
         return p;
     }
 

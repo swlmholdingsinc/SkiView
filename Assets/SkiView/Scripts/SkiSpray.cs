@@ -46,10 +46,10 @@ namespace SkiView
         public float wallMinH125 = 2.05f, wallMaxH125 = 3.5f;   // r4 (Karthik option c): floor 2.00 -> 2.05 so apex p50 (~0.975 H) stays >= 2.0 m
         public float wallEdgeFloor125 = 0.75f;      // amplitude at a flat ski (edge01 <= 0.5); 1 at edge01 >= 1. Never 0: every ball throws a wall
         public float wallSpeedRefMS125 = 15.20f;    // 34 mph; height scales with (boat speed / ref)^2, clamped 0.8..1.3 (ballistic, derived)
-        public float wallRate125 = 5200f;           // droplet curtain: dense enough to read as a wall of water off the rail
-        public int wallCap125 = 4200;               // core alive cap, High. Mobile Spray scale still cuts the count.
-        public float wallEdgeRate125 = 2200f;       // edge droplets, same launch as the core
-        public int wallEdgeCap125 = 1800;
+        public float wallRate125 = 6400f;           // droplet curtain: dense enough to read as a wall of water off the rail
+        public int wallCap125 = 5600;               // core alive cap, High. Mobile Spray scale still cuts the count.
+        public float wallEdgeRate125 = 2800f;       // edge droplets, same launch as the core
+        public int wallEdgeCap125 = 2400;
         public float wallOutM125 = 0.80f;           // outward drift of the wall top at its apex (m), off the outside edge, away from the turn
         public float sheetMaxH125 = 1.70f;          // cut/pull sheet apex cap (m); the tall wall is the turn wall only
         /// <summary>TURNWALL-B: floor on the preset count scale for the wall (SkiViewQuality.Spray is 0.4 / 0.7 / 1). Guards presence if a
@@ -628,7 +628,7 @@ namespace SkiView
         // COLIN-WD206: same Box / randomDirection 0 / maxParticleSize 0.25 as r4. Density only (alpha, size, core/edge, soft/mat alpha).
         static void WallBox125(ParticleSystem ps)
         {
-            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(1.85f, 0.12f, 0.16f); sh.rotation = Vector3.zero; sh.randomDirectionAmount = 0.10f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(2.15f, 0.16f, 0.22f); sh.rotation = Vector3.zero; sh.randomDirectionAmount = 0.12f;
         }
 
         static void WallCoreLifetime125(ParticleSystem ps)
@@ -641,7 +641,7 @@ namespace SkiView
             // (wall-core-206 was: alpha 0 / 1 @0.05 / 1 @0.62 / 0.72 @0.84 / 0, colour white -> 0.96/0.98/1, size 0.70 -> 1.35.)
             g.SetKeys(
                 new[] { new GradientColorKey(new Color(0.97f, 0.99f, 1f), 0f), new GradientColorKey(Color.white, 0.45f), new GradientColorKey(new Color(1f, 0.965f, 0.91f), 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.90f, 0.05f), new GradientAlphaKey(0.78f, 0.25f), new GradientAlphaKey(0.50f, 0.55f), new GradientAlphaKey(0.20f, 0.80f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.96f, 0.04f), new GradientAlphaKey(0.92f, 0.35f), new GradientAlphaKey(0.70f, 0.62f), new GradientAlphaKey(0.28f, 0.86f), new GradientAlphaKey(0f, 1f) });
             col.color = g;
             var sol = ps.sizeOverLifetime;
             sol.enabled = true;
@@ -655,7 +655,7 @@ namespace SkiView
             // dense billboard core: fills as a sheet. Shape, launch and timing stay with DriveTurnWall125 / r4.
             // COLIN-J9: size 0.16-0.24 -> 0.14-0.22 and alpha 1.0 -> WallCoreAlphaJ9 (same cap / rate: phone fill <= 210m3, see J9 README)
             // Droplet curtain, not a filled sheet: velocity-stretched droplets, noise so the fan curves off the rail.
-            wall125 = MakeSystem("TurnWall125", transform, mat, wallCap125, 1.20f, 1.10f, new Vector2(0.11f, 0.22f), 0.55f, 1.45f, streak: false);
+            wall125 = MakeSystem("TurnWall125", transform, mat, wallCap125, 1.20f, 1.10f, new Vector2(0.16f, 0.30f), 0.88f, 1.55f, streak: false);
             WallBox125(wall125);
             WallCoreLifetime125(wall125);
             {
@@ -675,7 +675,7 @@ namespace SkiView
             r.renderMode = ParticleSystemRenderMode.Billboard;
             r.velocityScale = 0f;
             r.lengthScale = 1f;
-            r.maxParticleSize = 0.42f;
+            r.maxParticleSize = 0.55f;
             if (mat != null)
             {
                 // wall-only instance: do not write the shared Spray_sheet mat or spray_sheet.png.
@@ -689,19 +689,19 @@ namespace SkiView
                 // Soft droplet, not the opaque wall-core puff that read as cotton balls.
                 var coreTex = WallCoreTex125();
                 if (coreTex != null && coreMat.HasProperty("_BaseMap")) coreMat.SetTexture("_BaseMap", coreTex);
-                if (coreMat.HasProperty("_AlphaMul")) coreMat.SetFloat("_AlphaMul", 0.92f);
+                if (coreMat.HasProperty("_AlphaMul")) coreMat.SetFloat("_AlphaMul", 1.0f);
                 coreMat = SprayTexGuard.Guarded(coreMat, "wall125-core", true);
                 r.sharedMaterial = coreMat;
             }
             // edge droplets: the old streak look, slightly smaller / lower alpha, same box and launch
             // COLIN-J9: thinner, longer droplet streaks: size 0.08-0.16 -> 0.06-0.12, alpha 0.62 -> 0.55, velocityScale 0.06 -> 0.085, lengthScale 1.9 -> 1.6
-            wallEdge125 = MakeSystem("TurnWallEdge125", transform, mat, wallEdgeCap125, 1.15f, 1.08f, new Vector2(0.10f, 0.20f), 0.58f, 1.40f, streak: false);
+            wallEdge125 = MakeSystem("TurnWallEdge125", transform, mat, wallEdgeCap125, 1.15f, 1.08f, new Vector2(0.13f, 0.24f), 0.80f, 1.50f, streak: false);
             WallBox125(wallEdge125);
             var re = wallEdge125.GetComponent<ParticleSystemRenderer>();
             re.renderMode = ParticleSystemRenderMode.Billboard;
             re.velocityScale = 0f;
             re.lengthScale = 1f;
-            re.maxParticleSize = 0.32f;
+            re.maxParticleSize = 0.42f;
             {
                 var noise = wallEdge125.noise;
                 noise.enabled = true;
@@ -853,7 +853,7 @@ namespace SkiView
             }
             DriveOne(wall125, wallRate125);
             DriveOne(wallEdge125, wallEdgeRate125);
-            if (mist != null && w > 0f) { var me = mist.emission; me.rateOverTime = me.rateOverTime.constant + 1400f * w * amp * q125b; }
+            if (mist != null && w > 0f) { var me = mist.emission; me.rateOverTime = me.rateOverTime.constant + 1800f * w * amp * q125b; }
         }
     }
 }
