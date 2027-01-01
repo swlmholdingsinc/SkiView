@@ -29,6 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _BedClarity: 0.35
     - _BreezeScale: 0.01
     - _DepthFade: 1.6
     - _GlassyRipple: 0.12
@@ -39,10 +40,10 @@ Material:
     - _TreeLineHeight: 0.16
     - _WakeHeight: 0.8
     m_Colors:
-    - _DeepColor: {r: 0.008, g: 0.014, b: 0.014, a: 1}
+    - _DeepColor: {r: 0.014, g: 0.024, b: 0.023, a: 1}
     - _FoamColor: {r: 0.95, g: 0.96999997, b: 1, a: 1}
     - _ReflTint: {r: 0.97, g: 0.98, b: 1, a: 1}
-    - _ShallowColor: {r: 0.055, g: 0.085, b: 0.085, a: 1}
+    - _ShallowColor: {r: 0.075, g: 0.11, b: 0.105, a: 1}
     - _SkyHorizon: {r: 0.78, g: 0.86, b: 0.92, a: 1}
     - _SkyZenith: {r: 0.29999998, g: 0.5, b: 0.8, a: 1}
     - _TreeLine: {r: 0.03, g: 0.06999998, b: 0.049999982, a: 1}
