@@ -77,4 +77,6 @@ The Unity skier pose is a long stack of per-build correctives (`SkierRig.cs`, Mo
 
 ## Store numbers
 
-Last known public marketing version in the task brief was 2.0.5. iOS builds 214 and 215 were already uploaded (215 on 2026-12-15). This Unity pass sets marketing version 2.0.6 and build/versionCode 216 so the next store build stays monotonic. Confirm against App Store Connect and Play Console before submitting.
+- iOS: 2.0.6 (build 214) was submitted to App Store Review on 2026-12-12. Build 215, the launch-memory fix, was uploaded on 2026-12-15.
+- Google Play: the last confirmed release is 2.0.5, versionCode 213, on 2026-11-28.
+- This pass sets marketing version 2.0.7 and build/versionCode 216 on both platforms.
