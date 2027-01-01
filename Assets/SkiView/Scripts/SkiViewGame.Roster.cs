@@ -181,7 +181,7 @@ namespace SkiView
                     else if (n.Contains("helmet") || mn.Contains("helmet")) col = helmet;
                     else if (n.Contains("glove") || mn.Contains("glove")) col = gloves;
                     else if (n.Contains("short") || mn.Contains("short") || n.Contains("boardshort")) col = shorts;
-                    else if (n.Contains("vest") || mn.Contains("vest") || n.Contains("jumpvest")) col = vest;
+                    else if (n.Contains("vest") || mn.Contains("vest") || n.Contains("jumpvest")) col = VestChoiceColor(vest);
                     if (col == null) continue;
                     var block = new MaterialPropertyBlock();
                     r.GetPropertyBlock(block);
@@ -189,7 +189,7 @@ namespace SkiView
                     // Atlas Option A (GEAR-CHANNEL-MAP_v2): garment id from UV, tints per channel. Mid 210 uses separate materials;
                     // these properties are harmless if the shader does not declare them.
                     block.SetFloat("_GarmentSet", jump ? 1f : 0f);
-                    block.SetColor("_TintVest_Primary", vest);
+                    block.SetColor("_TintVest_Primary", VestChoiceColor(vest));
                     block.SetColor("_TintShorts_Primary", shorts);
                     block.SetColor("_TintGloves_Primary", gloves);
                     block.SetColor("_TintHelmet_Primary", helmet);

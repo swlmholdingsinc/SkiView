@@ -638,9 +638,9 @@ public static partial class SkiViewBuilder
     static void WaterV5(GameObject water, Material wm, Camera cam)
     {
         water.layer = WATER_LAYER;
-        wm.SetColor("_ShallowColor", new Color(0.13f, 0.14f, 0.08f));   // pass 19 brief: olive-brown edge
+        wm.SetColor("_ShallowColor", new Color(0.105f, 0.145f, 0.11f));   // green edge; the olive-brown (0.13, 0.14, 0.08) read yellow
         wm.SetColor("_DeepColor", new Color(0.011f, 0.036f, 0.031f));   // pass 19 brief: dark teal-green #1E3B36..#24463F
-        wm.SetFloat("_DepthFade", 1.6f);
+        wm.SetFloat("_DepthFade", 1.6f); wm.SetFloat("_BedClarity", 0.6f);
         wm.SetVector("_WaveA", new Vector4(1, 0.3f, 0.010f, 9.0f));
         wm.SetVector("_WaveB", new Vector4(-0.35f, 1, 0.008f, 5.3f));
         wm.SetVector("_WaveC", new Vector4(0.8f, -0.55f, 0.006f, 3.1f));

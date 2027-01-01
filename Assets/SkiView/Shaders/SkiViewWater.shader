@@ -16,6 +16,7 @@ Shader "SkiView/Water"
         _ShallowColor ("Shallow", Color) = (0.10, 0.16, 0.12, 1)
         _DeepColor ("Deep", Color) = (0.010, 0.026, 0.030, 1)
         _DepthFade ("Depth fade (m)", Float) = 1.6
+        _BedClarity ("Lake bed visibility depth (m, 0 = bed never shows)", Range(0, 2)) = 0
         _FoamColor ("Foam", Color) = (0.92, 0.95, 0.97, 1)
         _WaveA ("Wave A (dir.xy, steep, length)", Vector) = (1, 0.3, 0.010, 9.0)
         _WaveB ("Wave B", Vector) = (-0.35, 1, 0.008, 5.3)
@@ -54,7 +55,7 @@ Shader "SkiView/Water"
             CBUFFER_START(UnityPerMaterial)
             float4 _ShallowColor, _DeepColor, _FoamColor, _ReflTint;
             float4 _WaveA, _WaveB, _WaveC, _WaveD;
-            float _DepthFade, _RippleStrength, _GlassyRipple, _BreezeScale, _ReflDistort, _SunSharpness, _WakeHeight, _SunSpec;
+            float _DepthFade, _RippleStrength, _GlassyRipple, _BreezeScale, _ReflDistort, _SunSharpness, _WakeHeight, _SunSpec, _BedClarity;
             CBUFFER_END
 
             TEXTURE2D(_FoamTex); SAMPLER(sampler_FoamTex);
@@ -504,7 +505,7 @@ Shader "SkiView/Water"
                 Light L = GetMainLight(shadowCoord);
                 float shadow = L.shadowAttenuation;
                 // body: almost black-green at depth, a little olive in the shallows
-                float3 body = lerp(_ShallowColor.rgb, _DeepColor.rgb, 1 - exp(-vdepth / _DepthFade));
+                float3 body = lerp(_ShallowColor.rgb, _DeepColor.rgb, 1 - exp(-vdepth / max(_DepthFade, 0.05)));
                 if (_SVW2On > 0.5 && _SVW2Surf > 0.5)
                 {
                     // WAVE2 S1: Beer-Lambert per channel (red dies first) between the lake's own authored shallow/deep colours,
@@ -562,7 +563,10 @@ Shader "SkiView/Water"
                     body += float3(0.020, 0.075, 0.068) * litW2 * gW2Trail * _SVW2WakeK.y * (1.0 - 0.5 * slick);
                     body *= 1.0 - 0.18 * gW2Face * _SVW2WakeK.x;   // K1: the steep outer face under the curl is a touch darker
                 }
-                float3 col = lerp(body, refl, saturate(fres * (1.0 - 0.35 * wakeBubbles) * (1.0 - 0.95 * saturate(wash * 1.6) * (1.0 - 0.7 * slick)) * (1.0 - 0.6 * chop)));
+                float reflW = saturate(fres * (1.0 - 0.35 * wakeBubbles) * (1.0 - 0.95 * saturate(wash * 1.6) * (1.0 - 0.7 * slick)) * (1.0 - 0.6 * chop));
+                // Looking down beside the ski, a full mirror of the dark bank reads as a black stripe. Keep the reflection, but let the water body show through at steep view angles.
+                reflW *= lerp(0.42, 1.0, saturate(NoV * 1.35));
+                float3 col = lerp(body, refl, reflW);
 
                 // AAA: Smith-GGX dual-scale sun glitter (capillary + swell) replacing Blinn-Phong
                 float3 H = normalize(L.direction + V);
@@ -577,7 +581,7 @@ Shader "SkiView/Water"
                 float D = (a1 * a1) / max(1e-5, 3.14159265 * d1 * d1) + 0.35 * (a2 * a2) / max(1e-5, 3.14159265 * d2 * d2);
                 float k = roughCap * 0.5; float G = 0.5 / max(1e-4, (NoL * (NoV2 * (1.0 - k) + k) + NoV2 * (NoL * (1.0 - k) + k)));
                 float Fsun = 0.02 + 0.98 * pow(1.0 - saturate(dot(V, H)), 5.0);
-                float spec = D * G * Fsun * _SunSpec * 0.45;
+                float spec = min(D * G * Fsun * _SunSpec * 0.45, 1.35);   // cap the sun disc so the lane does not blow out
                 if (_SVW2On > 0.5 && _SVW2Surf > 0.5 && _SVW2Tier > 0.5)
                 {
                     // WAVE2 S4: energy-conserving glitter (cell mask / its mean 0.25): breaks the smeared sun path into sparkles on
@@ -668,6 +672,14 @@ Shader "SkiView/Water"
                 }
 
                 float alpha = max(saturate(thick / 0.35), max(foam, wash));
+                // Lake bed: the opaque bed is already in the frame buffer, so let the blend show it instead of sampling the opaque texture.
+                // bedT = share of the pixel that is bed light: absorbed with depth, hidden by reflection, foam and churn.
+                if (_BedClarity > 0.01)
+                {
+                    float bedT = min(exp(-vdepth / _BedClarity) * (1.0 - reflW) * (1.0 - max(foam, wash)), 0.85);
+                    col = max(0.0, (col - bedT * body) / (1.0 - bedT));
+                    alpha *= 1.0 - bedT;
+                }
                 if (_SVWaterDebug > 0.5) return half4(wash, caps, slick, 1);   // capture diagnostic (SV_WATER_DEBUG=1)
                 col = MixFog(col, i.fogFactor);
                 return half4(col, alpha);

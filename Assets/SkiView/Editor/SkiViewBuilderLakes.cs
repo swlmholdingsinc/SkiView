@@ -25,7 +25,7 @@ public static partial class SkiViewBuilder
     static bool LakeReady(string id) => File.Exists(LakeDir(id) + "venue.json");
 
     [Serializable] class LakeBoat { public string deck, band, accent, livery, decal; public float accentMetallic; }
-    [Serializable] class LakeWaterC { public float[] shallow, deep, refl; }
+    [Serializable] class LakeWaterC { public float[] shallow, deep, refl; public float depthFade = 1.6f, bedClarity = 0.6f; }   // bedClarity 0 = the bed never shows
     [Serializable] class LakeMood
     {
         public string hdri; public float sunEl, sunAz, sunIntensity; public float[] sunColor; public float shadowStrength, skyExposure;
@@ -416,6 +416,7 @@ public static partial class SkiViewBuilder
         var r = g.GetComponent<MeshRenderer>(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = true;
         WaterV5(g, wm, cam);
         wm.SetColor("_ShallowColor", C3(v.lake.water.shallow)); wm.SetColor("_DeepColor", C3(v.lake.water.deep)); wm.SetColor("_ReflTint", C3(v.lake.water.refl));
+        wm.SetFloat("_DepthFade", v.lake.water.depthFade); wm.SetFloat("_BedClarity", v.lake.water.bedClarity);
         wm.SetFloat("_SunSpec", LakeIs("tallpine") ? 0.08f : (LakeIs("heronmarsh") || LakeIs("marrowind") ? 0.35f : 1f));   // lakes-bar
         EditorUtility.SetDirty(wm); AssetDatabase.SaveAssetIfDirty(wm);
         if (v.farWater) FarWater(v, root, wm);   // pass 19

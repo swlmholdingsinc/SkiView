@@ -46,7 +46,7 @@ MonoBehaviour:
     m_Value: -5
   tint:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 0
 --- !u!114 &-561985884598401455
 MonoBehaviour:
   m_ObjectHideFlags: 3

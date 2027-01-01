@@ -16,6 +16,7 @@ namespace SkiView
         [Header("Scene refs (wired by SkiViewBuilder)")]
         public BoatPath path;
         public float[] islandCentres;   // b10.5: turn-island xz pairs from venue (drop mouth / circle clearance)
+        public void EnsureIslandCentresPublic() => EnsureIslandCentres();
         void EnsureIslandCentres()
         {
             if (islandCentres != null && islandCentres.Length >= 2) return;
@@ -178,7 +179,7 @@ namespace SkiView
         /// <summary>Depth for the in-water pose: the sink before a DWS, then the DWS itself.</summary>
         float WaterDepth => mode == Mode.Sink ? SinkDepth : DwsDepth;
         bool WaterPose => mode == Mode.Sink || mode == Mode.DeepStart;
-        float DwsDepth => mode == Mode.DeepStart ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.9f, dwsDuration, actionT)) : 0f;
+        float DwsDepth => mode == Mode.DeepStart ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, dwsDuration, actionT)) : 0f;   // sit through the first tug, then rise
         bool inited;
         Vector3 skierPos, skierPrev, skierVel, boatPos, boatFwd;
         readonly Vector4[] wake = new Vector4[40];
@@ -197,7 +198,7 @@ namespace SkiView
         /// p = 1 - |lateral| / |lateral at the ball|: hold pullMidDeg125b to p = pullMidPhase125b, then ease to pullWakeDeg125b at the
         /// centreline (footage: 45-55 deg mid-pull, 30-35 deg at the wakes, video-refs/REAL-SKIER-POSE-REFS.md S2a-S3a; centre values).
         /// Never above the roll the ski already has (no re-grow, turnfix). 0 = off. Visual only (SkierSim untouched).</summary>
-        public float pullMidDeg125b = 50f, pullWakeDeg125b = 32.5f, pullMidPhase125b = 0.5f;
+        public float pullMidDeg125b = 50f, pullWakeDeg125b = 34f, pullMidPhase125b = 0.5f;   // hold 34 deg through the wakes (scenes serialize 32.5)
         /// <summary>#125 TURNWALL-B: edge change. For flipWindowS125b after the centreline the visual roll rate is flipRateDegPerS125b
         /// (220 deg/s = 3.7 deg/frame at 60 fps, inside the b9.1 4 deg/frame rule) and, while the ski is still on the old edge, the target
         /// is at least flipPushDeg125b on the new edge. Footage: the edge changes ~0.1-0.2 s after the wake (ray/120 spec :48, S4a).</summary>
@@ -234,6 +235,7 @@ namespace SkiView
             SkierSim.GateLog = m => Debug.Log("[SkiView] gates: " + m);
             if (path == null || path.Count == 0) return;
             EnsureIslandCentres();   // b10.7: scenes predate the field; load from Resources so mouth/channel math works in WebGL
+            LakeFinish216.Apply(this);
             LoadCameraPref();   // pass 17
             boatS = path.FindS(StartDir, startProgress);
             boatPos = path.Position(boatS); boatFwd = path.Tangent(boatS);
@@ -849,7 +851,7 @@ namespace SkiView
                 {
                     if (!fallPresentLatched) LatchFallPresent(sim.message);
                     // pass 11 + FALLS-211: Mixamo fall (or typed clip when assigned) + interim pose lerps by type until authored clips land
-                    float sink = Mathf.Lerp(0.05f, 1.32f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.75f, 1.9f, actionT)));
+                    float sink = Mathf.Lerp(0.05f, 1.05f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.75f, 1.9f, actionT)));   // chest-deep, not shoulder-deep
                     float pitch = 0f, roll = 0f; float t = actionT;
                     // Interim root angles (Diego placeholders — phase times from DIEGO_RIG_ANIM; degrees not in spec)
                     switch (fallPresent)
@@ -871,6 +873,13 @@ namespace SkiView
                             break;
                         default: break; // Generic: upright Mixamo fall
                     }
+                    // Vest float: once the entry is over, settle onto the back with the chest up. No leftover pitch/roll flop.
+                    if (t > 1.15f)
+                    {
+                        float settle = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.15f, 1.9f, t));
+                        pitch = Mathf.Lerp(pitch, -8f, settle);
+                        roll = Mathf.Lerp(roll, 0f, settle);
+                    }
                     skier.SetPositionAndRotation(skierPos + Vector3.down * sink, Quaternion.LookRotation(fallFace) * Quaternion.Euler(pitch, 0f, roll));
                 }
                 else if (WaterPose)
@@ -882,7 +891,9 @@ namespace SkiView
                     if (mode == Mode.Sink) { Vector3 ff = Flat(face); tb = Vector3.Slerp(ff, tb, Mathf.Clamp01(actionT / 0.8f)).normalized; }
                     float bobM = 0f;
                     if (InDropFloat) { bobM = FloatBobM(actionT); if (actionT > 0.8f) tb = FloatFacing(tb, actionT, Mathf.Clamp(simTime - lastVisT, 0f, 0.1f)); }   // James P2/P3 float
-                    skier.SetPositionAndRotation(skierPos + Vector3.down * (0.57f * dd + bobM), Quaternion.LookRotation(tb) * Quaternion.Euler(Mathf.Lerp(3f, -45f, dd), 0, 0));   // ski ~45 deg, the "cannonball"
+                    else if (mode == Mode.Sink && dd > 0.98f) bobM = 0.025f * Mathf.Sin(simTime * 2.2f);   // settled chest-deep: small float bob, head stays up
+                    // Chest-deep sit (was 0.57 m, which read as waist-deep) and a ski tip-up nearer 34 deg than the old 45 deg cannonball.
+                    skier.SetPositionAndRotation(skierPos + Vector3.down * (1.02f * dd + bobM), Quaternion.LookRotation(tb) * Quaternion.Euler(Mathf.Lerp(3f, -34f, dd), 0, 0));
                 }
                 else
                 {
@@ -925,6 +936,9 @@ namespace SkiView
                         if (Mathf.Abs(sim.pendingHalf) > 0.01f && leanT * leanRightDeg > 0f && Mathf.Abs(leanT) > Mathf.Abs(leanRightDeg)) leanT = leanRightDeg;
                     }
                     if (glide125) leanT = 0f;   // r6b7 P1 tall upright coast
+                    if (pullWakeDeg125b > 0f && pullWakeDeg125b < 34f) pullWakeDeg125b = 34f;   // scenes serialize 32.5; hold the ski edged through both wakes
+                    if (mode == Mode.Pass && !glide125 && Mathf.Abs(leanT) > 28f)
+                        leanT = Mathf.Sign(leanT) * Mathf.Min(leanCap, Mathf.Abs(leanT) + 6f);   // deeper pro lean in the carve
                     float vl = vlean > 0f ? vlean : 1f / 30f;   // #125 (Ray v1 #4): never snap; 9->50 deg used to happen in one frame
                     // TURNWALL-B: latch |lateral| at the ball (pendingHalf set) and time the edge-change window from the centreline (pendingHalf cleared)
                     float ph125b = mode == Mode.Pass && sim != null ? sim.pendingHalf : 0f;
@@ -986,6 +1000,10 @@ namespace SkiView
                     VisEdgeDeg206 = vis206 ? VisEdge206(leanRightDeg) : leanRightDeg;
                     if (vis206) rot206 = Quaternion.LookRotation(face) * Quaternion.Euler(pitch, 0, -VisEdgeDeg206);
                     skier.SetPositionAndRotation(skierPos + Vector3.up * waterLift125, rot206);
+                    // Visual only: if the pass carries him over a shallow shelf, lift the root so the ski and boots stay out of the ground.
+                    float groundY = GroundY(skierPos);
+                    if (groundY > skier.position.y - 0.06f)
+                        skier.position += Vector3.up * Mathf.Min(0.55f, groundY - skier.position.y + 0.06f);
                 }
             }
             PoseJumpSkis();
@@ -1017,6 +1035,8 @@ namespace SkiView
                 }
                 else rig.ballTau = float.NaN;
                 rig.Drive(load, mode == Mode.Jump ? Mathf.Abs(headRate) / 1.5f : Mathf.Abs(M2Om) / 2.45f, mode == Mode.Fallen, vdt, pyl, reachT, act, mode == Mode.Sink ? 0f : actionT, WaterDepth, poseBuoy, poseReach, poseLat, poseIn);
+                if ((WaterPose || mode == Mode.Fallen) && skier != null && rig.HeadY < 0.18f)
+                    skier.position += Vector3.up * (0.18f - rig.HeadY);   // chest-deep, never face-under
                 SimLog125(pyl);
                 LockJumpBoots(vdt);   // #125
                 UpdateGear125();
@@ -1194,6 +1214,32 @@ namespace SkiView
             }
             UpdateMhHeads12();   // r12-mhheads r4: AFTER UpdateFaceCamera so MH ForceLOD is not left at Athletes/Osprey maximumLODLevel clamp (Phone-M/L); re-hide / crew / rebuild; 0 B per frame
             ApplyCamBlend(snap);
+            KeepCameraOutOfTrees();
+        }
+
+        /// <summary>Pull the gameplay camera back over the water if the lens enters the shore, a bank, or a tree.</summary>
+        void KeepCameraOutOfTrees()
+        {
+            if (cam == null || camMode == CamMode.FirstPerson) return;
+            Vector3 p = cam.transform.position;
+            Vector3 open = skierPos; open.y = Mathf.Max(p.y, 1.2f);
+            bool blocked = p.y < 0.45f || GroundY(p) > -0.35f;
+            if (!blocked)
+            {
+                Vector3 toOpen = open - p;
+                float dist = toOpen.magnitude;
+                if (dist > 0.4f && Physics.SphereCast(p, 0.35f, toOpen / dist, out RaycastHit hit, Mathf.Min(dist, 8f), ~0, QueryTriggerInteraction.Ignore))
+                {
+                    string hn = hit.collider != null ? hit.collider.name : "";
+                    if (hit.collider != null && hit.collider.transform != skier && !hn.Contains("Water") && !hn.Contains("Buoy") && GroundY(hit.point) > -0.2f)
+                        blocked = true;
+                }
+            }
+            if (!blocked) return;
+            for (int i = 0; i < 10 && (p.y < 0.45f || GroundY(p) > -0.35f); i++)
+                p = Vector3.Lerp(p, open, 0.3f);
+            if (p.y < 0.45f) p.y = 0.45f;
+            cam.transform.position = p;
         }
 
         void UpdateHighChaseCamera(bool snap)

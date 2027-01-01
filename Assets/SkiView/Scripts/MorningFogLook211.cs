@@ -6,18 +6,19 @@ using UnityEngine.SceneManagement;
 namespace SkiView
 {
     /// <summary>
-    /// 211 morning fog ToD (Colin, 19 Nov 2026). Extra morning look on Cedar Bend only
-    /// (lakeId == "cedarbend"). Home Ski View and every other lake are never touched.
-    /// Cedar's authored daytime/sunset (venue + scene RenderSettings + Volume.asset) stay
-    /// the baseline; this component is OFF unless -svfogm force=1 (or on=1). It does not
-    /// auto-enable on close chase or title the way SunsetLook211 does on skiview.
+    /// 211 morning fog ToD (Colin, 19 Nov 2026): "Early morning fog", a time-of-day preset the player picks in Run Setup on
+    /// Cedar Bend (UI/SkiViewUI.TimeOfDay.cs, saved as SkiView_CedarMorning). Off by default: the lake's own daytime is the normal look.
+    /// The lakes that offer it are listed in TimeOfDayPresets; every other lake, known or not, is never touched.
+    /// The lake's own sun, ambient, fog and haze are read when the preset switches on and written back exactly when it switches off;
+    /// the skybox, reflection cube and lake Volume are never written. The change shows at once, no scene reload.
+    /// Order of precedence: -svfogm off, -svfogm on / force=1, an explicit -weather kind (it owns sun, sky and fog), the player's preset.
     ///
     /// Cheap stock URP path only: RenderSettings Exponential fog (same family as
     /// SunsetLook211) plus a runtime grade Volume. No heavy URP volumetrics, no custom
     /// fog shader, no writes to venue.json / Volume.asset / SkiViewLake_cedarbend.unity.
     /// Backdrop _HazeColor is retinted by property block (never the shared .mat).
     ///
-    /// CLI: -svfogm off | -svfogm force=1,key=1,grade=1,fog=1,den=0.002,el=11,az=113.1,sat=8,postex=0.1
+    /// CLI: -svfogm off | -svfogm on | -svfogm force=1,key=1,grade=1,fog=1,den=0.002,el=11,az=113.1,sat=8,postex=0.1
     /// Logs [MorningFog211] attached / ON / OFF.
     /// </summary>
     [DefaultExecutionOrder(10000)]
@@ -26,24 +27,32 @@ namespace SkiView
         // ---------------------------------------------------------------- tunables (ballpark; A/B from CLI / first caps)
         // Sun: venue az 113.1 already ESE (morning). Drop elev 48.3 → 11°; ~4200 K, softer than sunset 1.8 / 2700 K.
         public static float ElevDeg = 11f, SunAz = 113.1f, SunIntensity = 1.25f, ShadowStrength = 0.55f, BlendTime = 0.7f;
-        public static Color SunColor = new Color(1f, 0.78f, 0.55f).gamma;   // linear (1, 0.78, 0.55) ~ 4200 K
+        public static Color SunColor = new Color(0.90f, 0.93f, 1f).gamma;   // cool early-morning sun; the old 4200 K key put an orange cast on the whole frame
         public static Color AmbSky = new Color(0.50f, 0.58f, 0.74f);
-        public static Color AmbEquator = new Color(0.88f, 0.72f, 0.55f);     // warm horizon
+        public static Color AmbEquator = new Color(0.62f, 0.66f, 0.70f);     // cool mist horizon, not a warm sunset band
         public static Color AmbGround = new Color(0.22f, 0.24f, 0.20f);
         // Fog: cool morning mist, not sunset peach (0.85, 0.55, 0.35). Exp 0.002 ≈ 3 % at 15 m, 45 % at 300 m.
         public static Color FogColor = new Color(0.80f, 0.81f, 0.85f);
         public static float FogDensity = 0.002f;
         public static FogMode FogModeOn = FogMode.Exponential;
 
-        public static bool Enabled = false, KeyOn = true, GradeOn = true, FogOn = true, ForceOn = false;
+        public static bool Enabled = true, KeyOn = true, GradeOn = true, FogOn = true, ForceOn = false;   // Enabled = the preset is available (-svfogm off removes it); ForceOn = on whatever the player picked
         public static float GradeSaturation = 8f, GradePostExposure = 0.10f, GradeContrast = 8f;
 
         public static MorningFogLook211 Instance { get; private set; }
         public bool IsOn => active;
+
+        static int presetCache = -1;
+        /// <summary>The player's choice, saved. False (the lake's normal look) until they pick the fog.</summary>
+        public static bool PresetOn
+        {
+            get { if (presetCache < 0) presetCache = PlayerPrefs.GetInt(TimeOfDayPresets.MorningFogPref, 0) != 0 ? 1 : 0; return presetCache == 1; }
+            set { presetCache = value ? 1 : 0; PlayerPrefs.SetInt(TimeOfDayPresets.MorningFogPref, presetCache); PlayerPrefs.Save(); }
+        }
         public float Weight => w;
 
         SkiViewGame game;
-        bool active, baselineTaken;
+        bool active, baselineTaken, started;
         float w;
         Volume vol; VolumeProfile prof;
         MaterialPropertyBlock mpb; Renderer[] hazeR;
@@ -51,7 +60,9 @@ namespace SkiView
         Quaternion bSunRot; Color bSunCol; float bSunI, bSunShadow;
         AmbientMode bAmbMode; Color bSky, bEq, bGr; float bAmbI;
         bool bFog; FogMode bFogMode; Color bFogCol; float bFogDen;
-        Color[] bHaze;
+        Color[] bHaze; float[] bHazeDen; bool[] bHazeBlock;
+        // BackdropHaze has its own exp2 density. Left at the lake's clear-day value the hills (from 860 m) stay sharper than the fogged trees in front of them.
+        const float HazeDensityOn = 0.0015f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -62,11 +73,11 @@ namespace SkiView
         }
         static void OnSceneLoaded(Scene s, LoadSceneMode m) => Attach();
 
-        /// <summary>Cedar Bend only. Safe to call repeatedly. Returns null on every other lake, including home skiview.</summary>
+        /// <summary>Lakes that offer the preset only (TimeOfDayPresets). Safe to call repeatedly. Returns null on every other lake.</summary>
         public static MorningFogLook211 Attach()
         {
             var g = Object.FindFirstObjectByType<SkiViewGame>();
-            if (g == null || g.lakeId != "cedarbend") return null;
+            if (g == null || !TimeOfDayPresets.HasMorningFog(g.lakeId)) return null;
             var c = g.GetComponent<MorningFogLook211>();
             if (c == null) c = g.gameObject.AddComponent<MorningFogLook211>();
             c.hideFlags = HideFlags.DontSave;
@@ -110,17 +121,21 @@ namespace SkiView
 
         void Setup()
         {
-            Instance = this;
-            if (!baselineTaken) TakeBaseline();
+            Instance = this; presetCache = -1;
+            Debug.Log($"[MorningFog211] attached lake={game.lakeId} available={Enabled} preset={PresetOn} force={ForceOn}");
+        }
+
+        void MakeVolume()
+        {
             if (vol == null)
             {
                 prof = ScriptableObject.CreateInstance<VolumeProfile>(); prof.name = "MorningFog211Grade (runtime)";
                 var ca = prof.Add<ColorAdjustments>(true);
                 ca.saturation.Override(GradeSaturation); ca.contrast.Override(GradeContrast); ca.postExposure.Override(GradePostExposure);
-                ca.colorFilter.Override(new Color(1f, 0.98f, 0.96f));
+                ca.colorFilter.Override(Color.white);   // was warm (1, 0.98, 0.96): it worked against the cool morning sun
                 var bl = prof.Add<Bloom>(true);
                 bl.threshold.Override(1.2f); bl.intensity.Override(0.14f); bl.scatter.Override(0.65f);
-                bl.tint.Override(new Color(1f, 0.94f, 0.86f));
+                bl.tint.Override(Color.white);
                 bl.highQualityFiltering.Override(false); bl.downscale.Override(BloomDownscaleMode.Quarter); bl.maxIterations.Override(4);
                 var tm = prof.Add<Tonemapping>(true);
                 tm.mode.Override(TonemappingMode.Neutral);
@@ -128,7 +143,6 @@ namespace SkiView
                 go.transform.SetParent(transform, false);
                 vol = go.AddComponent<Volume>(); vol.isGlobal = true; vol.priority = 100f; vol.weight = 0f; vol.sharedProfile = prof;
             }
-            Debug.Log($"[MorningFog211] attached lake={game.lakeId} haze={(hazeR != null ? hazeR.Length : 0)} tonemap=Neutral enabled={Enabled}");
         }
 
         void TakeBaseline()
@@ -137,21 +151,26 @@ namespace SkiView
             if (sun != null) { bSunRot = sun.transform.rotation; bSunCol = sun.color; bSunI = sun.intensity; bSunShadow = sun.shadowStrength; }
             bAmbMode = RenderSettings.ambientMode; bSky = RenderSettings.ambientSkyColor; bEq = RenderSettings.ambientEquatorColor; bGr = RenderSettings.ambientGroundColor; bAmbI = RenderSettings.ambientIntensity;
             bFog = RenderSettings.fog; bFogMode = RenderSettings.fogMode; bFogCol = RenderSettings.fogColor; bFogDen = RenderSettings.fogDensity;
-            var hz = new System.Collections.Generic.List<Renderer>(); var hc = new System.Collections.Generic.List<Color>();
+            var hz = new System.Collections.Generic.List<Renderer>(); var hc = new System.Collections.Generic.List<Color>(); var hd = new System.Collections.Generic.List<float>(); var hp = new System.Collections.Generic.List<bool>();
+            mpb ??= new MaterialPropertyBlock();
             foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
                 var m = r.sharedMaterial;
-                if (m != null && m.HasProperty("_HazeColor")) { hz.Add(r); hc.Add(m.GetColor("_HazeColor")); }
+                if (m == null || !m.HasProperty("_HazeColor")) continue;
+                bool block = r.HasPropertyBlock(); if (block) r.GetPropertyBlock(mpb);   // another look may have set its own haze already
+                hz.Add(r); hp.Add(block);
+                hc.Add(block && mpb.HasColor("_HazeColor") ? mpb.GetColor("_HazeColor") : m.GetColor("_HazeColor"));
+                hd.Add(block && mpb.HasFloat("_FogDensity") ? mpb.GetFloat("_FogDensity") : m.HasProperty("_FogDensity") ? m.GetFloat("_FogDensity") : 0f);
             }
-            hazeR = hz.ToArray(); bHaze = hc.ToArray();
+            hazeR = hz.ToArray(); bHaze = hc.ToArray(); bHazeDen = hd.ToArray(); bHazeBlock = hp.ToArray();
             baselineTaken = true;
         }
 
         void OnDisable()
         {
-            if (!baselineTaken) return;
-            active = false; w = 0f; Apply(force: true);
             if (Instance == this) Instance = null;
+            if (!gameObject.scene.isLoaded || !baselineTaken || w <= 0f) return;   // scene going away (the next lake's RenderSettings are not ours to write), or nothing to undo
+            active = false; w = 0f; Apply();
         }
 
         void OnDestroy()
@@ -160,12 +179,7 @@ namespace SkiView
             if (prof != null) Object.DestroyImmediate(prof);
         }
 
-        string Reason()
-        {
-            if (!Enabled) return null;
-            if (ForceOn) return "force";
-            return null;   // extra ToD only — never auto-on (would change Cedar daytime)
-        }
+        string Reason() => TimeOfDayPresets.MorningFogReason(Enabled, ForceOn, SkiViewWeather.ExplicitKindActive, PresetOn);
 
         void LateUpdate()
         {
@@ -175,23 +189,17 @@ namespace SkiView
             if (want != active)
             {
                 active = want;
+                if (want && w <= 0f) { TakeBaseline(); MakeVolume(); }   // read now, not at load, so switching off gives back exactly what was showing
                 Debug.Log($"[MorningFog211] {(active ? "ON" : "OFF")} reason={(why ?? "off")} t={Time.time:0.00}");
             }
             float dt = Time.unscaledDeltaTime;
             float target = active ? 1f : 0f;
             float nw = Mathf.MoveTowards(w, target, dt / Mathf.Max(0.01f, BlendTime));
-            if (nw != w || active) { w = nw; Apply(force: false); }
+            if (!started) { started = true; nw = target; }   // the lake opens in the chosen look, no blend on the first frame
+            if (nw != w || active) { w = nw; Apply(); }
         }
 
-        public void Snap(bool on)
-        {
-            if (!baselineTaken) TakeBaseline();
-            Enabled = on; ForceOn = on; active = on; w = on ? 1f : 0f;
-            Debug.Log($"[MorningFog211] {(on ? "ON" : "OFF")} reason=snap");
-            Apply(force: true);
-        }
-
-        void Apply(bool force)
+        void Apply()
         {
             var sun = RenderSettings.sun;
             float k = KeyOn ? w : 0f;
@@ -224,11 +232,11 @@ namespace SkiView
                 for (int i = 0; i < hazeR.Length; i++)
                 {
                     if (hazeR[i] == null) continue;
-                    if (f <= 0f) { hazeR[i].SetPropertyBlock(null); continue; }
-                    mpb ??= new MaterialPropertyBlock(); hazeR[i].GetPropertyBlock(mpb); mpb.SetColor("_HazeColor", Color.Lerp(bHaze[i], FogColor, f)); hazeR[i].SetPropertyBlock(mpb);
+                    if (f <= 0f && !bHazeBlock[i]) { hazeR[i].SetPropertyBlock(null); continue; }
+                    mpb ??= new MaterialPropertyBlock(); hazeR[i].GetPropertyBlock(mpb); mpb.SetColor("_HazeColor", Color.Lerp(bHaze[i], FogColor, f)); if (bHazeDen[i] > 0f) mpb.SetFloat("_FogDensity", Mathf.Lerp(bHazeDen[i], Mathf.Max(bHazeDen[i], HazeDensityOn), f)); hazeR[i].SetPropertyBlock(mpb);
                 }
 
-            if (vol != null) vol.weight = GradeOn ? w : 0f;
+            if (vol != null) { vol.weight = GradeOn ? w : 0f; vol.enabled = vol.weight > 0f; }
         }
     }
 }

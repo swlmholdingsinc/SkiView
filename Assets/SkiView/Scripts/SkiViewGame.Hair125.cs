@@ -45,7 +45,7 @@ namespace SkiView
                 if (clip) { m.SetFloat("_AlphaClip", 1f); m.SetFloat("_Cutoff", 0.35f); m.EnableKeyword("_ALPHATEST_ON"); m.SetFloat("_Cull", 0f); m.renderQueue = 2450; } else { if (m.HasProperty("_AlphaClip")) m.SetFloat("_AlphaClip", 0f); if (m.HasProperty("_Cutoff")) m.SetFloat("_Cutoff", 0f); m.DisableKeyword("_ALPHATEST_ON"); m.renderQueue = 2000; }
                 return m;
             }
-            var mCap = Mat("M_SkiView_HairCap", Color.white, 0.30f, false, forceLit: true);   // lookfix2/Holly v2: URP Lit Cap + white _BaseColor (atlas near-black); MaskMS.A ~0.22-0.35
+            var mCap = Mat("M_SkiView_HairCap", Color.white, 0.52f, false, forceLit: true);   // wetter cap: 0.30 read as a dry flat shell; cards still carry the strand silhouette
             var mCards = Mat("M_SkiView_HairCards", Color.white, 0.6f, true);
             { // r6b6b: cards need the legacy alpha-cut strand sheet (full-bleed alpha=1 turned them into opaque slabs shadowing the cap)
               var legacy = Resources.Load<Texture2D>("Hair125/T_HairCards_Alpha_1k"); if (legacy == null) legacy = Resources.Load<Texture2D>("Hair125/T_SkiView_HeadHair_BaseColorAlpha_1k"); /* r6b7: neutral feathered strand atlas, zero skin islands */ var legacyN = Resources.Load<Texture2D>("Hair125/T_SkiView_HeadHair_Normal_1k");

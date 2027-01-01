@@ -174,6 +174,7 @@ namespace SkiView
                 {
                     SetC(inst, "_DeepColor", look.deep); SetC(inst, "_ShallowColor", look.shallow); SetC(inst, "_ReflTint", look.reflTint);
                     SetF(inst, "_DepthFade", look.depthFade); SetF(inst, "_SunSharpness", look.sunSharp);
+                    if (inst.HasProperty("_BedClarity")) inst.SetFloat("_BedClarity", lake == SkiViewNewLakesTable.Nightfire ? 0.25f : 0.7f);
                     SetF(inst, "_RippleStrength", look.ripple); SetF(inst, "_GlassyRipple", look.glassyRipple);
                     if (inst.HasProperty("_ReflDistort")) inst.SetFloat("_ReflDistort", mat.GetFloat("_ReflDistort") * look.reflDistortMul);
                     foreach (var w in WaveProps) if (inst.HasProperty(w)) { var v = mat.GetVector(w); v.z *= look.waveMul; inst.SetVector(w, v); }

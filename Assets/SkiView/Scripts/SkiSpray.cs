@@ -212,17 +212,25 @@ namespace SkiView
                 var sm = sheet.main;
                 sm.maxParticles = Mathf.Max(sm.maxParticles, 4800);
                 sm.startLifetime = new ParticleSystem.MinMaxCurve(0.68f, 1.06f);
-                sm.startSize = new ParticleSystem.MinMaxCurve(0.082f, 0.245f);
-                sm.startColor = new Color(0.97f, 0.99f, 1f, 0.62f);
-                sm.gravityModifier = 1.02f;
+                sm.startSize = new ParticleSystem.MinMaxCurve(0.028f, 0.078f);   // droplets, not a stretched sheet
+                sm.startColor = new Color(0.97f, 0.99f, 1f, 0.72f);
+                sm.gravityModifier = 1.08f;
                 var slv = sheet.limitVelocityOverLifetime;
                 slv.enabled = false;
+                var noise = sheet.noise;
+                noise.enabled = true;
+                noise.strength = 0.42f;
+                noise.frequency = 0.55f;
+                noise.scrollSpeed = 0.35f;
+                noise.damping = true;
+                noise.octaveCount = 2;
                 var sr = sheet.GetComponent<ParticleSystemRenderer>();
                 if (sr != null)
                 {
-                    sr.renderMode = ParticleSystemRenderMode.Stretch;
-                    sr.velocityScale = 0.066f;
-                    sr.lengthScale = 1.92f;
+                    sr.renderMode = ParticleSystemRenderMode.Billboard;
+                    sr.velocityScale = 0f;
+                    sr.lengthScale = 1f;
+                    sr.maxParticleSize = 0.08f;
                 }
             }
             if (rooster != null)
@@ -479,7 +487,7 @@ namespace SkiView
             ssh.shapeType = ParticleSystemShapeType.Box;
             ssh.scale = sheetFix ? new Vector3(1.18f, 0.04f, 0.05f) : new Vector3(0.05f, 0.04f, 1.18f);
             ssh.rotation = sheetFix ? Vector3.zero : new Vector3(0f, Vector3.SignedAngle(sheetDir, skiFwd, up), 0f);
-            ssh.randomDirectionAmount = sheetFix ? 0f : 0.065f;
+            ssh.randomDirectionAmount = sheetFix ? 0.18f : 0.065f;   // fan the droplets into a curved curtain off the rail
             var sem = sheet.emission;
             sem.rateOverTime = 6200f * Mathf.Min(sheetAmt, 2.25f) * SkiViewQuality.Spray;
 
