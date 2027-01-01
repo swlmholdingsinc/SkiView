@@ -106,6 +106,7 @@ namespace SkiView
         // pass 11: deep-water start + fall sequence (Mixamo batch 3). actionT = seconds into the current fall / start;
         // throttle scales the boat speed (it idles back after a fall and accelerates through the start)
         float actionT, throttle = 1f;
+        float dwsUpT = 9f;   // seconds since the deep-water start finished; Turn holds the stance upright until this passes 0.9
         public float dwsDuration = 3.2f, fallDuration = 3.4f;
         public float ActionT => actionT;
         Vector3 fallFace = Vector3.forward;
@@ -428,6 +429,7 @@ namespace SkiView
             simTime += dt;
             SkiViewEvents.Tick(simTime);   // SkiViewEvents (observe-only): step counter + event time stamp
             bannerT -= dt; coachT -= dt;
+            if (mode == Mode.Turn) dwsUpT += dt;
             // throttle: idles back after a fall, ramps up through the deep-water start
             if (mode == Mode.DeepStart) throttle = Mathf.Lerp(dwsFrom, 1f, Mathf.SmoothStep(0f, 1f, actionT / dwsDuration));
             else if (mode == Mode.Sink) throttle = Mathf.Lerp(throttle, sinkIdleThrottle, 1f - Mathf.Exp(-dt / 0.55f));   // off the throttle
@@ -515,7 +517,7 @@ namespace SkiView
                 if (actionT >= dwsDuration) {
                     if (SkiViewClinic.Active && SkiViewClinic.ActiveLessonId == "deep_water_start")
                         SkiViewClinic.NotifyDeepStartOutcome(this, true);
-                    mode = Mode.Turn; banner = "UP! · NEXT PASS AFTER THE TURN"; bannerT = 2f; }
+                    mode = Mode.Turn; dwsUpT = 0f; leanRightDeg = 0f; waterLift125 = 0f; rollLimit = 70f; banner = "UP! · NEXT PASS AFTER THE TURN"; bannerT = 2f; }
             }
             else if (mode == Mode.Jump) JumpStep(dt);
             else if (mode == Mode.Trick) { sim.theta = Mathf.Clamp(sim.theta - dpsi, -1.5f, 1.5f); TrickStep(dt); }
@@ -584,7 +586,7 @@ namespace SkiView
                     if (rig != null) rig.RestoreSkiAfterFall();
                     sim.Recover(); floatPos = skierPos; floatPos.y = 0f;
                     { Vector3 vec = floatPos - Pylon(); vec.y = 0f; Vector3 rr = Vector3.Cross(Vector3.up, boatFwd); sim.theta = Mathf.Clamp(Mathf.Atan2(-Vector3.Dot(vec, rr), Vector3.Dot(vec, -boatFwd)), -1.0f, 1.0f); sim.omega = 0f; }
-                    mode = Mode.DeepStart; dwsFrom = 0.25f; actionT = 0f; dwsPatchDone = false; PlaceSkier(); dwsBlendT = 0f; DwsBlend(1e-4f); skierPrev = skierPos; banner = "DEEP-WATER START"; bannerT = 2f; }
+                    mode = Mode.DeepStart; dwsFrom = 0.25f; actionT = 0f; dwsPatchDone = false; leanRightDeg = 0f; waterLift125 = 0f; rollLimit = 70f; PlaceSkier(); dwsBlendT = 0f; DwsBlend(1e-4f); skierPrev = skierPos; banner = "DEEP-WATER START"; bannerT = 2f; }
             }
 
             // rope shortening while the boat is slow in the turn (1.5 s reel-in)
@@ -993,11 +995,18 @@ namespace SkiView
                     poseLean125 = leanT;
                     if (rig != null && !visHold)
                     {
-                        float short125 = 0.03f - rig.WaterClearance;
-                        if (short125 > 0f) waterLift125 = Mathf.Min(0.40f, waterLift125 + Mathf.Min(short125, 1.5f * Mathf.Max(vlean, 0.016f)));   // P1a: rise <= 1.5 m/s, no one-frame root pop
+                        float short125 = 0.04f - rig.WaterClearance;
+                        // A deep carve drops the hip through the surface. Lift the root first; ease the lean only if the lift is already at its cap.
+                        if (short125 > 0f) waterLift125 = Mathf.Min(0.85f, waterLift125 + Mathf.Min(short125, 2.2f * Mathf.Max(vlean, 0.016f)));
                         else waterLift125 = Mathf.MoveTowards(waterLift125, 0f, 0.50f * Mathf.Max(vlean, 0.016f));
-                        rollLimit = Mathf.MoveTowards(rollLimit, maxLeanDeg, 30f * Mathf.Max(vlean, 0.016f));
+                        if (short125 > 0.02f && waterLift125 >= 0.84f)
+                            rollLimit = Mathf.MoveTowards(rollLimit, 32f, 50f * Mathf.Max(vlean, 0.016f));
+                        else
+                            rollLimit = Mathf.MoveTowards(rollLimit, maxLeanDeg, 30f * Mathf.Max(vlean, 0.016f));
                     }
+                    // 57 deg of root roll laid the shorts on the reflection even with the hip bone clear. Hold a deep carve that stays readable above the water.
+                    if (mode == Mode.Pass && Mathf.Abs(leanRightDeg) > 46f) leanRightDeg = Mathf.Sign(leanRightDeg) * 46f;
+                    if (mode == Mode.Turn && dwsUpT < 0.9f) leanRightDeg = 0f;
                     float roll = -leanRightDeg;   // positive Euler z tips the body to the skier's left
                     float pitch = rig != null ? 3f : -12f; // rig: slight tip-up (the stance IK handles hips/shoulders)
                     bool vis206 = mode == Mode.Pass && !jumpMode && !trickMode;   // POSE-206: slalom pass only
@@ -1005,7 +1014,8 @@ namespace SkiView
                     sprayUp206 = rot206 * Vector3.up; sprayUpSet206 = vis206;
                     VisEdgeDeg206 = vis206 ? VisEdge206(leanRightDeg) : leanRightDeg;
                     if (vis206) rot206 = Quaternion.LookRotation(face) * Quaternion.Euler(pitch, 0, -VisEdgeDeg206);
-                    skier.SetPositionAndRotation(skierPos + Vector3.up * waterLift125, rot206);
+                    float carveLift = mode == Mode.Pass && Mathf.Abs(leanRightDeg) > 38f ? 0.14f : 0f;
+                    skier.SetPositionAndRotation(skierPos + Vector3.up * (waterLift125 + carveLift), rot206);
                     // Visual only: if the pass carries him over a shallow shelf, lift the root so the ski and boots stay out of the ground.
                     float groundY = GroundY(skierPos);
                     if (groundY > skier.position.y - 0.06f)
@@ -1047,9 +1057,19 @@ namespace SkiView
                     skiFloatDir = Vector3.zero;
                     if (rig != null) rig.RestoreSkiAfterFall();
                 }
+                KeepSkiOnWaterDuringStart();
                 if ((WaterPose || mode == Mode.Fallen) && skier != null && rig.HeadY < 0.24f)
                     skier.position += Vector3.up * (0.24f - rig.HeadY);   // rig rides the skier root; do not lift it twice
                 RefreshSkierSkin();
+                if (mode == Mode.Pass && skier != null && rig != null && rig.animator != null)
+                {
+                    Transform hips = rig.animator.GetBoneTransform(HumanBodyBones.Hips);
+                    Transform chest = rig.animator.GetBoneTransform(HumanBodyBones.Chest);
+                    float low = 9f;
+                    if (hips != null) low = Mathf.Min(low, hips.position.y);
+                    if (chest != null) low = Mathf.Min(low, chest.position.y);
+                    if (low < 0.20f) skier.position += Vector3.up * (0.20f - low);
+                }
                 if (rig != null) rig.RemeasureClearance();
                 SimLog125(pyl);
                 LockJumpBoots(vdt);   // #125
@@ -1202,6 +1222,24 @@ namespace SkiView
         }
 
         /// <summary>After the fall entry, lay the skier on the vest: spine along the water, face to the sky, chest clear.</summary>
+        /// <summary>Deep-water start sinks the root. The ski stays on the surface with the tip up until he is planing.</summary>
+        void KeepSkiOnWaterDuringStart()
+        {
+            bool settleTurn = mode == Mode.Turn && dwsUpT < 0.9f;
+            if ((!WaterPose && !settleTurn) || ski == null || skier == null) return;
+            float dd = WaterDepth;
+            if (dd < 0.08f)
+            {
+                if (ski.position.y < 0.02f) { Vector3 q = ski.position; q.y = 0.02f; ski.position = q; }
+                return;
+            }
+            Vector3 fwd = Flat(skier.forward);
+            if (fwd.sqrMagnitude < 0.2f) fwd = Flat(boatFwd);
+            Vector3 p = ski.position;
+            p.y = 0.03f;
+            ski.SetPositionAndRotation(p, Quaternion.LookRotation(fwd) * Quaternion.Euler(-Mathf.Lerp(8f, 36f, dd), 0f, 0f));
+        }
+
         void SettleVestFloat()
         {
             if (skier == null || rig == null || rig.animator == null) return;
@@ -1533,6 +1571,8 @@ namespace SkiView
         public float SprayEdge { get; private set; }
         public SkiSpray Spray125 => spray;   // #125 TURNWALL: SkiAudio reads WallW125 / subscribes to the wall events (Sol)
         public float SkierDepth => mode == Mode.Sink || mode == Mode.DeepStart ? WaterDepth : 0f;
+        public float VisLeanDbg => leanRightDeg;
+        public float WaterLiftDbg => waterLift125;
         public int SkipCount { get; private set; }
         [Header("Audio (pass 18)")] public AudioClip ambientClip;   // per-lake baked ambient bed (lives in the lake's pack)
         public Vector3 BoatFwd => boatFwd;

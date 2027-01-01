@@ -256,8 +256,8 @@ namespace SkiView
                 var mm = mist.main;
                 mm.maxParticles = Mathf.Max(mm.maxParticles, 1400);
                 mm.startLifetime = new ParticleSystem.MinMaxCurve(0.85f, 1.38f);
-                mm.startSize = new ParticleSystem.MinMaxCurve(0.20f, 0.46f);
-                mm.startColor = new Color(0.97f, 0.99f, 1f, 0.14f);
+                mm.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);   // haze between droplets, not cotton puffs
+                mm.startColor = new Color(0.97f, 0.99f, 1f, 0.10f);
                 var mlv = mist.limitVelocityOverLifetime;
                 mlv.enabled = false;
                 // COLIN-J9 SMOKE PLUME (Blake D-210m3-03, rel-close-15off f293/f641): the scene-baked mist has gravityModifier 0.05 and a
@@ -270,7 +270,7 @@ namespace SkiView
                 msol.enabled = true;
                 msol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.8f, 1f, 1.8f));
                 var mr = mist.GetComponent<ParticleSystemRenderer>();
-                if (mr != null) mr.maxParticleSize = 0.25f;
+                if (mr != null) mr.maxParticleSize = 0.08f;
             }
         }
 

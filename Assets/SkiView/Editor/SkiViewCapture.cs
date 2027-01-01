@@ -734,6 +734,7 @@ public static partial class SkiViewCapture
         guard = 0;
         while (!(game.mode == SkiViewGame.Mode.Pass && Mathf.Abs(game.sim.Lateral) > 10.6f && Mathf.Abs(game.sim.omega) < 0.9f) && guard++ < 8000) game.SimulateFor(1f / 60f);
         for (int i = 0; i < 12; i++) game.SimulateFor(1f / 60f);   // into the turn (peak heading rate)
+        Debug.Log($"[SkiView] carvedbg lean={game.VisLeanDbg} lift={game.WaterLiftDbg} clear={(game.rig != null ? game.rig.WaterClearance : -9f):0.00} skierY={game.skier.position.y:0.00} hipY={(game.rig != null && game.rig.animator != null && game.rig.animator.GetBoneTransform(HumanBodyBones.Hips) != null ? game.rig.animator.GetBoneTransform(HumanBodyBones.Hips).position.y : -9f):0.00}");
         At("rider_carve_buoy", new Vector3(1.8f, 1.0f, 5.5f), new Vector3(0, 0.6f, 0));
         for (int i = 0; i < 21; i++) game.SimulateFor(1f / 60f);
         At("rider_carve_exit", new Vector3(-1.8f, 1.1f, 5.5f), new Vector3(0, 0.6f, 0));
@@ -760,6 +761,16 @@ public static partial class SkiViewCapture
             Transform chest = anim != null ? anim.GetBoneTransform(HumanBodyBones.Chest) : null;
             Transform lFoot = anim != null ? anim.GetBoneTransform(HumanBodyBones.LeftFoot) : null;
             Transform rFoot = anim != null ? anim.GetBoneTransform(HumanBodyBones.RightFoot) : null;
+            if (n.StartsWith("dws_"))
+            {
+                foreach (var r in game.skier.GetComponentsInChildren<Renderer>(false))
+                {
+                    if (r == null || !r.enabled) continue;
+                    if (r.bounds.max.y < 0.55f) continue;
+                    if ((r.bounds.center - game.skier.position).sqrMagnitude > 9f) continue;
+                    Debug.Log($"[SkiView] dwsrend {n} {r.name} c={r.bounds.center.ToString("F2")} maxY={r.bounds.max.y:0.00}");
+                }
+            }
             string skin = "-";
             if (game.skier != null)
             {
