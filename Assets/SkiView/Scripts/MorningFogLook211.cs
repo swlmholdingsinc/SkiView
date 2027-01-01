@@ -6,11 +6,11 @@ using UnityEngine.SceneManagement;
 namespace SkiView
 {
     /// <summary>
-    /// 211 morning fog ToD (Colin, 19 Nov 2026). Extra morning look on Cedar Bend only
+    /// 211 morning fog ToD (Colin, 19 Nov 2026). Cedar Bend's normal look: a foggy early morning
     /// (lakeId == "cedarbend"). Home Ski View and every other lake are never touched.
-    /// Cedar's authored daytime/sunset (venue + scene RenderSettings + Volume.asset) stay
-    /// the baseline; this component is OFF unless -svfogm force=1 (or on=1). It does not
-    /// auto-enable on close chase or title the way SunsetLook211 does on skiview.
+    /// Cedar's authored daytime (venue + scene RenderSettings + Volume.asset) is the baseline this blends from;
+    /// -svfogm off shows it. SkiViewWeather's default on Cedar Bend writes water only, so the two do not overlap;
+    /// an explicit -weather kind owns sun, sky and fog, so this stands down for it unless -svfogm force=1.
     ///
     /// Cheap stock URP path only: RenderSettings Exponential fog (same family as
     /// SunsetLook211) plus a runtime grade Volume. No heavy URP volumetrics, no custom
@@ -51,7 +51,9 @@ namespace SkiView
         Quaternion bSunRot; Color bSunCol; float bSunI, bSunShadow;
         AmbientMode bAmbMode; Color bSky, bEq, bGr; float bAmbI;
         bool bFog; FogMode bFogMode; Color bFogCol; float bFogDen;
-        Color[] bHaze;
+        Color[] bHaze; float[] bHazeDen;
+        // BackdropHaze has its own exp2 density. Left at the lake's clear-day value the hills (from 860 m) stay sharper than the fogged trees in front of them.
+        const float HazeDensityOn = 0.0015f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -117,10 +119,10 @@ namespace SkiView
                 prof = ScriptableObject.CreateInstance<VolumeProfile>(); prof.name = "MorningFog211Grade (runtime)";
                 var ca = prof.Add<ColorAdjustments>(true);
                 ca.saturation.Override(GradeSaturation); ca.contrast.Override(GradeContrast); ca.postExposure.Override(GradePostExposure);
-                ca.colorFilter.Override(new Color(1f, 0.98f, 0.96f));
+                ca.colorFilter.Override(Color.white);   // was warm (1, 0.98, 0.96): it worked against the cool morning sun
                 var bl = prof.Add<Bloom>(true);
                 bl.threshold.Override(1.2f); bl.intensity.Override(0.14f); bl.scatter.Override(0.65f);
-                bl.tint.Override(new Color(1f, 0.94f, 0.86f));
+                bl.tint.Override(Color.white);
                 bl.highQualityFiltering.Override(false); bl.downscale.Override(BloomDownscaleMode.Quarter); bl.maxIterations.Override(4);
                 var tm = prof.Add<Tonemapping>(true);
                 tm.mode.Override(TonemappingMode.Neutral);
@@ -137,21 +139,21 @@ namespace SkiView
             if (sun != null) { bSunRot = sun.transform.rotation; bSunCol = sun.color; bSunI = sun.intensity; bSunShadow = sun.shadowStrength; }
             bAmbMode = RenderSettings.ambientMode; bSky = RenderSettings.ambientSkyColor; bEq = RenderSettings.ambientEquatorColor; bGr = RenderSettings.ambientGroundColor; bAmbI = RenderSettings.ambientIntensity;
             bFog = RenderSettings.fog; bFogMode = RenderSettings.fogMode; bFogCol = RenderSettings.fogColor; bFogDen = RenderSettings.fogDensity;
-            var hz = new System.Collections.Generic.List<Renderer>(); var hc = new System.Collections.Generic.List<Color>();
+            var hz = new System.Collections.Generic.List<Renderer>(); var hc = new System.Collections.Generic.List<Color>(); var hd = new System.Collections.Generic.List<float>();
             foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
                 var m = r.sharedMaterial;
-                if (m != null && m.HasProperty("_HazeColor")) { hz.Add(r); hc.Add(m.GetColor("_HazeColor")); }
+                if (m != null && m.HasProperty("_HazeColor")) { hz.Add(r); hc.Add(m.GetColor("_HazeColor")); hd.Add(m.HasProperty("_FogDensity") ? m.GetFloat("_FogDensity") : 0f); }
             }
-            hazeR = hz.ToArray(); bHaze = hc.ToArray();
+            hazeR = hz.ToArray(); bHaze = hc.ToArray(); bHazeDen = hd.ToArray();
             baselineTaken = true;
         }
 
         void OnDisable()
         {
-            if (!baselineTaken) return;
-            active = false; w = 0f; Apply(force: true);
             if (Instance == this) Instance = null;
+            if (!baselineTaken || (!active && w <= 0f)) return;   // never ran: do not overwrite another writer with the baseline
+            active = false; w = 0f; Apply(force: true);
         }
 
         void OnDestroy()
@@ -164,6 +166,7 @@ namespace SkiView
         {
             if (!Enabled) return null;
             if (ForceOn) return "force";
+            if (SkiViewWeather.ExplicitKindActive) return null;
             return "cedar-morning";   // one foggy early-morning lake
         }
 
@@ -225,7 +228,7 @@ namespace SkiView
                 {
                     if (hazeR[i] == null) continue;
                     if (f <= 0f) { hazeR[i].SetPropertyBlock(null); continue; }
-                    mpb ??= new MaterialPropertyBlock(); hazeR[i].GetPropertyBlock(mpb); mpb.SetColor("_HazeColor", Color.Lerp(bHaze[i], FogColor, f)); hazeR[i].SetPropertyBlock(mpb);
+                    mpb ??= new MaterialPropertyBlock(); hazeR[i].GetPropertyBlock(mpb); mpb.SetColor("_HazeColor", Color.Lerp(bHaze[i], FogColor, f)); if (bHazeDen[i] > 0f) mpb.SetFloat("_FogDensity", Mathf.Lerp(bHazeDen[i], Mathf.Max(bHazeDen[i], HazeDensityOn), f)); hazeR[i].SetPropertyBlock(mpb);
                 }
 
             if (vol != null) vol.weight = GradeOn ? w : 0f;

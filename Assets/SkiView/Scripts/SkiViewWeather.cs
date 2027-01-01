@@ -107,6 +107,8 @@ namespace SkiView
         /// loadable. Otherwise the lake stays exactly as baked (no sun/fog/ambient/volume write, a warning is logged), because a new sun and fog under the authored sky cube is a lighting/sky mismatch.
         /// Explicit specs keep the r1.2 behaviour (apply, warn, leave _Rotation authored). Set false to ship the default even without the cubes. Presentation only.</summary>
         public static readonly bool TierDefaultNeedsCubes = true;
+        /// <summary>An explicit -weather / SV_WEATHER kind is on and owns sun, sky and fog (not the water-only tier default).</summary>
+        public static bool ExplicitKindActive { get { Parse(); return Enabled && explicitKind; } }
         static bool explicitKind;   // true once -weather / SV_WEATHER named a kind (then the state is not "tier default only")
         public static class TierDefaults
         {
