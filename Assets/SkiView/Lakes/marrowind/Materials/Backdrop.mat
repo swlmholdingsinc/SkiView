@@ -34,7 +34,7 @@ Material:
     - _Light: 1
     m_Colors:
     - _BaseColor: {r: 0.36, g: 0.42, b: 0.32, a: 1}
-    - _HazeColor: {r: 0.83, g: 0.77, b: 0.7, a: 1}
+    - _HazeColor: {r: 0.78, g: 0.78, b: 0.76, a: 1}
     - _SunDir: {r: 0.9181597, g: 0.17364818, b: 0.3561307, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

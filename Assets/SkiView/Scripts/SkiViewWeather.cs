@@ -620,7 +620,9 @@ namespace SkiView
             skyTint = new Vector3(0.5f, 0.5f, 0.5f)   // skyTint absent in every locked venue.json; LakeSky neutral
         };
 
-        // Locked 2026-12-03 ~10:20 PM CT from fold-in Assets/SkiView/Lakes/<id>/venue.json lake.mood. md5 per file.
+        // Copied from Assets/SkiView/Lakes/<id>/venue.json lake.mood; the trailing hash is the md5 of that file on 2026-12-03 where it still applies.
+        // This table is used only by an explicit -weather / SV_WEATHER. A lake's normal look is its scene RenderSettings + Sun, its Volume.asset and
+        // venue.json: change those first, then mirror them here (heronmarsh, marrowind and tallpine were re-synced Jan 2027).
         // Spec §8 rounded numbers were stale vs this tree (cedarbend/heronmarsh/marrowind/tallpine). File wins.
         // foliageRim is not a §3 write. Generated/venue.json (skiview) has no mood.
         static readonly Dictionary<string, Mood> Moods = new Dictionary<string, Mood>
@@ -632,15 +634,15 @@ namespace SkiView
             { "harrowpond", M("harrowpond", "kloofendal_48d_partly_cloudy_puresky_2k.hdr", 41.5f, 97.0f, 1.3f, V(1.0f, 0.97f, 0.9f), 0.78f, 1.0f,
                 V(0.56f, 0.64f, 0.8f), V(0.6f, 0.64f, 0.58f), V(0.26f, 0.28f, 0.2f), V(0.76f, 0.82f, 0.9f), 0.00055f, 0.05f, 9.0f, 4.0f, 3.0f, 0.0f) },              // 8574fe15
             { "heronmarsh", M("heronmarsh", "rosendal_park_sunset_puresky_2k.hdr", 10.0f, 290.8f, 1.15f, V(1.0f, 0.82f, 0.64f), 0.7f, 0.95f,
-                V(0.52f, 0.58f, 0.66f), V(0.58f, 0.56f, 0.50f), V(0.24f, 0.22f, 0.14f), V(0.76f, 0.78f, 0.76f), 0.0008f, 0.05f, 9.0f, -2.0f, 3.0f, 0.0f) },          // bb33e012; temperature 10 -> 3 so the sunset stays on the horizon, not a yellow wash
+                V(0.52f, 0.58f, 0.66f), V(0.58f, 0.56f, 0.50f), V(0.24f, 0.22f, 0.14f), V(0.76f, 0.78f, 0.76f), 0.0008f, 0.05f, 9.0f, -2.0f, 3.0f, 0.0f) },
             { "marrowind", M("marrowind", "rosendal_park_sunset_puresky_2k.hdr", 10.0f, 68.8f, 1.2f, V(1.0f, 0.82f, 0.64f), 0.68f, 0.95f,
-                V(0.5f, 0.56f, 0.7f), V(0.64f, 0.60f, 0.54f), V(0.24f, 0.22f, 0.16f), V(0.78f, 0.78f, 0.76f), 0.00045f, 0.05f, 9.0f, 0.0f, 2.0f, 0.0f) },                // 758d2520; temperature 8 -> 2
+                V(0.5f, 0.56f, 0.7f), V(0.64f, 0.60f, 0.54f), V(0.24f, 0.22f, 0.16f), V(0.78f, 0.78f, 0.76f), 0.00045f, 0.05f, 9.0f, 0.0f, 2.0f, 0.0f) },
             { "saguaro", M("saguaro", "syferfontein_18d_clear_puresky.hdr", 22.3f, 78.0f, 1.4f, V(1.0f, 0.93f, 0.82f), 0.85f, 1.0f,
                 V(0.55f, 0.66f, 0.86f), V(0.74f, 0.68f, 0.58f), V(0.36f, 0.3f, 0.24f), V(0.82f, 0.84f, 0.88f), 0.0003f, 0.0f, 9.0f, 2.0f, 4.0f, 0.0f) },              // fd29268b
             { "saltwhite", M("saltwhite", "syferfontein_18d_clear_puresky.hdr", 21.8f, 75.8f, 1.35f, V(1.0f, 0.94f, 0.84f), 0.82f, 1.0f,
                 V(0.52f, 0.62f, 0.8f), V(0.62f, 0.64f, 0.62f), V(0.4f, 0.38f, 0.3f), V(0.8f, 0.86f, 0.92f), 0.0004f, -0.05f, 9.0f, 2.0f, 3.0f, 0.0f) },               // 62c0dfbe
-            { "tallpine", M("tallpine", "rosendal_park_sunset_puresky_2k.hdr", 14.0f, 287.7f, 1.25f, V(1.0f, 0.74f, 0.48f), 0.68f, 0.92f,
-                V(0.62f, 0.7f, 0.88f), V(0.68f, 0.56f, 0.46f), V(0.3f, 0.28f, 0.22f), V(0.86f, 0.8f, 0.72f), 0.00034f, 0.08f, 9.0f, -8.0f, -5.0f, 1.0f) },            // 04c57168
+            { "tallpine", M("tallpine", "rosendal_park_sunset_puresky_2k.hdr", 14.0f, 287.7f, 1.25f, V(1.0f, 0.80f, 0.60f), 0.68f, 0.92f,
+                V(0.62f, 0.7f, 0.88f), V(0.64f, 0.57f, 0.50f), V(0.3f, 0.28f, 0.22f), V(0.82f, 0.80f, 0.76f), 0.00034f, 0.08f, 9.0f, -8.0f, -5.0f, 0.0f) },
             { "villaserena", M("villaserena", "syferfontein_18d_clear_puresky.hdr", 38.0f, 130.8f, 1.45f, V(1.0f, 0.955f, 0.89f), 0.82f, 1.05f,
                 V(0.62f, 0.7f, 0.84f), V(0.6f, 0.66f, 0.74f), V(0.36f, 0.38f, 0.28f), V(0.74f, 0.83f, 0.92f), 0.0005f, 0.0f, 10.0f, 4.0f, 4.0f, 0.0f) },              // f1e29674
         };

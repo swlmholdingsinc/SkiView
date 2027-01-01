@@ -220,16 +220,16 @@ elif LID in ('villaserena', 'tallpine', 'heronmarsh'):
     elif LID == 'tallpine':
         # pass 19 Tall Pine look: less murky (clearer, bluer water, thinner haze), warmer golden-hour grade, brighter ambient
         WATER = dict(shallow=[0.24, 0.33, 0.38], deep=[0.045, 0.070, 0.085], refl=[0.97, 0.98, 1.0])     # #657b87 golden-hour glass, lifted
-        MOOD = dict(hdri='rosendal_park_sunset_puresky_2k.hdr', sunEl=12.6, sunAz=287.7, sunIntensity=1.45, sunColor=[1.0, 0.78, 0.52],
-                    shadowStrength=0.52, skyExposure=1.05, ambientSky=[0.80, 0.86, 0.96], ambientEquator=[0.86, 0.82, 0.74],
-                    ambientGround=[0.52, 0.52, 0.44], fogColor=[0.92, 0.85, 0.74], fogDensity=0.00034,
-                    postExposure=0.15, contrast=7.0, saturation=8.0, temperature=16.0, tint=1.0)
+        MOOD = dict(hdri='rosendal_park_sunset_puresky_2k.hdr', sunEl=14.0, sunAz=287.7, sunIntensity=1.25, sunColor=[1.0, 0.80, 0.60],
+                    shadowStrength=0.68, skyExposure=0.92, ambientSky=[0.62, 0.70, 0.88], ambientEquator=[0.64, 0.57, 0.50],
+                    ambientGround=[0.30, 0.28, 0.22], fogColor=[0.82, 0.80, 0.76], fogDensity=0.00034,
+                    postExposure=0.08, contrast=9.0, saturation=-8.0, temperature=-5.0, tint=0.0, foliageRim=[1.0, 0.8, 0.6, 0.3])
     else:
         WATER = dict(shallow=[0.055, 0.085, 0.085], deep=[0.008, 0.014, 0.014], refl=[0.97, 0.98, 1.0])   # #1a2628 tannin teal
-        MOOD = dict(hdri='rosendal_park_sunset_puresky_2k.hdr', sunEl=7.7, sunAz=290.8, sunIntensity=1.1, sunColor=[1.0, 0.74, 0.50],
-                    shadowStrength=0.7, skyExposure=0.95, ambientSky=[0.52, 0.58, 0.66], ambientEquator=[0.62, 0.56, 0.44],
-                    ambientGround=[0.24, 0.22, 0.14], fogColor=[0.84, 0.82, 0.72], fogDensity=0.00085,
-                    postExposure=0.0, contrast=9.0, saturation=-2.0, temperature=16.0, tint=3.0)
+        MOOD = dict(hdri='rosendal_park_sunset_puresky_2k.hdr', sunEl=10.0, sunAz=290.8, sunIntensity=1.15, sunColor=[1.0, 0.82, 0.64],
+                    shadowStrength=0.7, skyExposure=0.95, ambientSky=[0.52, 0.58, 0.66], ambientEquator=[0.58, 0.56, 0.50],
+                    ambientGround=[0.24, 0.22, 0.14], fogColor=[0.76, 0.78, 0.76], fogDensity=0.0008,
+                    postExposure=0.05, contrast=9.0, saturation=-2.0, temperature=3.0, tint=0.0, foliageRim=[1.0, 0.82, 0.64, 0.24])
 elif LID in ('saguaro', 'harrowpond', 'gulfwind', 'marrowind'):
     # pass 19: new lakes from Holly's v2 layouts + turnaround v2 + look briefs (LAKE-LAYOUTS 6-9). In-game names are fictional.
     NAME = {'saguaro': 'Saguaro Flats', 'harrowpond': 'Harrow Pond', 'gulfwind': 'Gulfwind', 'marrowind': 'Marrowind'}[LID]
@@ -273,10 +273,10 @@ elif LID in ('saguaro', 'harrowpond', 'gulfwind', 'marrowind'):
                     postExposure=0.0, contrast=6.0, saturation=-10.0, temperature=2.0, tint=0.0)
     else:
         WATER = _w('#5f7586')
-        MOOD = dict(hdri='rosendal_park_sunset_puresky_2k.hdr', sunEl=6.3, sunAz=68.8, sunIntensity=1.15, sunColor=[1.0, 0.72, 0.48],
-                    shadowStrength=0.6, skyExposure=0.95, ambientSky=[0.50, 0.56, 0.70], ambientEquator=[0.70, 0.60, 0.50],
-                    ambientGround=[0.24, 0.22, 0.16], fogColor=[0.86, 0.78, 0.70], fogDensity=0.00045,
-                    postExposure=0.05, contrast=8.0, saturation=0.0, temperature=12.0, tint=2.0)
+        MOOD = dict(hdri='rosendal_park_sunset_puresky_2k.hdr', sunEl=10.0, sunAz=68.8, sunIntensity=1.2, sunColor=[1.0, 0.82, 0.64],
+                    shadowStrength=0.68, skyExposure=0.95, ambientSky=[0.50, 0.56, 0.70], ambientEquator=[0.64, 0.60, 0.54],
+                    ambientGround=[0.24, 0.22, 0.16], fogColor=[0.78, 0.78, 0.76], fogDensity=0.00045,
+                    postExposure=0.05, contrast=9.0, saturation=0.0, temperature=2.0, tint=0.0, foliageRim=[1.0, 0.82, 0.64, 0.22])
         PLAY = [[float(c_[0]), -float(c_[1])] for c_ in d['play_area']['playable_water_box']['corners']]
 else:
     raise SystemExit('lake not configured: ' + LID)
