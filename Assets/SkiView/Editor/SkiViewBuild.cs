@@ -87,7 +87,7 @@ public static class SkiViewBuild
     }
 
     // code-audit: one version for every store build (Play versionCode / App Store buildNumber must be monotonic)
-    public const string Version = "2.0.4"; public const int BuildCode = 211;   /* 6d2j RC (Diego Nov 24): 211; 2.0.4 per 210 convention, Karthik to confirm */ public const string AppId = "com.swlm.cutline";
+    public const string Version = "2.0.7"; public const int BuildCode = 216;   /* 2.0.7 / 216: iOS 2.0.6 (214) went to App Review and iOS build 215 was uploaded; Google Play last released 2.0.5 (213) */ public const string AppId = "com.swlm.cutline";
     static void ApplyReleaseVersion()
     {
         PlayerSettings.bundleVersion = Version;

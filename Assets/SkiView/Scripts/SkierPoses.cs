@@ -15,7 +15,7 @@ namespace SkiView
         [Header("Slalom lean from vertical")]
         public float turnFinishLean = 42f;   // #125 MASTER-PASS v2.3 apex 42° broadside (Nate 1080p), mirrored, one value
         public float pullLean = 33f;         // REF211 (Karthik ruling 2): Nate n05 broadside 33. Was 32 (v2.2 f0335, outbound frame AFTER the edge change)
-        public float wakeLean = 32f;         // v2.2 wake/pull 32°
+        public float wakeLean = 34f;         // wake lean, top of the 30-35 deg footage band so the ski stays edged through both wakes
         public float edgeLean = 8f;          // 0–15
         public float glideLean = 8f;         // 5–10
         // #125 Scott rule: lean MORE to reach/round the ball as the rope shortens. Per-rope LUT indexed like SkiViewGame.SetupRope

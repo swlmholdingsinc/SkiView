@@ -108,6 +108,16 @@ namespace SkiView.UI
         public void OpenJumpSetupCapture() { panelTricks = false; panelJump = true; OpenRunSetup(); }
         public void OpenTricksSetupCapture() { panelTricks = true; panelJump = false; OpenRunSetup(); }
 
+        int suVest;
+        void VestSeg()
+        {
+            suVest = SkiViewGame.SetupVest;
+            Seg(Row("VEST", "ATHLETE COLOUR, OR A PLAIN COMPETITION VEST"), SkiViewGame.VEST_NAMES, suVest, k =>
+            {
+                suVest = k; SkiViewGame.SaveVestChoice(k); game?.SetAthlete(suAthlete);
+            });
+        }
+
         void AthleteSeg()
         {
             var labels = new string[SkiViewGame.Athletes.Length];
@@ -116,6 +126,7 @@ namespace SkiView.UI
                 var a = SkiViewGame.Athletes[i];
                 labels[i] = a.name + (a.female ? " · F" : " · M");
             }
+            VestSeg();
             Seg(Row("SKIER", "MEN'S & WOMEN'S TOUR · DIVISION SETS SPEED / RAMP LIMITS"), labels, suAthlete, k =>
             {
                 bool was = SkiViewGame.Athletes[suAthlete].female; suAthlete = k; game?.SetAthlete(k);
@@ -132,7 +143,7 @@ namespace SkiView.UI
             var labels = new string[LAKES.Length];
             for (int i = 0; i < labels.Length; i++) labels[i] = Title(LAKES[i].name);
             var r = Row("LAKE", panelJump ? "10 LAKES · GREY = NO JUMP COURSE · ALL LAKES FOR DETAILS" : "10 LAKES · ALL LAKES FOR DETAILS");
-            SegLimited(r, labels, suLake, k => suLake = k, i => !panelJump || LAKES[i].jump); r.AddToClassList("srow--wrap");
+            SegLimited(r, labels, suLake, k => { suLake = k; ShowTimeOfDayRow(); }, i => !panelJump || LAKES[i].jump); r.AddToClassList("srow--wrap"); TimeOfDayRow();
         }
 
         /// <summary>Seg with some items disabled (division limits, jump-only lakes).</summary>
@@ -341,6 +352,7 @@ namespace SkiView.UI
 
         void Save()
         {
+            SkiViewGame.SaveVestChoice(suVest);
             game?.SetAthlete(suAthlete);
             if (panelTricks)
             {

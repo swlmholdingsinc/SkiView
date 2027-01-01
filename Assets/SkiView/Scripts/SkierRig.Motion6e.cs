@@ -122,7 +122,8 @@ namespace SkiView
                         if (ax.magnitude > 1e-6f) cl.rotation = Quaternion.AngleAxis(Motion6e.J2_SCAP_DEG * w2, ax.normalized) * cl.rotation;
                     }
                     Vector3 e = la.position, cpt = hipm + tax * Mathf.Clamp(Vector3.Dot(e - hipm, tax), 0f, tl), pole = e + (cpt - e) * Motion6e.J2_TUCK * w2;
-                    TwoBone(ua, la, hd, s == 0 ? hpL0 : hpR0, pole); hd.rotation = s == 0 ? hqL0 : hqR0;
+                    Vector3 ht = s == 0 ? hpL0 : hpR0; if (pfActive211 && BarKeep125 == side) ht = KeptStraight211(s == 0, ht, pfKw211);   // the torso layers above move the shoulder: keep the one-handed arm straight
+                    TwoBone(ua, la, hd, ht, pole); hd.rotation = s == 0 ? hqL0 : hqR0;
                 }
             }
             // J3 free hand: spring in the Spine2 frame from the bar toward the outside hip at the apex, weighted by the 6e release envelope

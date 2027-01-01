@@ -42,7 +42,8 @@ namespace SkiView
             foreach (var b in JUMP_BUOYS)
             {
                 var go = new GameObject("JB_" + b.id); go.transform.SetParent(jbRoot.transform, false);
-                go.transform.position = new Vector3(b.x + JB_OFF_X, y + 0.025f, JB_OFF_Z - b.z);   // layout (+y south) -> scene (+z north); checked: ramp top edge (-17.74,197.47) -> (10.79,-47.73), 15MT/ST/ET/EC land on the builder's balls go.transform.localScale = Vector3.one * 0.23f;   // 23 cm, ~9 cm freeboard like the slalom balls
+                go.transform.position = new Vector3(b.x + JB_OFF_X, y + 0.025f, JB_OFF_Z - b.z);   // layout (+y south) -> scene (+z north); checked: ramp top edge (-17.74,197.47) -> (10.79,-47.73), 15MT/ST/ET/EC land on the builder's balls
+                go.transform.localScale = Vector3.one * 0.23f;   // 23 cm, 14 cm freeboard at y + 0.025 (must stay on its own line: inside the comment above it left 1 m balls)
                 go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.allowOcclusionWhenDynamic = false;
                 r.sharedMaterial = b.c == 'R' ? red : b.c == 'Y' ? yel : grn;
                 if (b.tournamentOnly) list.Add(go);
