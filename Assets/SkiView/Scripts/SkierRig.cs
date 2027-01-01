@@ -308,10 +308,10 @@ namespace SkiView
         [Tooltip("REF211-POSE-FIX: ease the visible body lean after the ball (SmoothDamp on the lean axis, capped deg/s). false = 210m2 behaviour")]
         public bool poseFix211Lean = true;
         public const float PF211_REL_ON_S = -0.40f, PF211_REL_FULL_S = -0.18f;        // release onset / fully off (s rel. ball, real time)
-        public const float PF211_RG_DONE_S = 0.28f, PF211_RG_MIN_S = 0.22f, PF211_RG_MAX_S = 0.34f;   // 2.0.6: re-grab complete by +0.28 s (was +0.42). Pros reconnect just after the buoy, before the wakes.
-        public const float PF211_REGRAB_WRIST_M = 0.02f;                               // rule: free wrist <= 2 cm per frame on the re-grab (x fs125)
-        public const float PF211_KW_ON_END_S = -0.22f, PF211_KW_OFF0_DT = 0.10f, PF211_KW_OFF1_DT = 0.30f;   // kept arm straight -0.40..-0.22, bends from re-grab start +0.10
-        public const float PF211_SEAT_BAND = 0.05f;                                     // FinalLimit seat weight = 1 - smoothstep(release / band)
+        public const float PF211_RG_T0_S = 0.00f, PF211_RG_MIN_S = 0.22f, PF211_RG_MAX_S = 0.34f;   // the free hand starts back at the ball (real time), duration from its path length
+        public const float PF211_REGRAB_WRIST_M = 0.035f;   // free wrist step per 1/60 s on the re-grab (2.1 m/s; 2 cm could not catch the handle before the pull)
+        public const float PF211_KW_ON0_S = -0.60f, PF211_KW_ON1_S = -0.34f, PF211_KW_OFF0 = 0.35f, PF211_KW_OFF1 = 1.0f;   // kept arm straight: fades in before the other hand lets go, fades out over this part of the re-grab
+        public const float PF211_RG_TAIL_S = 0.25f, PF211_SEAT_BAND = 0.05f;                                     // FinalLimit seat weight = 1 - smoothstep(release / band)
         public const float PF211_WAKE_RAMP_S = 0.30f;                                   // post-latch wake/pull spot ramp (was 0.06 s)
         public const float PF211_RATE_TAU_S = 0.05f, PF211_RATE_MIN = 0.4f, PF211_RATE_MAX = 3f;   // ballTau rate (dTau/dt) estimate
         public const float PF211_D_FREEZE_S = -0.05f, PF211_D_DEFAULT_M = 0.35f;        // free-hand path length used to size the re-grab
@@ -319,7 +319,7 @@ namespace SkiView
         // QAFIX-210m4 (Blake QA-210m3 D-01 / B6 / re-grab speed): see README-QAFIX-210m4.md. SKIVIEW_QAFIX210M4=0 turns all four off (A/B).
         public const float PF211_CLK_MAX_RATE = 4f;       // pre-ball clock: never runs backwards, at most 4x real time forwards (2x lagged the 38 OFF onset to -0.25 s in the replay)
         public const float PF211_LATCH_MIN_REL = 0.5f;    // bar latch only after a real release (peak release >= 0.5) and after the ball
-        public const float PF211_ELBOW_FLOOR_DEG = 65f;   // QAFIX-210m4b: hard floor on the free-arm elbow interior angle, every ball (B4 75-105 is the MOTION-REF target, not clamped)
+        public const float PF211_ELBOW_FLOOR_DEG = 65f, PF211_ELBOW_GRIP_FLOOR_DEG = 50f;   // QAFIX-210m4b: hard floor on the free-arm elbow interior angle, every ball (B4 75-105 is the MOTION-REF target, not clamped)
         [Tooltip("QAFIX-210m4: monotonic ball clock, latch guard, release-side lock and hip-relative free-wrist cap (POSEFIX211 path only)")] public bool qaFix210m4 = true;
         bool qf4EnvInit, qf4PreRun, qf4HipInit; float qf4RelPrev; Vector3 qf4HipCurL, qf4HipCurR, qf4HipPrevL, qf4HipPrevR; int qf4WristCapN, qf4ElbFloorN;
         public int QaFix210m4WristCaps => qf4WristCapN;   // frames where the hip-relative wrist cap acted (log/telemetry)
@@ -334,7 +334,7 @@ namespace SkiView
         // wrists vs the hips never step more than 2 cm per 1/60 s beyond what they would without this delta, and the upper-arm direction never
         // steps more than 15 deg per frame beyond the un-offset pose; hands that cannot reach (bar width change > 1 cm) back the delta off
         // (halve x3, then 0). Pose/rig layer only. SKIVIEW_HANDLELIM211=0 = speed cap off, SKIVIEW_HANDLEDIST211=0 = distance band off.
-        public const float HL5_CAP_MPS = 1.8f, HL5B_FRAME_MPS = 2.5f, HL5B_T0 = 0.28f, HL5B_T1 = 1.40f, HL5B_BLEND_S = 0.05f, HL5B_CAP_HI_MPS = 6f, HL5B_WIN_S = 0.1f;   // tA follows the earlier re-grab
+        public const float HL5_CAP_MPS = 1.8f, HL5B_FRAME_MPS = 2.5f, HL5B_T0 = PF211_RG_T0_S + PF211_RG_MAX_S, HL5B_T1 = 1.40f, HL5B_BLEND_S = 0.05f, HL5B_CAP_HI_MPS = 6f, HL5B_WIN_S = 0.1f;   // tA follows the earlier re-grab
         public const float HL5_RAMP_MPS2 = 30f, HL5_CATCHUP_MPS = 6f;
         public const float HD5_MIN_M = 0.26f, HD5_MAX_M = 0.40f, HD5_TAU_S = 0.12f, HD5_RATE_MPS = 0.5f, HD5_FADE_S = 0.15f, HD5_ELEV_DEG = 15f, HD5_BAR_TOL_M = 0.01f;
         // 6e-P4r (GATE_211 P4 + OSPREY rank-1 gate, checklist 37d72d8e; all styles; re-staged 2026-11-20 so every value traces to Ray MOTION-REF 211): the RELEASED
@@ -726,8 +726,8 @@ namespace SkiView
         public bool PoseFixRegrab211 => pfRg211;
         static float Ss211(float a, float b, float x) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, x));
         float PfRgDur211() => Mathf.Clamp(1.5f * pfD211 / (PF211_REGRAB_WRIST_M * 60f * 0.95f), PF211_RG_MIN_S, PF211_RG_MAX_S);   // smoothstep peak speed 1.5 D / T <= 0.95 x 2 cm/frame
-        float PoseFixRel211(float t) { float rg1 = PF211_RG_DONE_S, rg0 = rg1 - PfRgDur211(); return Ss211(PF211_REL_ON_S, PF211_REL_FULL_S, t) * (1f - Ss211(rg0, rg1, t)); }
-        float PoseFixKw211(float t) { float rg1 = PF211_RG_DONE_S, rg0 = rg1 - PfRgDur211(); return Ss211(PF211_REL_ON_S, PF211_KW_ON_END_S, t) * (1f - Ss211(rg0 + PF211_KW_OFF0_DT, rg1 + PF211_KW_OFF1_DT, t)); }
+        float PoseFixRel211(float t) { float rg0 = PF211_RG_T0_S, rg1 = rg0 + PfRgDur211(); return Ss211(PF211_REL_ON_S, PF211_REL_FULL_S, t) * (1f - Ss211(rg0, rg1, t)); }
+        float PoseFixKw211(float t) { float rg0 = PF211_RG_T0_S, d = PfRgDur211(); return Ss211(PF211_KW_ON0_S, PF211_KW_ON1_S, t) * (1f - Ss211(rg0 + PF211_KW_OFF0 * d, rg0 + PF211_KW_OFF1 * d, t)); }
         /// <summary>REF211-POSE-FIX ball clock: seconds relative to the ball in REAL (presentation) time. After the ball it integrates dt from the frame
         /// ballTau changes sign; before the ball it is -ballTau / rate, with rate = -dTau/dt smoothed (ballTau is distance-based, SkiViewGame.cs:893).
         /// Holds on dt<=0 re-evaluations, resets on snap. offline replay: /workspace/skiview-qa/karthik/r6b23/store-210/diego-p1/posefix211_offline.py</summary>
@@ -834,6 +834,17 @@ namespace SkiView
             System.IO.File.AppendAllText(fc4Path, string.Format(ci, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10}\n", passId125, frameIdx125, capIdx125, lt4k3, fc4N, fc4F, fc4H, fc4Hip, fc4Rev, fb, lim6_125)); fc4Fb = ""; }
         static Vector3 chestRight4i(Vector3 bar) { return bar.sqrMagnitude > 1e-6f ? bar.normalized : Vector3.right; }   /* p4i A2 fallback axis */
         int off4j = 99; bool arm4k, bl4k; int n4k, lim6_125g4k; float ct4Max, ct4Ch, hd4Ch, hd4MinNZ; bool ct4On; static string ct4Path; static bool ct4Init; const float CT4CAP = 900f; float pp4k3; Vector3 ua4Prev, ua4Cur; bool ua4Init; int lt4k3, fc4N, fc4F; float fc4H, fc4Hip, fc4Rev; static string fc4Path; static bool fc4Init; string fc4Fb = "";   /* p4k3: candidate filter + elevation limiter state; feas log (LOG ONLY) */   /* p4k2: blend state; continuity-term log (LOG ONLY) */
+        const float PF211_STRAIGHT_DEG = 172f;   // kept arm: straight but not locked
+        /// <summary>Kept (boat-side) wrist target moved along its own shoulder line toward a straight arm by w. Never shortens the arm.</summary>
+        Vector3 KeptStraight211(bool left, Vector3 t, float w)
+        {
+            if (w <= 0f) return t;
+            Transform u = left ? lUA : rUA, l = left ? lLA : rLA, h = left ? lH : rH;
+            float a = Vector3.Distance(u.position, l.position), b = Vector3.Distance(l.position, h.position); Vector3 v = t - u.position; float d = v.magnitude;
+            if (a < 1e-4f || b < 1e-4f || d < 1e-4f) return t;
+            float full = Mathf.Sqrt(a * a + b * b - 2f * a * b * Mathf.Cos(PF211_STRAIGHT_DEG * Mathf.Deg2Rad));
+            return d >= full ? t : u.position + v * (Mathf.Lerp(d, full, Mathf.Clamp01(w)) / d);
+        }
         void SolveL4k(Vector3 t) { Quaternion q = lH.rotation; armTL = t; TwoBone(lUA, lLA, lH, t, armTgtL, false); TwistL = LimitTwist(lUA, lLA, clipLUA, twistLimitDeg); lH.rotation = q; HandsFromBones(); }   /* L-only solve from the current pose, hand world rotation kept; R bones untouched */   /* p4j 3: rendered frames since the reach path was last on */
         float elbowLimDt125 = 12f, wristLimDt125 = 0.105f, kneeShiftDt125 = 0.06f;   // P1a: dt-scaled per-call limits, set each Drive
         void FinalLimit125(int buoy, bool J) {   /* v2-r6: once per rendered frame on the FINAL world hand/elbow (after solve, Seat, grip, twist); Time.frameCount is constant 0 in the batch Editor capture (r4b/r5 'frame' col), so the rendered frame = a Drive call with dt>0; dt=0 re-evaluations are limited against the same stored frame and do not advance it */
@@ -860,7 +871,8 @@ namespace SkiView
                 Transform kH = kL ? lH : rH, fH = kL ? rH : lH; Quaternion qK = kH.rotation, qF = fH.rotation;
                 Vector3 oK = (kL ? handleGrip.BarCentreL : handleGrip.BarCentreR) - kH.position, oF = (kL ? handleGrip.BarCentreR : handleGrip.BarCentreL) - fH.position, fp = fH.position + oF, f0 = fH.position;
                 Vector3 tK = kH.position; if (tK.y < handMinY125) tK.y = handMinY125;
-                { Transform kU = kL ? lUA : rUA, kA = kL ? lLA : rLA; float pe = kL ? finPrevEL125 : finPrevER125; if (lm && holdInt125 < 0f && 180f - pe <= 15f) holdInt125 = pe;   /* v2-r9 TIMING: capture the straight interior once the kept arm is straight */
+                if (pfActive211) { if (lm) tK = KeptStraight211(kL, tK, pfKw211); }   // continuous: the straight weight fades in before the release and out with the re-grab, so the kept arm never snaps
+                else { Transform kU = kL ? lUA : rUA, kA = kL ? lLA : rLA; float pe = kL ? finPrevEL125 : finPrevER125; if (lm && holdInt125 < 0f && 180f - pe <= 15f) holdInt125 = pe;   /* v2-r9 TIMING: capture the straight interior once the kept arm is straight */
                   if (lm && holdInt125 > 0f) { float a = Vector3.Distance(kU.position, kA.position), b = Vector3.Distance(kA.position, kH.position); Vector3 sh = kU.position, dv = tK - sh; if (a > 1e-4f && b > 1e-4f && dv.sqrMagnitude > 1e-8f) { float dist = Mathf.Sqrt(Mathf.Max(0f, a * a + b * b - 2f * a * b * Mathf.Cos(holdInt125 * Mathf.Deg2Rad))); tK = sh + dv.normalized * dist; lim6_125 |= 256; } } }   /* hold flex at the straight value (radial only; pose direction untouched); after the latch BarKeep=0 and the r7 joint cap releases the bend at <=12/frame */
                 if (lm) { if (kL) lim6_125 |= LimArm125(lUA, lLA, lH, ref tK, finPrevL125, finPrevEL125, true, finPrevSL125); else lim6_125 |= LimArm125(rUA, rLA, rH, ref tK, finPrevR125, finPrevER125, true, finPrevSR125) << 2; }
                 if ((tK - kH.position).sqrMagnitude > 2.5e-7f) { if (kL) { armTL = tK; armTR = fH.position; } else { armTR = tK; armTL = fH.position; } SolveArmsCached(); kH.rotation = qK; fH.rotation = qF; HandsFromBones(); lim6_125 |= 16; }
@@ -873,7 +885,7 @@ namespace SkiView
                 float w = pfActive211 ? (rf <= 1e-3f ? 1f : 1f - Mathf.SmoothStep(0f, 1f, rf / PF211_SEAT_BAND)) : Mathf.Max(pullW125, rf <= 1e-3f ? 1f : 0f); Vector3 pT = Vector3.Lerp(fp, end, w), tF = pT - oF; if (on && tF.y < handMinY125) tF.y = handMinY125;
                 Vector3 cP4 = hips ? hips.position : transform.position, uP4 = (lUA.position + rUA.position) * 0.5f - cP4; uP4 = uP4.sqrMagnitude > 1e-6f ? uP4.normalized : Vector3.up;
                 if (pullW125 <= 0f) h0P4 = float.NaN; else if (float.IsNaN(h0P4)) h0P4 = Vector3.Dot(f0 - cP4, uP4);
-                System.Func<Vector3, Vector3> clP4 = t => { if (!on || float.IsNaN(h0P4) || d <= 0.10f) return t; float lim = Mathf.Max(h0P4, Vector3.Dot(end - cP4, uP4)) - 0.02f, hh4 = Vector3.Dot(t - cP4, uP4); if (hh4 > lim) { t -= uP4 * (hh4 - lim); lim6_125 |= 512; } return t; };   /* p4 R (Karthik): re-grab wrist path <= max(start, bar end) along the torso axis until the palm is within 0.10 of the bar end (grab point unchanged) */
+                System.Func<Vector3, Vector3> clP4 = t => { if (!on || float.IsNaN(h0P4) || d <= 0.10f) return t; float lim = pfActive211 ? Mathf.Max(h0P4, Vector3.Dot(end - oF - cP4, uP4)) : Mathf.Max(h0P4, Vector3.Dot(end - cP4, uP4)) - 0.02f, hh4 = Vector3.Dot(t - cP4, uP4); if (hh4 > lim) { t -= uP4 * (hh4 - lim); lim6_125 |= 512; } return t; };   /* p4 R (Karthik): re-grab wrist path <= max(start, bar end) along the torso axis until the palm is within 0.10 of the bar end (grab point unchanged) */
                 tF = clP4(tF);
                 System.Func<Vector3, Vector3> limF = t => { if (lm) { float wSave211 = wristLimDt125; if (pfActive211 && pfRg211) wristLimDt125 = Mathf.Min(wristLimDt125, PF211_REGRAB_WRIST_M * Mathf.Clamp(driveDt * 60f, 0.25f, 4f));   /* REF211-POSE-FIX: 2 cm/frame free wrist on the re-grab */
                     if (kL) lim6_125 |= LimArm125(rUA, rLA, rH, ref t, finPrevR125, finPrevER125, false, finPrevSR125) << 2; else lim6_125 |= LimArm125(lUA, lLA, lH, ref t, finPrevL125, finPrevEL125, false, finPrevSL125); wristLimDt125 = wSave211; } return t; };
@@ -892,10 +904,11 @@ namespace SkiView
                     if (m > capM + 1e-4f) { Vector3 tC = hp + relPrev + st * (capM / m); if (on && tC.y < handMinY125) tC.y = handMinY125; solveF(tC); if (adv) qf4WristCapN++; lim6_125 |= 32768; } }
                 if (qaFix210m4 && lm && (rf > 1e-3f || pfRg211)) {   /* QAFIX-210m4b (Justin): hard elbow floor 65 deg interior on the free arm at every ball; corrects only below it (radial, keeps the direction) */
                     Transform fu = kL ? rUA : lUA, fl = kL ? rLA : lLA; float eF = Interior125(fu.position, fl.position, fH.position);
-                    if (fu && fl && eF < PF211_ELBOW_FLOOR_DEG - 0.05f) { float ea = Vector3.Distance(fu.position, fl.position), eb = Vector3.Distance(fl.position, fH.position); Vector3 ev = fH.position - fu.position; float ed = ev.magnitude;
-                        if (ed > 1e-4f) { Vector3 tE = fu.position + ev / ed * Mathf.Sqrt(Mathf.Max(0f, ea * ea + eb * eb - 2f * ea * eb * Mathf.Cos(PF211_ELBOW_FLOOR_DEG * Mathf.Deg2Rad))); if (on && tE.y < handMinY125) tE.y = handMinY125; solveF(tE); if (adv) qf4ElbFloorN++; lim6_125 |= 65536; } } }
+                    float elbFloor = rf <= 1e-3f ? PF211_ELBOW_GRIP_FLOOR_DEG : PF211_ELBOW_FLOOR_DEG;
+                    if (fu && fl && eF < elbFloor - 0.05f) { float ea = Vector3.Distance(fu.position, fl.position), eb = Vector3.Distance(fl.position, fH.position); Vector3 ev = fH.position - fu.position; float ed = ev.magnitude;
+                        if (ed > 1e-4f) { Vector3 tE = fu.position + ev / ed * Mathf.Sqrt(Mathf.Max(0f, ea * ea + eb * eb - 2f * ea * eb * Mathf.Cos(elbFloor * Mathf.Deg2Rad))); if (on && tE.y < handMinY125) tE.y = handMinY125; solveF(tE); if (adv) qf4ElbFloorN++; lim6_125 |= 65536; } } }
                 kpF = kH.position + oK; axF = handleGrip.BarAxis(kL); endF = kL ? kpF + axF * (2f * hh) : kpF - axF * (2f * hh); dF = Vector3.Distance(fH.position + oF, endF);
-                bool qf4LatchOk = !qaFix210m4 || !pfActive211 || (rfMax125 >= PF211_LATCH_MIN_REL && pfT211 >= 0f);   /* QAFIX-210m4 D-01: no latch on a release-onset dip (B4 38 OFF latched at -0.44 s) */
+                bool qf4LatchOk = !qaFix210m4 || !pfActive211 || (rfMax125 >= PF211_LATCH_MIN_REL && pfT211 >= 0f && pfKw211 <= 0.02f);   /* QAFIX-210m4 D-01: no latch on a release-onset dip (B4 38 OFF latched at -0.44 s) */
                 if (!holdAll && !snapAll && rf <= 1e-3f && dF <= seatDist125 && qf4LatchOk) { barLatch125 = true; latchBuoy125 = buoy; fSideP4 = kL ? 1 : -1; if (!kL) lim6_125 |= 2048; }   /* p4f 3: 2048 = latch frame on an even ball (L at the R-palm bar end, dF<=seatDist; coupling starts here) */   /* v2-r8: latch measured on the FINAL palm */
                 d8End = end; d8Kp = kp; d8Ax = ax; d8Fp = fp; d8E = tF - f0; d8Rf = rf; d8Side = kL ? 1 : -1; d8TL = kL ? tK : tF; d8TR = kL ? tF : tK; }
             else {
@@ -1356,7 +1369,7 @@ namespace SkiView
                 if (rh125 && hsNow > 0f) { float wW = Mathf.Max(reachWL, (ReleaseR > seatRel125 || (!float.IsNaN(ballTau) && ballTau <= 0f && ballTau > -1.5f && !barLatch125)) ? rhHoldL125 : 0f); rhHoldL125 = snapAll ? wW : (holdAll || dt <= 0f) ? rhHoldL125 : Mathf.MoveTowards(rhHoldL125, wW, dt / Mathf.Max(0.01f, wW > rhHoldL125 ? reachRampS125 : holdOutDownS125)); reachWL = Mathf.SmoothStep(0f, 1f, rhHoldL125); }
                 else if (!holdAll && dt > 0f) rhHoldL125 = 0f;
                 rhWL125 = rh125 && hsNow > 0f ? reachWL : 0f; rhWR125 = 0f;
-                bool pfK211 = poseFix211Release && rh125 && pfClkValid211; pfKw211 = pfK211 ? PoseFixKw211(pfT211) : 0f;   // REF211-POSE-FIX: kept-arm straight weight on the real-time clock
+                bool pfK211 = poseFix211Release && rh125 && pfClkValid211; pfKw211 = pfK211 ? PoseFixKw211(pfT211) : 0f; if (pfK211 && pfT211 < 0f) pfKw211 = Mathf.Max(pfKw211, Mathf.SmoothStep(0f, 1f, releaseW * 2f));   // REF211-POSE-FIX: kept-arm straight weight on the real-time clock
                 if (pfK211 && hsNow > 0f) { reachWL = pfKw211; rhWL125 = pfKw211; }
                 lPreHeld = lEaseOn && !J && lRelW <= 0f && (float.IsNaN(ballTau) || ballTau > 0f);
                 tL = (lEaseOn && !J && !lPreHeld) ? SwingLerp125(lUA.position, tL, kL, reachWL) : Vector3.Lerp(tL, kL, reachWL);
@@ -1365,14 +1378,9 @@ namespace SkiView
                 if (rh125 && wsNow < 0f && !float.IsNaN(ballTau) && ballTau <= 0f) rw = Mathf.Max(rw, lRelW > seatRel125 ? 1f : Mathf.Clamp01(lRelW * 4f));
                 rReachS = (dt <= 0f || !rReachInit || wsNow > 0f || ((rh125 ? 1f : rReachHoldAfter) == 0f && !float.IsNaN(ballTau) && ballTau <= 0f)) ? ((rReachInit && dt <= 0f) ? rReachS : rw) : Mathf.MoveTowards(rReachS, rw, dt / Mathf.Max(0.01f, rw > rReachS ? rReachRampS * ((reachHandleOn && !J && buoy > 0) ? 1.6f : 1f) : rReachDownS)); rReachInit = true;
                 float rwS = 1f - Mathf.Pow(1f - Mathf.Clamp01(rReachS), rReachShape);
-                if (pfK211 && wsNow < 0f) { rReachS = pfKw211; rwS = pfKw211; }   // REF211-POSE-FIX: R kept (B2/4/6) straight weight = same clock as L
-                // One-handed reach: the arm toward the boat stays straight until the free hand is most of the way back.
-                if (pfK211 && releaseW > 0.45f)
-                {
-                    if (hsNow > 0f) { reachWL = 1f; rhWL125 = 1f; }
-                    if (wsNow < 0f) { rReachS = 1f; rwS = 1f; }
-                }
+                if (pfK211) { rReachS = wsNow < 0f ? pfKw211 : 0f; rwS = rReachS; }   // REF211-POSE-FIX: R kept (B2/4/6) = same clock as L; R free (B1/3/5) never reaches on its own, it rides the bar below
                 tR = SwingLerp125(rUA.position, tR, kR, rwS);
+                if (pfK211 && hsNow > 0f) tR = Vector3.Lerp(tR, tL + bar * (2f * handHalf), pfKw211);   // mirror of the even-ball line below: both hands stay on the bar while it goes out
                 if (rh125 && hsNow < 0f && rwS > 0f) tL = Vector3.Lerp(tL, tR - bar * (2f * handHalf), rwS); if (rh125 && hsNow < 0f) rhWR125 = rwS; }
             wakeW125 = (reachHandleOn && !J && buoy > 0 && !float.IsNaN(ballTau) && ballTau < 0f && barLatch125) ? (snapAll ? 1f : (holdAll || dt <= 0f) ? wakeW125 : Mathf.MoveTowards(wakeW125, 1f, dt / ((poseFix211Release && pfClkValid211) ? PF211_WAKE_RAMP_S : 0.06f))) : 0f;   /* p1: wake pull starts at the latch (B2 latch tau -0.32 never reached -0.40 in the capture) */
             wakeWL125 = (wakeW125 > 0f && fSideP4 < 0) ? (snapAll ? 1f : (holdAll || dt <= 0f) ? wakeWL125 : Mathf.MoveTowards(wakeWL125, 1f, dt / 0.25f)) : wakeW125;   /* p4f 2 (Karthik): B2/4/6 free L only; R keeps wakeW125; odd balls = wakeW125 (p4d) */
@@ -1438,7 +1446,7 @@ namespace SkiView
             else if (dt > 0f) { regrabbing = false; releaseW = Mathf.Lerp(releaseW, wantRel, 1f - Mathf.Exp(-12f * dt)); }
             else if (!regrabbing) releaseW = wantRel;
             bool pf211 = poseFix211Release && reachHandleOn && !J && buoy > 0 && pfClkValid211; pfActive211 = pf211;   // REF211-POSE-FIX: release / re-grab on the real-time clock (overrides the tau windows + scene values above)
-            if (pf211) { float rg0 = PF211_RG_DONE_S - PfRgDur211(); pfRg211 = pfT211 >= rg0 && pfT211 < PF211_RG_DONE_S + 0.25f; if (!holdAll) releaseW = PoseFixRel211(pfT211); regrabbing = false; wantRel = pfRg211 ? 0f : (releaseW > 0f ? 1f : 0f); }
+            if (pf211) { float rg0 = PF211_RG_T0_S, rg1 = rg0 + PfRgDur211(); pfRg211 = pfT211 >= rg0 && pfT211 < rg1 + PF211_RG_TAIL_S; if (!holdAll) releaseW = PoseFixRel211(pfT211); regrabbing = false; wantRel = pfRg211 ? 0f : (releaseW > 0f ? 1f : 0f); }
             else pfRg211 = false;
             Motion6eRelease(slalom125 && action != RiderAction.Fall && !toeHandsFree125 && !J && buoy > 0, carve, inbound, dt);   // 6e J3 SKIVIEW_J3_REGRAB6E: load-cued release / hip-cued re-grab on the final base releaseW
             bool qf4Lock = qaFix210m4 && pf211;   // QAFIX-210m4 B6: the side may only change once the previous release is fully back (38 OFF B6 switched at release 0.24 -> handle hand R got 0.14)
@@ -1492,7 +1500,9 @@ namespace SkiView
             {   // #125 GRIP-ELBOW-v1g: held R hand target swings about the shoulder at most rHoldMaxDegPerS (root frame); before the ball only; off while R is the free arm (v2.7 B1/3/5)
                 Vector3 dR = transform.InverseTransformDirection(armTR - rUA.position); float mR = dR.magnitude;
                 if (!J && rHoldMaxDegPerS > 0f && (dt > 0f || holdAll) && rHoldInit && mR > 1e-4f && ReleaseR < 0.01f && !float.IsNaN(ballTau) && ballTau > 0f)
-                {   Vector3 lim = Vector3.RotateTowards(rHoldDir, dR / mR, rHoldMaxDegPerS * Mathf.Deg2Rad * Mathf.Max(0f, dt), 0f); dR = lim * mR; armTR = rUA.position + transform.TransformDirection(dR); }
+                {   float rMax = pf211 ? Mathf.Max(rHoldMaxDegPerS, lMaxDegPerS) : rHoldMaxDegPerS; Vector3 tR1 = armTR;
+                    Vector3 lim = Vector3.RotateTowards(rHoldDir, dR / mR, rMax * Mathf.Deg2Rad * Mathf.Max(0f, dt), 0f); dR = lim * mR; armTR = rUA.position + transform.TransformDirection(dR);
+                    if (pf211) armTL += (armTR - tR1) * (rhWR125 * (1f - ReleaseL)); }   // the left hand is still on the bar here: it waits for the rate-limited right hand instead of going out alone
                 if (mR > 1e-4f) { rHoldDir = dR.normalized; rHoldInit = true; }
             }
             {   // Horizontal yaw frame for L swing rate limit (immune to chest roll tilting vectors skyward!)
@@ -1509,6 +1519,7 @@ namespace SkiView
                 if (!holdAll) {
                     if (!on_r6) { barLatch125 = false; keepSide125 = 0; keepBuoy125 = -1; holdInt125 = -1f; fbN125 = 0; fbW125 = 0f; latchBuoy125 = -1; pullW125 = 0f; rfMax125 = 0f; }
                     else if ((latchBuoy125 >= 0 && buoy != latchBuoy125) || (latchBuoy125 < 0 && keepSide125 != 0 && keepBuoy125 >= 0 && buoy != keepBuoy125)) { keepBuoy125 = -1; barLatch125 = false; latchBuoy125 = -1; keepSide125 = 0; fbN125 = 0; fbW125 = 0f; pullW125 = 0f; rfMax125 = 0f; }   /* r5 cleared at tau<-1.5 which never occurs (tau min -1.262): clear on the next ball */
+                    if (on_r6 && !barLatch125 && keepSide125 == 0 && pfActive211 && pfT211 < 0f && pfKw211 > 0.001f) { keepSide125 = sideFromBoat125 > 0f ? -1 : 1; keepBuoy125 = buoy; }   // the boat-side hand owns the bar from the start of the reach, so nothing switches when the other hand lets go
                     if (on_r6 && !barLatch125 && keepSide125 == 0) { if (ReleaseR > 0.02f && ReleaseL < 0.01f) keepSide125 = -1; else if (ReleaseL > 0.02f && ReleaseR < 0.01f) keepSide125 = 1; if (keepSide125 != 0) keepBuoy125 = buoy; } }
                 BarKeep125 = (on_r6 && !barLatch125) ? keepSide125 : 0; if (BarKeep125 == 0) holdInt125 = -1f; }
             DgStage125(5, armTL, armTR);   /* p4g-diag LOG ONLY: after pre-solve floor/BarKeep */
