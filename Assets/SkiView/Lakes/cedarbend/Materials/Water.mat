@@ -29,6 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _BedClarity: 0.6
     - _BreezeScale: 0.01
     - _DepthFade: 1.6
     - _GlassyRipple: 0.12

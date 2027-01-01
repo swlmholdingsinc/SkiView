@@ -143,7 +143,7 @@ namespace SkiView.UI
             var labels = new string[LAKES.Length];
             for (int i = 0; i < labels.Length; i++) labels[i] = Title(LAKES[i].name);
             var r = Row("LAKE", panelJump ? "10 LAKES · GREY = NO JUMP COURSE · ALL LAKES FOR DETAILS" : "10 LAKES · ALL LAKES FOR DETAILS");
-            SegLimited(r, labels, suLake, k => suLake = k, i => !panelJump || LAKES[i].jump); r.AddToClassList("srow--wrap");
+            SegLimited(r, labels, suLake, k => { suLake = k; ShowTimeOfDayRow(); }, i => !panelJump || LAKES[i].jump); r.AddToClassList("srow--wrap"); TimeOfDayRow();
         }
 
         /// <summary>Seg with some items disabled (division limits, jump-only lakes).</summary>

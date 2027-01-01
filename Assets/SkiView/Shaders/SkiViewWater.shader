@@ -14,6 +14,7 @@ Shader "SkiView/Water"
         _ShallowColor ("Shallow", Color) = (0.10, 0.16, 0.12, 1)
         _DeepColor ("Deep", Color) = (0.010, 0.026, 0.030, 1)
         _DepthFade ("Depth fade (m)", Float) = 1.6
+        _BedClarity ("Lake bed visibility depth (m, 0 = bed never shows)", Range(0, 2)) = 0
         _FoamColor ("Foam", Color) = (0.92, 0.95, 0.97, 1)
         _WaveA ("Wave A (dir.xy, steep, length)", Vector) = (1, 0.3, 0.010, 9.0)
         _WaveB ("Wave B", Vector) = (-0.35, 1, 0.008, 5.3)
@@ -52,7 +53,7 @@ Shader "SkiView/Water"
             CBUFFER_START(UnityPerMaterial)
             float4 _ShallowColor, _DeepColor, _FoamColor, _ReflTint;
             float4 _WaveA, _WaveB, _WaveC, _WaveD;
-            float _DepthFade, _RippleStrength, _GlassyRipple, _BreezeScale, _ReflDistort, _SunSharpness, _WakeHeight, _SunSpec;
+            float _DepthFade, _RippleStrength, _GlassyRipple, _BreezeScale, _ReflDistort, _SunSharpness, _WakeHeight, _SunSpec, _BedClarity;
             CBUFFER_END
 
             TEXTURE2D(_FoamTex); SAMPLER(sampler_FoamTex);
@@ -464,11 +465,7 @@ Shader "SkiView/Water"
                 Light L = GetMainLight(shadowCoord);
                 float shadow = L.shadowAttenuation;
                 // body: almost black-green at depth, a little olive in the shallows
-                // Lakes are tournament-shallow (about 6 ft / 1.83 m). Keep the shallow colour, and the bottom, visible through that depth.
-                float fade = max(_DepthFade, 2.4);
-                float3 body = lerp(_ShallowColor.rgb, _DeepColor.rgb, 1 - exp(-vdepth / fade));
-                float bottom = saturate(1.0 - vdepth / 1.83);
-                body = lerp(body, _ShallowColor.rgb * 1.12, bottom * 0.28);
+                float3 body = lerp(_ShallowColor.rgb, _DeepColor.rgb, 1 - exp(-vdepth / max(_DepthFade, 0.05)));
                 body *= (0.6 + 0.4 * saturate(L.direction.y)) * lerp(0.8, 1.0, shadow);
                 body += _GlossyEnvironmentColor.rgb * 0.015;
 
@@ -507,7 +504,8 @@ Shader "SkiView/Water"
                 float3 churn = lerp(gapCol, aerCol, aer15 * 0.65);
                 body = lerp(body, churn, saturate(wash * 1.6 - 0.12) * (1.0 - 0.6 * slick) * smoothstep(32.0, 10.0, track.y));   // pass 11: colour gone by ~30 m
                 body *= 1.0 - 0.3 * slick;   // slick: darker, smoother water down the centre of the trough
-                float3 col = lerp(body, refl, saturate(fres * (1.0 - 0.35 * wakeBubbles) * (1.0 - 0.95 * saturate(wash * 1.6) * (1.0 - 0.7 * slick)) * (1.0 - 0.6 * chop)));
+                float reflW = saturate(fres * (1.0 - 0.35 * wakeBubbles) * (1.0 - 0.95 * saturate(wash * 1.6) * (1.0 - 0.7 * slick)) * (1.0 - 0.6 * chop));
+                float3 col = lerp(body, refl, reflW);
 
                 // AAA: Smith-GGX dual-scale sun glitter (capillary + swell) replacing Blinn-Phong
                 float3 H = normalize(L.direction + V);
@@ -589,6 +587,15 @@ Shader "SkiView/Water"
                 }
 
                 float alpha = max(saturate(thick / 0.35), max(foam, wash));
+                // Lake bed: the opaque bed is already in the frame buffer, so let the blend show it instead of sampling the opaque texture
+                // (off on the phone tier). bedT = share of the pixel that is bed light: absorbed with depth, hidden by reflection, foam and
+                // churn. That share of the water body colour is taken out of col, so reflection, glint and foam keep full strength.
+                if (_BedClarity > 0.01)
+                {
+                    float bedT = min(exp(-vdepth / _BedClarity) * (1.0 - reflW) * (1.0 - max(foam, wash)), 0.85);
+                    col = max(0.0, (col - bedT * body) / (1.0 - bedT));
+                    alpha *= 1.0 - bedT;
+                }
                 if (_SVWaterDebug > 0.5) return half4(wash, caps, slick, 1);   // capture diagnostic (SV_WATER_DEBUG=1)
                 col = MixFog(col, i.fogFactor);
                 return half4(col, alpha);
