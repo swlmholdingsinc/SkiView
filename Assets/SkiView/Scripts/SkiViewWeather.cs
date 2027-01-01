@@ -629,10 +629,10 @@ namespace SkiView
                 V(0.58f, 0.64f, 0.8f), V(0.68f, 0.7f, 0.66f), V(0.36f, 0.36f, 0.26f), V(0.74f, 0.8f, 0.88f), 0.0007f, 0.0f, 8.0f, -6.0f, 4.0f, 0.0f) },              // 694356a1
             { "harrowpond", M("harrowpond", "kloofendal_48d_partly_cloudy_puresky_2k.hdr", 41.5f, 97.0f, 1.3f, V(1.0f, 0.97f, 0.9f), 0.78f, 1.0f,
                 V(0.56f, 0.64f, 0.8f), V(0.6f, 0.64f, 0.58f), V(0.26f, 0.28f, 0.2f), V(0.76f, 0.82f, 0.9f), 0.00055f, 0.05f, 9.0f, 4.0f, 3.0f, 0.0f) },              // 8574fe15
-            { "heronmarsh", M("heronmarsh", "rosendal_park_sunset_puresky_2k.hdr", 10.0f, 290.8f, 1.15f, V(1.0f, 0.76f, 0.52f), 0.7f, 0.95f,
-                V(0.52f, 0.58f, 0.66f), V(0.62f, 0.56f, 0.44f), V(0.24f, 0.22f, 0.14f), V(0.8f, 0.78f, 0.71f), 0.0008f, 0.05f, 9.0f, -2.0f, 10.0f, 2.0f) },          // bb33e012
-            { "marrowind", M("marrowind", "rosendal_park_sunset_puresky_2k.hdr", 10.0f, 68.8f, 1.2f, V(1.0f, 0.75f, 0.5f), 0.68f, 0.95f,
-                V(0.5f, 0.56f, 0.7f), V(0.7f, 0.6f, 0.5f), V(0.24f, 0.22f, 0.16f), V(0.83f, 0.77f, 0.7f), 0.00045f, 0.05f, 9.0f, 0.0f, 8.0f, 1.0f) },                // 758d2520
+            { "heronmarsh", M("heronmarsh", "rosendal_park_sunset_puresky_2k.hdr", 10.0f, 290.8f, 1.15f, V(1.0f, 0.82f, 0.64f), 0.7f, 0.95f,
+                V(0.52f, 0.58f, 0.66f), V(0.58f, 0.56f, 0.50f), V(0.24f, 0.22f, 0.14f), V(0.76f, 0.78f, 0.76f), 0.0008f, 0.05f, 9.0f, -2.0f, 3.0f, 0.0f) },          // bb33e012; temperature 10 -> 3 so the sunset stays on the horizon, not a yellow wash
+            { "marrowind", M("marrowind", "rosendal_park_sunset_puresky_2k.hdr", 10.0f, 68.8f, 1.2f, V(1.0f, 0.82f, 0.64f), 0.68f, 0.95f,
+                V(0.5f, 0.56f, 0.7f), V(0.64f, 0.60f, 0.54f), V(0.24f, 0.22f, 0.16f), V(0.78f, 0.78f, 0.76f), 0.00045f, 0.05f, 9.0f, 0.0f, 2.0f, 0.0f) },                // 758d2520; temperature 8 -> 2
             { "saguaro", M("saguaro", "syferfontein_18d_clear_puresky.hdr", 22.3f, 78.0f, 1.4f, V(1.0f, 0.93f, 0.82f), 0.85f, 1.0f,
                 V(0.55f, 0.66f, 0.86f), V(0.74f, 0.68f, 0.58f), V(0.36f, 0.3f, 0.24f), V(0.82f, 0.84f, 0.88f), 0.0003f, 0.0f, 9.0f, 2.0f, 4.0f, 0.0f) },              // fd29268b
             { "saltwhite", M("saltwhite", "syferfontein_18d_clear_puresky.hdr", 21.8f, 75.8f, 1.35f, V(1.0f, 0.94f, 0.84f), 0.82f, 1.0f,

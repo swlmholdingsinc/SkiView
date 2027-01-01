@@ -26,16 +26,16 @@ namespace SkiView
         // ---------------------------------------------------------------- tunables (ballpark; A/B from CLI / first caps)
         // Sun: venue az 113.1 already ESE (morning). Drop elev 48.3 → 11°; ~4200 K, softer than sunset 1.8 / 2700 K.
         public static float ElevDeg = 11f, SunAz = 113.1f, SunIntensity = 1.25f, ShadowStrength = 0.55f, BlendTime = 0.7f;
-        public static Color SunColor = new Color(1f, 0.78f, 0.55f).gamma;   // linear (1, 0.78, 0.55) ~ 4200 K
+        public static Color SunColor = new Color(0.90f, 0.93f, 1f).gamma;   // cool early-morning sun; the old 4200 K key put an orange cast on the whole frame
         public static Color AmbSky = new Color(0.50f, 0.58f, 0.74f);
-        public static Color AmbEquator = new Color(0.88f, 0.72f, 0.55f);     // warm horizon
+        public static Color AmbEquator = new Color(0.62f, 0.66f, 0.70f);     // cool mist horizon, not a warm sunset band
         public static Color AmbGround = new Color(0.22f, 0.24f, 0.20f);
         // Fog: cool morning mist, not sunset peach (0.85, 0.55, 0.35). Exp 0.002 ≈ 3 % at 15 m, 45 % at 300 m.
         public static Color FogColor = new Color(0.80f, 0.81f, 0.85f);
         public static float FogDensity = 0.002f;
         public static FogMode FogModeOn = FogMode.Exponential;
 
-        public static bool Enabled = false, KeyOn = true, GradeOn = true, FogOn = true, ForceOn = false;
+        public static bool Enabled = true, KeyOn = true, GradeOn = true, FogOn = true, ForceOn = false;   // Cedar Bend ships as the foggy early-morning lake. -svfogm off restores the old daytime.
         public static float GradeSaturation = 8f, GradePostExposure = 0.10f, GradeContrast = 8f;
 
         public static MorningFogLook211 Instance { get; private set; }
@@ -164,7 +164,7 @@ namespace SkiView
         {
             if (!Enabled) return null;
             if (ForceOn) return "force";
-            return null;   // extra ToD only — never auto-on (would change Cedar daytime)
+            return "cedar-morning";   // one foggy early-morning lake
         }
 
         void LateUpdate()

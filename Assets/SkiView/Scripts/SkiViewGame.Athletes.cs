@@ -20,6 +20,32 @@ namespace SkiView
             new Athlete { name = "SOFIA LIND", female = true, height = 0.93f, shoulderX = 1.00f, hipX = 1.00f, vestA = new Color(0.7f,0.05f,0.1f), vestB = Color.white, hair = new Color(0.16f,0.10f,0.06f) },
         };
         public static Athlete[] Athletes => RosterAssetsExist() ? RosterAthletes : CurrentAthletes;
+        public static readonly string[] VEST_NAMES = { "Athlete", "Navy", "Red", "White", "Black" };
+        static readonly Color[] VEST_COLORS = { Color.white, new Color(0.08f, 0.14f, 0.38f), new Color(0.70f, 0.08f, 0.10f), new Color(0.92f, 0.92f, 0.90f), new Color(0.08f, 0.08f, 0.09f) };
+        public static int SetupVest => Mathf.Clamp(PlayerPrefs.GetInt("SkiView_Vest", 0), 0, VEST_NAMES.Length - 1);
+        public static void SaveVestChoice(int k) { PlayerPrefs.SetInt("SkiView_Vest", Mathf.Clamp(k, 0, VEST_NAMES.Length - 1)); PlayerPrefs.Save(); }
+        /// <summary>0 keeps the athlete's own vest. 1-4 are the phone colour picks.</summary>
+        public static Color VestChoiceColor(Color athleteVest)
+        {
+            int i = SetupVest;
+            return i <= 0 ? athleteVest : VEST_COLORS[i];
+        }
+        void ApplyVestChoice()
+        {
+            if (SetupVest <= 0 || rig == null) return;
+            Color c = VestChoiceColor(Color.white);
+            foreach (var r in rig.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                string n = r.name.ToLowerInvariant();
+                if (!n.Contains("vest")) continue;
+                var block = new MaterialPropertyBlock();
+                r.GetPropertyBlock(block);
+                block.SetColor("_BaseColor", c);
+                block.SetColor("_TintVest_Primary", c);
+                r.SetPropertyBlock(block);
+            }
+        }
         public int AthleteIdx { get; private set; } = -1;
         public string AthleteLabel => "SKIER: " + Athletes[Mathf.Clamp(AthleteIdx,0,3)].name + (Athletes[Mathf.Clamp(AthleteIdx,0,3)].female ? " · F" : " · M");
         Vector3 faceCamVel, faceCamOff;
@@ -245,13 +271,14 @@ namespace SkiView
                     var ms = r.materials;
                     bool skipTint6i = false && VestTintSkipOn6i && idx == 2 && ms.Length > 0 && ms[0] != null && ms[0].name.StartsWith("M_125_Vest");   /* 6d2j: tint skip DROPPED (tintable base, every athlete tinted). 6d2i (Karthik 18:46): OSPREY hero (athlete C) keeps the 6h white-tinted vest maps; other athletes keep vestA */
                     if (skipTint6i) Debug.Log($"[SkiView] vesttintskip OSPREY (athlete {idx}) {r.name}: slot 0 {ms[0].name} keeps white tint, 6d2i");
-                    if (!skipTint6i && ms.Length > 0 && ms[0] != null && ms[0].HasProperty("_BaseColor")) ms[0].SetColor("_BaseColor", at.vestA);
+                    if (!skipTint6i && ms.Length > 0 && ms[0] != null && ms[0].HasProperty("_BaseColor")) ms[0].SetColor("_BaseColor", VestChoiceColor(at.vestA));
                     if (ms.Length > 1 && ms[1] != null && ms[1].HasProperty("_BaseColor")) ms[1].SetColor("_BaseColor", at.vestB);
                     r.materials = ms;
                 }
             }
             if (jumpMode) jumpBoatKmh = DivisionTopJumpKmh(at.female);   // skis-runsetup: JUMP_DIVISIONS table (was 54.0 / 57.9 literals)
             if (RosterAssetsExist()) ApplyRosterGearColors(idx);
+            ApplyVestChoice();
             // r6b6 SB-1: re-sync SkierHeadClip.mats against live Body_LOD* materials
             foreach (var hcx in rig.GetComponentsInChildren<SkierHeadClip>(true))
             {

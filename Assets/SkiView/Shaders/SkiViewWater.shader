@@ -464,7 +464,11 @@ Shader "SkiView/Water"
                 Light L = GetMainLight(shadowCoord);
                 float shadow = L.shadowAttenuation;
                 // body: almost black-green at depth, a little olive in the shallows
-                float3 body = lerp(_ShallowColor.rgb, _DeepColor.rgb, 1 - exp(-vdepth / _DepthFade));
+                // Lakes are tournament-shallow (about 6 ft / 1.83 m). Keep the shallow colour, and the bottom, visible through that depth.
+                float fade = max(_DepthFade, 2.4);
+                float3 body = lerp(_ShallowColor.rgb, _DeepColor.rgb, 1 - exp(-vdepth / fade));
+                float bottom = saturate(1.0 - vdepth / 1.83);
+                body = lerp(body, _ShallowColor.rgb * 1.12, bottom * 0.28);
                 body *= (0.6 + 0.4 * saturate(L.direction.y)) * lerp(0.8, 1.0, shadow);
                 body += _GlossyEnvironmentColor.rgb * 0.015;
 
@@ -518,7 +522,7 @@ Shader "SkiView/Water"
                 float D = (a1 * a1) / max(1e-5, 3.14159265 * d1 * d1) + 0.35 * (a2 * a2) / max(1e-5, 3.14159265 * d2 * d2);
                 float k = roughCap * 0.5; float G = 0.5 / max(1e-4, (NoL * (NoV2 * (1.0 - k) + k) + NoV2 * (NoL * (1.0 - k) + k)));
                 float Fsun = 0.02 + 0.98 * pow(1.0 - saturate(dot(V, H)), 5.0);
-                float spec = D * G * Fsun * _SunSpec * 0.45;
+                float spec = min(D * G * Fsun * _SunSpec * 0.45, 1.35);   // cap the sun disc so the lane does not blow out
                 col += L.color * spec * shadow * saturate(fres * 4.0);
                 // Sea of Thieves / Horizon: sunlit jade-emerald crest subsurface scattering
                 float sssCrest = pow(saturate(dot(V, -L.direction + n * 0.65)), 3.0)
