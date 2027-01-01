@@ -1063,7 +1063,8 @@ namespace SkiView
             bool slalom125 = !J && !trickOn125;   // r6b7 B2
             if (handBind125 && lH && rH) { lH.localPosition = handBindL125; rH.localPosition = handBindR125; }   // r6b7 B1: restore fixed bone lengths
             Transform fb = J ? jumpBootL : frontBoot, rb = J ? jumpBootR : rearBoot;
-            if (!J) PoseSki(root, s, carve);
+            // Deep sit: leave the ski where the start seated it on the water. PoseSki would drag it down to the sunk feet.
+            if (!J && dwsDepth <= 0.55f) PoseSki(root, s, carve);
             float sw = J ? 0f : Mathf.Clamp01(Mathf.InverseLerp(stretchFrom01, stretchFull01, rope01)) * Mathf.SmoothStep(0f, 1f, releaseWLeg) * s;
             Stretch01 = sw;
             float edge01n = Mathf.Clamp01(Mathf.Abs(edgeSigned) / 0.35f);
@@ -1465,11 +1466,14 @@ namespace SkiView
             if (Mathf.Abs(wantSide) < 0.05f) wantSide = releaseSide >= 0f ? 1f : -1f;
             float wantRel = J ? 0f : (buoy > 0 ? (float.IsNaN(ballTau) ? Mathf.Clamp01(ph.free * 1.8f) : Mathf.Clamp01(Mathf.Min((ballTau + 0.12f) / 0.06f, (0.90f - ballTau) / 0.20f))) : Mathf.Clamp01((turnReach - 0.25f) / 0.5f));
             releaseWLeg = Mathf.Lerp(releaseWLeg, wantRel, snapAll ? 1f : dt <= 0f ? 0f : 1f - Mathf.Exp(-12f * dt));
-            float wantRelLeg125 = wantRel; if (reachHandleOn && !J && buoy > 0 && !float.IsNaN(ballTau) && ballTau < regrabDoneTau && ballTau > -1.5f) wantRel = 0f; else if (reachHandleOn && !J && buoy > 0 && !float.IsNaN(ballTau) && ballTau >= regrabDoneTau && ballTau < freeRelTauStart) wantRel = 1f; else if (reachHandleOn && !J && buoy > 0 && !float.IsNaN(ballTau) && ballTau >= freeRelTauStart) wantRel = 0f;
+            // Scenes serialize a 1.25 s free hand after the ball. The hand is back on the handle right after the buoy.
+            float regrabAt125 = Mathf.Min(regrabDoneTau, 0.02f);
+            float releaseUntil125 = Mathf.Min(freeRelTauStart, 0.20f);
+            float wantRelLeg125 = wantRel; if (reachHandleOn && !J && buoy > 0 && !float.IsNaN(ballTau) && ballTau < regrabAt125 && ballTau > -1.5f) wantRel = 0f; else if (reachHandleOn && !J && buoy > 0 && !float.IsNaN(ballTau) && ballTau >= regrabAt125 && ballTau < releaseUntil125) wantRel = 1f; else if (reachHandleOn && !J && buoy > 0 && !float.IsNaN(ballTau) && ballTau >= releaseUntil125) wantRel = 0f;
             if (dt > 0f && regrabTime > 0f && wantRel < releaseW - 1e-4f)
             {
                 if (!regrabbing) { regrabbing = true; regrabFrom = releaseW; regrabT = 0f; }
-                regrabT += dt; releaseW = Mathf.Lerp(regrabFrom, wantRel, Mathf.SmoothStep(0f, 1f, regrabT / Mathf.Max(0.01f, (reachHandleOn && !J && buoy > 0) ? regrabTime125 : regrabTime)));
+                regrabT += dt; releaseW = Mathf.Lerp(regrabFrom, wantRel, Mathf.SmoothStep(0f, 1f, regrabT / Mathf.Max(0.01f, (reachHandleOn && !J && buoy > 0) ? Mathf.Min(regrabTime125, 0.16f) : regrabTime)));
             }
             else if (dt > 0f) { regrabbing = false; releaseW = Mathf.Lerp(releaseW, wantRel, 1f - Mathf.Exp(-12f * dt)); }
             else if (!regrabbing) releaseW = wantRel;
@@ -2095,6 +2099,23 @@ namespace SkiView
         {
             var root = transform.parent != null ? transform.parent : transform;
             PoseSki(root, 0.35f, 0f);
+        }
+
+        /// <summary>After the deep-water ski is seated on the surface, bend the knees so the boots stay in the bindings.</summary>
+        public void PlantFeetOnSki()
+        {
+            if (frontBoot == null || rearBoot == null || lUL == null || rUL == null || lLL == null || rLL == null || lF == null || rF == null) return;
+            Transform fb = LeftFootForward ? frontBoot : rearBoot;
+            Transform rb = LeftFootForward ? rearBoot : frontBoot;
+            Vector3 aF = AnkleTarget(fb), aR = AnkleTarget(rb);
+            Vector3 fwd = frontBoot.parent != null ? frontBoot.parent.forward : transform.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+            fwd.Normalize();
+            TwoBone(lUL, lLL, lF, aF, (lUL.position + aF) * 0.5f + fwd * 0.45f);
+            TwoBone(rUL, rLL, rF, aR, (rUL.position + aR) * 0.5f + fwd * 0.45f);
+            AimFoot(lF, lT, fb);
+            AimFoot(rF, rT, rb);
         }
 
         /// Ski sits in the water at speed: tail buried, tip up, rolled further onto its edge in a carve.

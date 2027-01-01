@@ -501,7 +501,7 @@ public static partial class SkiViewCapture
             {
                 Shot(cam, game, "jump_3_on_ramp", () => { Vector3 c = lip - side * 9f - fwd * 7f + Vector3.up * 1.3f; cam.transform.position = c; cam.transform.LookAt(Sk(0.9f)); cam.fieldOfView = Fov(c, Sk(0.9f), 6.5f); });
                 StepUntil(game, () => game.jphase == SkiViewGame.JPhase.Flight && game.JumpT >= 0.08f, 2f, 1f / 60f);
-                Shot(cam, game, "jump_4_takeoff", () => { Vector3 c = lip - side * 12f + fwd * 1.0f + Vector3.up * 0.8f; cam.transform.position = c; cam.transform.LookAt(Vector3.Lerp(Sk(0.6f), lip, 0.25f)); cam.fieldOfView = Fov(c, Sk(0.6f), 8f); });
+                Shot(cam, game, "jump_4_takeoff", () => { Vector3 c = lip + side * 14f + fwd * 2.0f + Vector3.up * 2.2f; cam.transform.position = c; cam.transform.LookAt(Vector3.Lerp(Sk(0.6f), lip, 0.25f)); cam.fieldOfView = Fov(c, Sk(0.6f), 8f); });
             }
             StepUntil(game, () => game.jphase == SkiViewGame.JPhase.Flight && game.JumpVel.y <= 0.4f, 3f, 1f / 60f);
             if (rc.stills)
@@ -511,7 +511,7 @@ public static partial class SkiViewCapture
                     Shot(cam, game, "jump_5_airborne", null);   // the playable shore jump camera
                     // close side view square to the flight line (pose check: the body folds forward over the skis)
                     Vector3 v = game.JumpVel; v.y = 0f; v.Normalize(); Vector3 sv = Vector3.Cross(Vector3.up, v); if (Vector3.Dot(sv, side) > 0) sv = -sv;
-                    Shot(cam, game, "jump_5b_side", () => { Vector3 c = Sk(0.4f) + sv * 11f + Vector3.up * 0.3f; cam.transform.position = c; cam.transform.LookAt(Sk(0.5f)); cam.fieldOfView = Fov(c, Sk(0.5f), 4.2f); });
+                    Shot(cam, game, "jump_5b_side", () => { Vector3 c = Sk(0.4f) + sv * 16f + Vector3.up * 1.4f; if (c.y < 1.2f) c.y = 1.2f; cam.transform.position = c; cam.transform.LookAt(Sk(0.5f)); cam.fieldOfView = Fov(c, Sk(0.5f), 4.2f); });
                 }
             }
             else Shot(cam, game, "jump_s_" + rc.name, null);
@@ -779,6 +779,12 @@ public static partial class SkiViewCapture
                     if (skins[i] != null && skins[i].enabled) { skin = skins[i].name + "@" + skins[i].bounds.center.ToString("F2") + " sz=" + skins[i].bounds.size.ToString("F2"); break; }
             }
             string skiP = game.ski != null ? game.ski.position.ToString("F2") : "-";
+            if (game.skier != null && (n.StartsWith("dws_") || n.StartsWith("fall_3")))
+            {
+                foreach (var br in game.skier.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+                    if (br != null && br.enabled && br.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        Debug.Log($"[SkiView] bodyrend {n} {br.name} c={br.bounds.center.ToString("F2")} minY={br.bounds.min.y:0.00} maxY={br.bounds.max.y:0.00}");
+            }
             Debug.Log($"[SkiView] posedbg {n} mode={game.mode} t={game.ActionT:0.00} head={(head != null ? head.position.ToString("F2") : "-")} hips={(hips != null ? hips.position.ToString("F2") : "-")} chestFwd={(chest != null ? chest.forward.ToString("F2") : "-")} footL={(lFoot != null ? lFoot.position.y.ToString("F2") : "-")} footR={(rFoot != null ? rFoot.position.y.ToString("F2") : "-")} skierEuler={game.skier.eulerAngles.ToString("F1")} cam={cam.transform.position.ToString("F2")} ski={skiP} skin={skin}");
         });
         RunTo(SkiViewGame.Mode.Fallen, 0.35f); Side("fall_1_catch", new Vector3(4.2f, 0.9f, 0.2f), new Vector3(0, 0.05f, 0), 40f);

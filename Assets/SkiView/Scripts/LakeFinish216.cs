@@ -11,7 +11,7 @@ namespace SkiView
     public static class LakeFinish216
     {
         public const float MaxDepthM = 1.83f;
-        const float TreeSetbackY = 1.55f;
+        const float TreeSetbackY = 2.35f;
 
         public static void Apply(SkiViewGame game)
         {
@@ -26,7 +26,8 @@ namespace SkiView
                 var col = terrain.GetComponent<TerrainCollider>();
                 if (col != null) col.terrainData = copy;
                 RaiseBed(terrain);
-                SetBackTrees(terrain);
+                SlopeShoreTerrain(terrain);
+                SetBackTrees(terrain, game);
                 PlantIslandTrees(terrain, game);
                 PlantShoreBelt(terrain);
                 terrain.drawTreesAndFoliage = true;
@@ -63,7 +64,30 @@ namespace SkiView
             Debug.Log($"[SkiView] lake finish bed: raised {raised} samples to {MaxDepthM:0.00} m");
         }
 
-        static void SetBackTrees(Terrain terrain)
+        /// <summary>The near bank is a short cliff in the rider cameras. Ease that lip down so the lawn runs into the water.</summary>
+        static void SlopeShoreTerrain(Terrain terrain)
+        {
+            var td = terrain.terrainData;
+            int res = td.heightmapResolution;
+            float[,] h = td.GetHeights(0, 0, res, res);
+            float y0 = terrain.transform.position.y;
+            float sy = td.size.y;
+            if (sy < 0.01f) return;
+            int sloped = 0;
+            for (int z = 0; z < res; z++)
+            for (int x = 0; x < res; x++)
+            {
+                float wy = y0 + h[z, x] * sy;
+                if (wy < 0.16f || wy > 1.35f) continue;
+                float want = Mathf.Lerp(wy, 0.10f, 0.62f);
+                h[z, x] = Mathf.Clamp01((want - y0) / sy);
+                sloped++;
+            }
+            if (sloped > 0) td.SetHeights(0, 0, h);
+            Debug.Log($"[SkiView] lake finish bank: sloped {sloped} shore samples");
+        }
+
+        static void SetBackTrees(Terrain terrain, SkiViewGame game)
         {
             var td = terrain.terrainData;
             var trees = td.treeInstances;
@@ -78,7 +102,19 @@ namespace SkiView
                 float wx = pos.x + t.position.x * size.x;
                 float wz = pos.z + t.position.z * size.z;
                 float wy = terrain.SampleHeight(new Vector3(wx, 0f, wz)) + pos.y;
-                if (wy < TreeSetbackY) { dropped++; continue; }
+                bool nearWater = wy < TreeSetbackY;
+                if (!nearWater)
+                {
+                    for (int k = 0; k < 8 && !nearWater; k++)
+                    {
+                        float ang = k * 0.785398f;
+                        float sx = wx + Mathf.Cos(ang) * 11f;
+                        float sz = wz + Mathf.Sin(ang) * 11f;
+                        float sy = terrain.SampleHeight(new Vector3(sx, 0f, sz)) + pos.y;
+                        if (sy < 0.25f) nearWater = true;
+                    }
+                }
+                if (nearWater && !(game != null && OnTurnIsland(game, new Vector3(wx, wy, wz)))) { dropped++; continue; }
                 keep.Add(t);
             }
             if (dropped > 0) td.treeInstances = keep.ToArray();
@@ -217,11 +253,15 @@ namespace SkiView
             mesh.name = mf.sharedMesh.name + " (finish216)";
             mesh.hideFlags = HideFlags.HideAndDontSave;
             var verts = mesh.vertices;
+            var tf = go.transform;
             int n = 0;
             for (int i = 0; i < verts.Length; i++)
             {
-                if (verts[i].y < 0.12f || verts[i].y > 1.55f) continue;
-                verts[i].y = Mathf.Lerp(verts[i].y, 0.08f, 0.82f);
+                // Work in world metres. A raised lip or a short vertical face reads as a retaining wall from the rider cameras.
+                Vector3 w = tf.TransformPoint(verts[i]);
+                if (w.y < -0.05f || w.y > 2.2f) continue;
+                w.y = w.y > 0.02f ? Mathf.Lerp(w.y, 0.04f, 0.96f) : Mathf.Lerp(w.y, -0.02f, 0.35f);
+                verts[i] = tf.InverseTransformPoint(w);
                 n++;
             }
             if (n == 0) return;
@@ -229,6 +269,18 @@ namespace SkiView
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             mf.sharedMesh = mesh;
+            var rend = go.GetComponent<Renderer>();
+            if (rend != null)
+            {
+                var mats = rend.materials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null || !mats[i].HasProperty("_BaseColor")) continue;
+                    Color c = mats[i].GetColor("_BaseColor");
+                    mats[i].SetColor("_BaseColor", Color.Lerp(c, new Color(0.28f, 0.38f, 0.18f), 0.55f));
+                }
+                rend.materials = mats;
+            }
             var mc = go.GetComponent<MeshCollider>();
             if (mc != null) mc.sharedMesh = mesh;
             Debug.Log($"[SkiView] lake finish shore: eased {n} lip vertices");
@@ -247,33 +299,78 @@ namespace SkiView
                 n++;
             }
             if (n > 0) Debug.Log($"[SkiView] lake finish: hid {n} retaining-wall pieces");
+            int shown = 0;
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (r == null || !r.enabled) continue;
+                Bounds b = r.bounds;
+                if (b.size.y < 0.55f || b.min.y > 0.45f || b.max.y < 0.15f || b.max.y > 4f) continue;
+                if (b.size.x > 80f && b.size.z > 80f) continue;
+                Debug.Log($"[SkiView] shorewall {r.name} minY={b.min.y:0.00} maxY={b.max.y:0.00} size={b.size.ToString("F1")}");
+                if (++shown >= 12) break;
+            }
         }
 
         static void VaryHouses()
         {
-            var seen = new Dictionary<string, int>();
-            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            var roots = new Dictionary<string, List<Transform>>();
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
             {
-                if (r == null) continue;
-                string n = r.name;
-                if (n.IndexOf("kit_", System.StringComparison.OrdinalIgnoreCase) < 0
-                    && n.IndexOf("house", System.StringComparison.OrdinalIgnoreCase) < 0
-                    && n.IndexOf("villa", System.StringComparison.OrdinalIgnoreCase) < 0
-                    && n.IndexOf("ranch", System.StringComparison.OrdinalIgnoreCase) < 0
-                    && n.IndexOf("pueblo", System.StringComparison.OrdinalIgnoreCase) < 0
-                    && n.IndexOf("cottage", System.StringComparison.OrdinalIgnoreCase) < 0
-                    && n.IndexOf("bldg", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-                string key = (r.sharedMaterial != null ? r.sharedMaterial.name : n) + "|" + n;
-                seen.TryGetValue(key, out int k);
-                seen[key] = k + 1;
-                if (k == 0) continue;
-                float hue = ((k * 37) % 100) / 100f;
-                Color tint = Color.HSVToRGB(hue, 0.22f, 1f);
-                r.transform.localScale = Vector3.Scale(r.transform.localScale, new Vector3(1f + 0.03f * (k % 3), 1f + 0.02f * ((k + 1) % 3), 1f + 0.025f * ((k + 2) % 3)));
-                var block = new MaterialPropertyBlock();
-                r.GetPropertyBlock(block);
-                block.SetColor("_BaseColor", tint);
-                r.SetPropertyBlock(block);
+                if (t == null || t.parent == null) continue;
+                string n = t.name;
+                bool house = n.IndexOf("kit_", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("house", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("villa", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("ranch", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("pueblo", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("cottage", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("bldg", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!house) continue;
+                if (t.GetComponent<Renderer>() == null && t.GetComponentInChildren<Renderer>() == null) continue;
+                // Prefer the placed instance, not every child mesh.
+                if (t.parent.name.IndexOf("kit_", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || t.parent.name.IndexOf("house", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                string key = n;
+                int cut = key.IndexOf(" (");
+                if (cut > 0) key = key.Substring(0, cut);
+                if (!roots.TryGetValue(key, out var list)) { list = new List<Transform>(); roots[key] = list; }
+                list.Add(t);
+            }
+            foreach (var kv in roots)
+            {
+                var list = kv.Value;
+                for (int k = 0; k < list.Count; k++)
+                {
+                    var root = list[k];
+                    float hue = ((k * 37 + 11) % 100) / 100f;
+                    Color tint = Color.HSVToRGB(hue, 0.28f + 0.08f * (k % 3), 0.86f + 0.04f * (k % 4));
+                    if (k > 0)
+                    {
+                        root.localScale = Vector3.Scale(root.localScale, new Vector3(1f + 0.06f * (k % 3), 1f + 0.04f * ((k + 1) % 3), 1f + 0.05f * ((k + 2) % 3)));
+                        root.localRotation *= Quaternion.Euler(0f, (k % 2 == 0 ? 1f : -1f) * (5f + 3f * (k % 4)), 0f);
+                    }
+                    foreach (var r in root.GetComponentsInChildren<Renderer>())
+                    {
+                        if (r == null) continue;
+                        var mats = r.materials;
+                        for (int m = 0; m < mats.Length; m++)
+                        {
+                            if (mats[m] == null) continue;
+                            if (mats[m].HasProperty("_BaseColor"))
+                            {
+                                Color c = mats[m].GetColor("_BaseColor");
+                                mats[m].SetColor("_BaseColor", Color.Lerp(c, tint, 0.55f));
+                            }
+                            if (mats[m].HasProperty("_Color"))
+                            {
+                                Color c = mats[m].GetColor("_Color");
+                                mats[m].SetColor("_Color", Color.Lerp(c, tint, 0.55f));
+                            }
+                        }
+                        r.materials = mats;
+                    }
+                }
+                if (list.Count > 1) Debug.Log($"[SkiView] lake finish houses: varied {list.Count} copies of {kv.Key}");
             }
         }
 
@@ -317,7 +414,7 @@ namespace SkiView
         static void SoftenWarmGrade(string lakeId)
         {
             // A warm key plus a hot sky reads as an orange cast on skin. Ease every lake, and ease the bright lanes harder.
-            float k = lakeId == "heronmarsh" || lakeId == "tallpine" || lakeId == "marrowind" ? 0.55f : 0.28f;
+            float k = lakeId == "heronmarsh" || lakeId == "tallpine" || lakeId == "marrowind" ? 0.62f : 0.40f;
             foreach (var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
             {
                 if (light == null || light.type != LightType.Directional) continue;
@@ -331,20 +428,31 @@ namespace SkiView
 
         static void ShowLakeBed(string lakeId)
         {
-            float clarity = lakeId == "marrowind" ? 0.45f : lakeId == "heronmarsh" ? 0.4f : lakeId == "nightfire" ? 0.25f : 0.65f;
+            float clarity = lakeId == "nightfire" ? 0.45f : lakeId == "marrowind" ? 0.85f : 1.35f;
             foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
                 if (r == null) continue;
-                var mats = r.sharedMaterials;
+                var mats = r.materials;
                 bool any = false;
                 for (int i = 0; i < mats.Length; i++)
                 {
                     var m = mats[i];
                     if (m == null || m.shader == null || m.shader.name != "SkiView/Water") continue;
-                    if (!m.HasProperty("_BedClarity")) continue;
-                    if (m.GetFloat("_BedClarity") < 0.05f) { m.SetFloat("_BedClarity", clarity); any = true; }
+                    if (m.HasProperty("_BedClarity")) { m.SetFloat("_BedClarity", Mathf.Max(m.GetFloat("_BedClarity"), clarity)); any = true; }
+                    if (m.HasProperty("_ShallowColor"))
+                    {
+                        Color shallow = m.GetColor("_ShallowColor");
+                        m.SetColor("_ShallowColor", Color.Lerp(shallow, new Color(0.16f, 0.28f, 0.24f), 0.55f));
+                        any = true;
+                    }
+                    if (m.HasProperty("_DeepColor"))
+                    {
+                        Color deep = m.GetColor("_DeepColor");
+                        m.SetColor("_DeepColor", Color.Lerp(deep, new Color(0.035f, 0.09f, 0.10f), 0.45f));
+                        any = true;
+                    }
                 }
-                if (any) r.sharedMaterials = mats;
+                if (any) r.materials = mats;
             }
         }
 
@@ -352,8 +460,8 @@ namespace SkiView
         {
             var sky = RenderSettings.skybox;
             if (sky == null) return;
-            if (sky.HasProperty("_Exposure") && sky.GetFloat("_Exposure") > 1.2f)
-                sky.SetFloat("_Exposure", 1.15f);
+            if (sky.HasProperty("_Exposure") && sky.GetFloat("_Exposure") > 1.02f)
+                sky.SetFloat("_Exposure", 1.0f);
         }
     }
 }

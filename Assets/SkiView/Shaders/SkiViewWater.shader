@@ -88,6 +88,8 @@ Shader "SkiView/Water"
             float4 _SVW2Absorb;   // xyz per-channel extinction x (1/_DepthFade), luminance mean ~1 so each lake keeps its authored depth; w shallow in-scatter
             float4 _SVW2WakeK;    // x curl lip gain, y turquoise trail gain, z froth gain, w turbulent wash gain
             float4 _SVW2WindDir;  // xy = wind direction on the water (C# copy of LakeDetail _SVWind.xy, normalised; (0.8,0.6) fallback)
+            // xyz = skier root, w = cover radius. Non-zero during the deep-water sit and the vest float, so water stays over the submerged body.
+            float4 _SVSkierCover;
             static float gW2Curl = 0, gW2Face = 0, gW2Froth = 0, gW2Trail = 0, gW2Wash = 0;   // Wake() -> frag side channel (per pixel, WAVE2 only)
 
             struct Attributes { float4 positionOS : POSITION; };
@@ -497,9 +499,22 @@ Shader "SkiView/Water"
                 }
 
                 float2 suv = i.screenPos.xy / i.screenPos.w;
-                float sceneEye = LinearEyeDepth(SampleSceneDepth(suv), _ZBufferParams);
+                float rawDepth = SampleSceneDepth(suv);
+                float sceneEye = LinearEyeDepth(rawDepth, _ZBufferParams);
                 float thick = max(0, sceneEye - i.screenPos.w);
                 float vdepth = thick * saturate(abs(V.y) + 0.15);
+                // A body just under the surface makes thick small, and the bed-clarity path then drops alpha.
+                // That draws the submerged skier as if he were sitting on top of the water. Keep the surface closed over him.
+                float skierCover = 0;
+                if (_SVSkierCover.w > 0.05)
+                {
+                    // Cover the water patch over the skier. Depth alone misses him when the bed is what the depth buffer sees.
+                    float nearPatch = saturate(1.0 - length(P.xz - _SVSkierCover.xz) / _SVSkierCover.w);
+                    float3 sceneWS = ComputeWorldSpacePosition(suv, rawDepth, UNITY_MATRIX_I_VP);
+                    float nearBody = saturate(1.0 - length(sceneWS.xz - _SVSkierCover.xz) / _SVSkierCover.w);
+                    float submerged = (sceneWS.y < P.y - 0.012 && sceneWS.y > P.y - 1.20 && thick < 1.30) ? 1.0 : 0.0;
+                    skierCover = max(nearPatch * nearPatch, nearBody * submerged);
+                }
 
                 float4 shadowCoord = TransformWorldToShadowCoord(P);
                 Light L = GetMainLight(shadowCoord);
@@ -565,7 +580,7 @@ Shader "SkiView/Water"
                 }
                 float reflW = saturate(fres * (1.0 - 0.35 * wakeBubbles) * (1.0 - 0.95 * saturate(wash * 1.6) * (1.0 - 0.7 * slick)) * (1.0 - 0.6 * chop));
                 // Looking down beside the ski, a full mirror of the dark bank reads as a black stripe. Keep the reflection, but let the water body show through at steep view angles.
-                reflW *= lerp(0.42, 1.0, saturate(NoV * 1.35));
+                reflW *= lerp(0.10, 0.52, saturate(NoV * 1.35));
                 float3 col = lerp(body, refl, reflW);
 
                 // AAA: Smith-GGX dual-scale sun glitter (capillary + swell) replacing Blinn-Phong
@@ -674,11 +689,18 @@ Shader "SkiView/Water"
                 float alpha = max(saturate(thick / 0.35), max(foam, wash));
                 // Lake bed: the opaque bed is already in the frame buffer, so let the blend show it instead of sampling the opaque texture.
                 // bedT = share of the pixel that is bed light: absorbed with depth, hidden by reflection, foam and churn.
-                if (_BedClarity > 0.01)
+                if (_BedClarity > 0.01 && skierCover < 0.02)
                 {
-                    float bedT = min(exp(-vdepth / _BedClarity) * (1.0 - reflW) * (1.0 - max(foam, wash)), 0.85);
+                    // Vertical depth, so a shallow bed still shows when the rider camera looks across the lake.
+                    float bedDepth = thick * max(abs(V.y), 0.10);
+                    float bedT = min(exp(-bedDepth / _BedClarity) * (1.0 - 0.45 * reflW) * (1.0 - max(foam, wash)), 0.92);
                     col = max(0.0, (col - bedT * body) / (1.0 - bedT));
                     alpha *= 1.0 - bedT;
+                }
+                if (skierCover > 0.01)
+                {
+                    alpha = lerp(alpha, 0.94, skierCover);
+                    col = lerp(col, body, skierCover * 0.55);
                 }
                 if (_SVWaterDebug > 0.5) return half4(wash, caps, slick, 1);   // capture diagnostic (SV_WATER_DEBUG=1)
                 col = MixFog(col, i.fogFactor);

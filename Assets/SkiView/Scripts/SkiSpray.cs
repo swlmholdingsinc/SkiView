@@ -46,10 +46,10 @@ namespace SkiView
         public float wallMinH125 = 2.05f, wallMaxH125 = 3.5f;   // r4 (Karthik option c): floor 2.00 -> 2.05 so apex p50 (~0.975 H) stays >= 2.0 m
         public float wallEdgeFloor125 = 0.75f;      // amplitude at a flat ski (edge01 <= 0.5); 1 at edge01 >= 1. Never 0: every ball throws a wall
         public float wallSpeedRefMS125 = 15.20f;    // 34 mph; height scales with (boat speed / ref)^2, clamped 0.8..1.3 (ballistic, derived)
-        public float wallRate125 = 2000f;           // COLIN-WD206: dense core sheet, particles/s at full envelope, High (x Spray). Was 2400 on a single streak emitter.
-        public int wallCap125 = 2000;               // core alive cap, High. Edge cap is wallEdgeCap125; core+edge = 2760 (15% over the old 2400).
-        public float wallEdgeRate125 = 760f;        // COLIN-WD206: edge droplet streaks only
-        public int wallEdgeCap125 = 760;
+        public float wallRate125 = 2600f;           // droplet curtain: dense enough to read as a wall of water off the rail
+        public int wallCap125 = 2400;               // core alive cap, High. Mobile Spray scale still cuts the count.
+        public float wallEdgeRate125 = 1100f;       // edge droplets, same launch as the core
+        public int wallEdgeCap125 = 900;
         public float wallOutM125 = 0.80f;           // outward drift of the wall top at its apex (m), off the outside edge, away from the turn
         public float sheetMaxH125 = 1.70f;          // cut/pull sheet apex cap (m); the tall wall is the turn wall only
         /// <summary>TURNWALL-B: floor on the preset count scale for the wall (SkiViewQuality.Spray is 0.4 / 0.7 / 1). Guards presence if a
@@ -212,8 +212,8 @@ namespace SkiView
                 var sm = sheet.main;
                 sm.maxParticles = Mathf.Max(sm.maxParticles, 4800);
                 sm.startLifetime = new ParticleSystem.MinMaxCurve(0.68f, 1.06f);
-                sm.startSize = new ParticleSystem.MinMaxCurve(0.028f, 0.078f);   // droplets, not a stretched sheet
-                sm.startColor = new Color(0.97f, 0.99f, 1f, 0.72f);
+                sm.startSize = new ParticleSystem.MinMaxCurve(0.028f, 0.055f);   // separate droplets, large enough to read at chase distance
+                sm.startColor = new Color(0.97f, 0.99f, 1f, 0.36f);
                 sm.gravityModifier = 1.08f;
                 var slv = sheet.limitVelocityOverLifetime;
                 slv.enabled = false;
@@ -224,14 +224,17 @@ namespace SkiView
                 noise.scrollSpeed = 0.35f;
                 noise.damping = true;
                 noise.octaveCount = 2;
+                var ssol = sheet.sizeOverLifetime;
+                ssol.enabled = true;
+                ssol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.85f, 1f, 1.25f));
                 var sr = sheet.GetComponent<ParticleSystemRenderer>();
                 if (sr != null)
                 {
-                    // Velocity streaks read as droplets leaving the rail. Billboards stacked into a flat white sheet.
-                    sr.renderMode = ParticleSystemRenderMode.Stretch;
-                    sr.velocityScale = 0.06f;
-                    sr.lengthScale = 1.6f;
-                    sr.maxParticleSize = 0.07f;
+                    // Round droplets, small on screen, so the carve reads as a curtain rather than a white sheet.
+                    sr.renderMode = ParticleSystemRenderMode.Billboard;
+                    sr.velocityScale = 0f;
+                    sr.lengthScale = 1f;
+                    sr.maxParticleSize = 0.055f;
                 }
             }
             if (rooster != null)
@@ -239,16 +242,20 @@ namespace SkiView
                 var rm = rooster.main;
                 rm.maxParticles = Mathf.Max(rm.maxParticles, 2400);
                 rm.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.90f);
-                rm.startSize = new ParticleSystem.MinMaxCurve(0.036f, 0.098f);
-                rm.startColor = new Color(0.97f, 0.99f, 1f, 0.44f);
+                rm.startSize = new ParticleSystem.MinMaxCurve(0.030f, 0.058f);
+                rm.startColor = new Color(0.97f, 0.99f, 1f, 0.38f);
                 var rlv = rooster.limitVelocityOverLifetime;
                 rlv.enabled = false;
+                var rsol = rooster.sizeOverLifetime;
+                rsol.enabled = true;
+                rsol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.8f, 1f, 1.2f));
                 var rr = rooster.GetComponent<ParticleSystemRenderer>();
                 if (rr != null)
                 {
-                    rr.renderMode = ParticleSystemRenderMode.Stretch;
-                    rr.velocityScale = 0.056f;
-                    rr.lengthScale = 1.72f;
+                    rr.renderMode = ParticleSystemRenderMode.Billboard;
+                    rr.velocityScale = 0f;
+                    rr.lengthScale = 1f;
+                    rr.maxParticleSize = 0.055f;
                 }
             }
             if (mist != null)
@@ -491,7 +498,7 @@ namespace SkiView
             ssh.randomDirectionAmount = sheetFix ? 0.18f : 0.065f;   // fan the droplets into a curved curtain off the rail
             var sem = sheet.emission;
             // Slalom keeps a thinner droplet fan; the turn wall carries the carve. Jump/trick keep the denser sheet.
-            float sheetRate = passLook125 ? 2800f : 6200f;
+            float sheetRate = passLook125 ? 1100f : 1600f;
             sem.rateOverTime = sheetRate * Mathf.Min(sheetAmt, 2.25f) * SkiViewQuality.Spray;
 
             if (mist != null)
@@ -518,7 +525,7 @@ namespace SkiView
                 rm.startSpeed = CapSpeedJ9(3.2f + 4.4f * roosterAmt, 5.2f + 6.8f * roosterAmt, ApexSpeedCapJ9(rm.gravityModifier.constant, rDir.y, 12f, pTail.y, SprayMaxHJ9));   // COLIN-J9 ceiling (binds only at gravity < ~0.3)
                 var rsh = rooster.shape; rsh.angle = 6.5f + 5f * e; rsh.radius = 0.05f;
                 var rem = rooster.emission;
-                rem.rateOverTime = 2100f * roosterAmt * SkiViewQuality.Spray;
+                rem.rateOverTime = 1400f * roosterAmt * SkiViewQuality.Spray;
             }
 
             // --- Foam ribbon on the water ---
@@ -611,7 +618,7 @@ namespace SkiView
         // COLIN-WD206: same Box / randomDirection 0 / maxParticleSize 0.25 as r4. Density only (alpha, size, core/edge, soft/mat alpha).
         static void WallBox125(ParticleSystem ps)
         {
-            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(0.90f, 0.04f, 0.05f); sh.rotation = Vector3.zero; sh.randomDirectionAmount = 0f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(1.35f, 0.06f, 0.08f); sh.rotation = Vector3.zero; sh.randomDirectionAmount = 0f;
         }
 
         static void WallCoreLifetime125(ParticleSystem ps)
@@ -638,7 +645,7 @@ namespace SkiView
             // dense billboard core: fills as a sheet. Shape, launch and timing stay with DriveTurnWall125 / r4.
             // COLIN-J9: size 0.16-0.24 -> 0.14-0.22 and alpha 1.0 -> WallCoreAlphaJ9 (same cap / rate: phone fill <= 210m3, see J9 README)
             // Droplet curtain, not a filled sheet: velocity-stretched droplets, noise so the fan curves off the rail.
-            wall125 = MakeSystem("TurnWall125", transform, mat, wallCap125, 1.0f, 1.02f, new Vector2(0.045f, 0.095f), WallCoreAlphaJ9, 1.15f, streak: true);
+            wall125 = MakeSystem("TurnWall125", transform, mat, wallCap125, 1.05f, 1.02f, new Vector2(0.048f, 0.095f), 0.62f, 1.20f, streak: false);
             WallBox125(wall125);
             WallCoreLifetime125(wall125);
             {
@@ -655,10 +662,10 @@ namespace SkiView
                 wsh.randomDirectionAmount = 0.22f;
             }
             var r = wall125.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Stretch;
-            r.velocityScale = 0.07f;
-            r.lengthScale = 1.8f;
-            r.maxParticleSize = 0.14f;
+            r.renderMode = ParticleSystemRenderMode.Billboard;
+            r.velocityScale = 0f;
+            r.lengthScale = 1f;
+            r.maxParticleSize = 0.12f;
             if (mat != null)
             {
                 // wall-only instance: do not write the shared Spray_sheet mat or spray_sheet.png.
@@ -669,23 +676,21 @@ namespace SkiView
                 if (coreMat.HasProperty("_AlphaMul")) coreMat.SetFloat("_AlphaMul", 1.0f);
                 if (coreMat.HasProperty("_SoftDist")) coreMat.SetFloat("_SoftDist", 0.22f);   // COLIN-J9: 0.18 -> 0.22 m (far fade 0.15-0.25, <= maxParticleSize)
                 if (coreMat.HasProperty("_ScatterPow")) coreMat.SetFloat("_ScatterPow", 4f); // COLIN-J9: 6 -> 4, wider backlit lobe (sun rim on the thin sheet)
-                // Streaked water tiles, stretched along velocity, so the wall reads as droplets rather than white puffs.
-                var sheetTex = WallSheetTexJ9();
-                var coreTex = sheetTex != null ? sheetTex : WallCoreTex125();
+                // Round droplet texture, not the streaked sheet tile. spray_drop is not in Resources, so use the wall-core puff at droplet size.
+                var coreTex = WallCoreTex125();
                 if (coreTex != null && coreMat.HasProperty("_BaseMap")) coreMat.SetTexture("_BaseMap", coreTex);
-                if (sheetTex != null && coreMat.HasProperty("_BaseMap")) WallSheetFlipbookJ9(wall125);
                 coreMat = SprayTexGuard.Guarded(coreMat, "wall125-core", true);
                 r.sharedMaterial = coreMat;
             }
             // edge droplets: the old streak look, slightly smaller / lower alpha, same box and launch
             // COLIN-J9: thinner, longer droplet streaks: size 0.08-0.16 -> 0.06-0.12, alpha 0.62 -> 0.55, velocityScale 0.06 -> 0.085, lengthScale 1.9 -> 1.6
-            wallEdge125 = MakeSystem("TurnWallEdge125", transform, mat, wallEdgeCap125, 1.0f, 1.02f, new Vector2(0.028f, 0.062f), WallEdgeAlphaJ9, 1.45f, streak: true);
+            wallEdge125 = MakeSystem("TurnWallEdge125", transform, mat, wallEdgeCap125, 1.05f, 1.02f, new Vector2(0.036f, 0.072f), 0.50f, 1.25f, streak: false);
             WallBox125(wallEdge125);
             var re = wallEdge125.GetComponent<ParticleSystemRenderer>();
-            re.renderMode = ParticleSystemRenderMode.Stretch;
-            re.velocityScale = 0.085f;
-            re.lengthScale = 1.7f;
-            re.maxParticleSize = 0.12f;
+            re.renderMode = ParticleSystemRenderMode.Billboard;
+            re.velocityScale = 0f;
+            re.lengthScale = 1f;
+            re.maxParticleSize = 0.09f;
             {
                 var noise = wallEdge125.noise;
                 noise.enabled = true;
@@ -798,7 +803,8 @@ namespace SkiView
             var mm = wall125.main;
             float g = 9.81f * Mathf.Max(0.1f, mm.gravityModifier.constant), vUp = Mathf.Sqrt(2f * g * Mathf.Max(0.1f, H)), tUp = vUp / g;
             float vOut = wallOutM125 / Mathf.Max(0.1f, tUp);
-            Vector3 v = up * vUp + away * vOut + back * (0.25f * vOut);
+            // More outward drift so the turn reads as a curtain leaving the rail, not a vertical fountain.
+            Vector3 v = up * (vUp * 0.82f) + away * (vOut * 1.85f) + back * (0.35f * vOut);
             float spd = v.magnitude;
             // COLIN-TW1 r3 (Karthik spec: apex p50 ~95-100 % of H, p90 <= H): H stays the ceiling. Speeds are 0.98-1.00 of the speed that
             // reaches H from the 0.04 m launch point (pMid.y below); was 0.82-1.00 of spd, whose median apex was only ~84 % of H (Booster probe).
@@ -836,7 +842,7 @@ namespace SkiView
             }
             DriveOne(wall125, wallRate125);
             DriveOne(wallEdge125, wallEdgeRate125);
-            if (mist != null && w > 0f) { var me = mist.emission; me.rateOverTime = me.rateOverTime.constant + 340f * w * amp * q125b; }
+            if (mist != null && w > 0f) { var me = mist.emission; me.rateOverTime = me.rateOverTime.constant + 620f * w * amp * q125b; }
         }
     }
 }
