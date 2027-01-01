@@ -728,4 +728,34 @@ public static partial class SkiViewCapture
         }
         return false;
     }
+
+    /// <summary>Boat-cam and a longer course look so gate and turn balls can be judged for tournament orange.</summary>
+    public static void BuoyShotsAll()
+    {
+        Directory.CreateDirectory(OutDir);
+        BuoyShots("skiview", SkiViewBuilder.SCENE);
+        foreach (var id in SkiViewBuilder.LAKES)
+            if (File.Exists(SkiViewBuilder.LakeScenePath(id))) BuoyShots(id, SkiViewBuilder.LakeScenePath(id));
+        Debug.Log("[SkiView] buoy shots done");
+    }
+
+    static void BuoyShots(string id, string scene)
+    {
+        EditorSceneManager.OpenScene(scene);
+        var game = UnityEngine.Object.FindFirstObjectByType<SkiViewGame>();
+        if (game == null) { Debug.LogWarning("[SkiView] buoy shots: no game in " + id); return; }
+        game.autopilot = true; game.camMode = SkiViewGame.CamMode.Broadcast; game.Init();
+        var cam = game.cam;
+        int pcQ = Array.FindIndex(QualitySettings.names, n => n.Contains("PC")); if (pcQ >= 0) QualitySettings.SetQualityLevel(pcQ, true);
+        StepUntil(game, () => game.mode == SkiViewGame.Mode.Pass && game.sim.nextBuoy >= 1, 400f);
+        Shot(cam, game, "buoy_" + id + "_boatcam", null);
+        Vector3 fS = new Vector3(game.path.courseFwdSouth.x, 0, game.path.courseFwdSouth.y);
+        Vector3 pE = new Vector3(-fS.z, 0, fS.x);
+        Shot(cam, game, "buoy_" + id + "_course", () =>
+        {
+            cam.fieldOfView = 42f;
+            cam.transform.position = fS * 180f + pE * -18f + Vector3.up * 8f;
+            cam.transform.LookAt(fS * -40f + Vector3.up * 0.4f);
+        });
+    }
 }

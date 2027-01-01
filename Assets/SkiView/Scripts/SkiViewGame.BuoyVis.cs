@@ -13,8 +13,28 @@ namespace SkiView
         class Vis { public Transform t; public Vector3 basePos, baseScale; public float wl; public bool big; public int turnIdx = -1; public float bobT; }
         List<Vis> buoyVis; bool buoyVisTried; float buoyVisScale = -1f; LakeDetail lakeDetail; bool slalomHidden; GameObject slalomCourse;
         public static bool BuoyVisOff; public static float BuoyScreenH = -1f;   // capture hooks (BuoyScreenH no longer used for sizing)
-        static readonly Color BUOY_ORANGE = new Color(1f, 0.40f, 0.02f);
+        // Linear project: a raw (1, 0.40, 0.02) is treated as linear and renders as washed salmon.
+        // Author the tournament orange in sRGB, then convert, and keep a little emission so distance and night stay orange.
+        public static readonly Color BUOY_ORANGE = new Color(1f, 0.34f, 0.015f, 1f).linear;
+        static readonly Color BUOY_EMIT = new Color(0.42f, 0.10f, 0.0f, 1f).linear;
         public const float PHONE_BUOY_SCALE = 1.25f;
+
+        public static void PaintTournamentOrange(Material m)
+        {
+            if (m == null) return;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", BUOY_ORANGE);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", BUOY_ORANGE);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.42f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            if (m.HasProperty("_EnvironmentReflections")) m.SetFloat("_EnvironmentReflections", 0f);
+            if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 1f);
+            if (m.HasProperty("_EmissionColor"))
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", BUOY_EMIT);
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            }
+        }
 
         void InitBuoyVis()
         {
@@ -26,8 +46,7 @@ namespace SkiView
             Material turnO = orig("BuoyTurn"), gateO = orig("BuoyGate"), guideM = orig("BuoyGuide"), preM = orig("BuoyPreGate");
             if (turnO == null) { Debug.LogWarning("[SkiView] buoys: BuoyTurn material not found, leaving the builder's course as is"); return; }
             var orange = new Material(turnO) { name = "BuoyTournamentOrange" };
-            orange.SetColor("_BaseColor", BUOY_ORANGE); if (orange.HasProperty("_Color")) orange.SetColor("_Color", BUOY_ORANGE);
-            orange.SetFloat("_Smoothness", 0.72f); if (orange.HasProperty("_Metallic")) orange.SetFloat("_Metallic", 0f);
+            PaintTournamentOrange(orange);
             if (guideM == null) guideM = turnO; if (preM == null) preM = turnO;
             var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere); var sphere = tmp.GetComponent<MeshFilter>().sharedMesh; if (Application.isPlaying) Destroy(tmp); else DestroyImmediate(tmp);
             var balls = new List<Transform>(course.GetComponentsInChildren<Transform>(true));

@@ -349,6 +349,8 @@ public static partial class SkiViewCapture
         game.ApplyVisuals(true);
         place?.Invoke();
         game.PublishSkierWaterCover();
+        if (name.StartsWith("dws_") || name.StartsWith("fall_3"))
+            Debug.Log($"[SkiView] prerender {name} cover={Shader.GetGlobalVector("_SVSkierCover")} clipY={Shader.GetGlobalFloat("_SVWaterClipY"):0.000} mode={game.mode} t={game.ActionT:0.00}");
         var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
         rt.Create();
         bool ok = false;
@@ -714,6 +716,30 @@ public static partial class SkiViewCapture
         Debug.Log("[SkiView] env shots done");
     }
 
+    public static void DwsProbe()
+    {
+        Directory.CreateDirectory(OutDir);
+        EditorSceneManager.OpenScene(SkiViewBuilder.SCENE);
+        var game = UnityEngine.Object.FindFirstObjectByType<SkiViewGame>();
+        var cam = game.cam; game.autopilot = true; game.Init();
+        game.BeginFall("Capture: fall");
+        int g = 0;
+        while (!(game.mode == SkiViewGame.Mode.DeepStart && game.ActionT >= 0.4f) && g++ < 2000) game.SimulateFor(1f / 60f);
+        Shot(cam, game, "dws_probe", () =>
+        {
+            var anim = game.rig != null ? game.rig.animator : null;
+            Transform head = anim != null ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+            Transform hips = anim != null ? anim.GetBoneTransform(HumanBodyBones.Hips) : null;
+            Vector3 aim = hips != null && head != null ? (hips.position + head.position) * 0.5f : game.SkierPos;
+            aim.y = Mathf.Max(aim.y, 0.15f);
+            cam.fieldOfView = 38f;
+            cam.transform.position = aim + new Vector3(3.4f, 0.7f, 1.2f);
+            cam.transform.LookAt(aim);
+            Debug.Log($"[SkiView] dwsprobe root={(game.skier != null ? game.skier.position.ToString("F2") : "-")} anim={(anim != null ? anim.transform.position.ToString("F2") : "-")} hips={(hips != null ? hips.position.ToString("F2") : "-")} head={(head != null ? head.position.ToString("F2") : "-")} cover={Shader.GetGlobalVector("_SVSkierCover")}");
+        });
+        Debug.Log("[SkiView] dws probe done");
+    }
+
     public static void RiderShots()
     {
         Directory.CreateDirectory(OutDir);
@@ -787,7 +813,8 @@ public static partial class SkiViewCapture
                     if (br != null && br.enabled && br.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0)
                         Debug.Log($"[SkiView] bodyrend {n} {br.name} c={br.bounds.center.ToString("F2")} minY={br.bounds.min.y:0.00} maxY={br.bounds.max.y:0.00}");
             }
-            Debug.Log($"[SkiView] posedbg {n} mode={game.mode} t={game.ActionT:0.00} head={(head != null ? head.position.ToString("F2") : "-")} hips={(hips != null ? hips.position.ToString("F2") : "-")} chestFwd={(chest != null ? chest.forward.ToString("F2") : "-")} footL={(lFoot != null ? lFoot.position.y.ToString("F2") : "-")} footR={(rFoot != null ? rFoot.position.y.ToString("F2") : "-")} skierEuler={game.skier.eulerAngles.ToString("F1")} root={(game.skier != null ? game.skier.position.ToString("F2") : "-")} cam={cam.transform.position.ToString("F2")} ski={skiP} skin={skin} cover={Shader.GetGlobalVector("_SVSkierCover")}");
+            string animP = game.rig != null && game.rig.animator != null ? game.rig.animator.transform.position.ToString("F2") : "-";
+            Debug.Log($"[SkiView] posedbg {n} mode={game.mode} t={game.ActionT:0.00} head={(head != null ? head.position.ToString("F2") : "-")} hips={(hips != null ? hips.position.ToString("F2") : "-")} chestY={(chest != null ? chest.position.y.ToString("F2") : "-")} chestFwd={(chest != null ? chest.forward.ToString("F2") : "-")} footL={(lFoot != null ? lFoot.position.y.ToString("F2") : "-")} footR={(rFoot != null ? rFoot.position.y.ToString("F2") : "-")} skierEuler={game.skier.eulerAngles.ToString("F1")} root={(game.skier != null ? game.skier.position.ToString("F2") : "-")} anim={animP} cam={cam.transform.position.ToString("F2")} ski={skiP} skin={skin} cover={Shader.GetGlobalVector("_SVSkierCover")}");
             if (n.StartsWith("dws_") || n.StartsWith("fall_3"))
             {
                 foreach (var rr in game.skier.GetComponentsInChildren<Renderer>(false))

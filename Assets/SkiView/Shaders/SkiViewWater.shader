@@ -508,11 +508,10 @@ Shader "SkiView/Water"
                 float skierCover = 0;
                 if (_SVSkierCover.w > 0.05)
                 {
-                    // Close the lake over the sit and the vest float. The body is already in the depth buffer, so a
-                    // reconstructed-height test misses him and the clear water draws him sitting on the surface.
-                    // Opaque water plus the depth test hides only the part below the waterline.
+                    // Keep bed clarity from opening a hole over the sit and the vest float.
+                    // The skier shaders cut the body at the waterline, so the lake does not need an opaque disk.
                     float dist = length(P.xz - _SVSkierCover.xz);
-                    skierCover = saturate((_SVSkierCover.w - dist) / 0.45);
+                    skierCover = saturate((_SVSkierCover.w - dist) / 1.15);
                 }
 
                 float4 shadowCoord = TransformWorldToShadowCoord(P);
@@ -698,7 +697,14 @@ Shader "SkiView/Water"
                 }
                 if (skierCover > 0.01)
                 {
-                    alpha = lerp(alpha, 1.0, skierCover);
+                    // Close the bed-clarity hole without painting a hard disk. The body is cut at the waterline.
+                    alpha = max(alpha, lerp(alpha, 0.86, skierCover * skierCover));
+                    float coverDist = length(P.xz - _SVSkierCover.xz);
+                    // Soft lap at the body, not a white life-ring.
+                    float ring = saturate(1.0 - abs(coverDist - 0.55) / 0.22);
+                    foam = max(foam, ring * 0.16 * skierCover);
+                    col = lerp(col, _FoamColor.rgb, ring * 0.10 * skierCover);
+                    alpha = max(alpha, ring * 0.22 * skierCover);
                 }
                 if (_SVWaterDebug > 0.5) return half4(wash, caps, slick, 1);   // capture diagnostic (SV_WATER_DEBUG=1)
                 col = MixFog(col, i.fogFactor);

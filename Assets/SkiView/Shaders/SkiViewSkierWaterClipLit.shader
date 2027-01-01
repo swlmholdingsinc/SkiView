@@ -49,7 +49,7 @@ Shader "SkiView/SkierWaterClipLit"
 
             half4 frag(V i) : SV_Target
             {
-                if (_SVSkierCover.w > 0.05 && i.ws.y < 0.02) discard;
+                if (_SVSkierCover.w > 0.05 && i.ws.y < _SVWaterClipY) discard;
                 float4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
                 float3 n = normalize(i.n);
                 Light L = GetMainLight();

@@ -180,7 +180,7 @@ namespace SkiView
         /// <summary>Depth for the in-water pose: the sink before a DWS, then the DWS itself.</summary>
         float WaterDepth => mode == Mode.Sink ? SinkDepth : DwsDepth;
         bool WaterPose => mode == Mode.Sink || mode == Mode.DeepStart;
-        float DwsDepth => mode == Mode.DeepStart ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, dwsDuration * 0.82f, actionT)) : 0f;   // sit through the first tug, then rise onto the ski
+        float DwsDepth => mode == Mode.DeepStart ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.20f, dwsDuration * 0.94f, actionT)) : 0f;   // stay chest-deep through the first pull, then rise onto the ski
         bool inited;
         Vector3 skierPos, skierPrev, skierVel, boatPos, boatFwd;
         readonly Vector4[] wake = new Vector4[40];
@@ -690,9 +690,9 @@ namespace SkiView
             {
                 float dd = DwsDepth;
                 if (actionT < 0.9f) splash[3] = new Vector4(flat.x, flat.z, simTime - actionT, -0.8f);   // floating, waiting for the pull
-                if (!dwsPatchDone && actionT >= 0.9f) { dwsPatchDone = true; splash[4] = new Vector4(flat.x, flat.z, simTime, 0.7f); }   // churned patch where he sat
+                if (!dwsPatchDone && actionT >= 0.9f) { dwsPatchDone = true; splash[4] = new Vector4(flat.x, flat.z, simTime, 0.28f); }   // small churn where he sat, not a white sheet
                 // plowing: the ski and body push a bow wave until the ski planes
-                float plow = Mathf.Clamp01(Mathf.InverseLerp(0.5f, 1.2f, actionT)) * Mathf.Clamp01(dd * 1.6f) * Mathf.Clamp01(skierVel.magnitude / 4f);
+                float plow = Mathf.Clamp01(Mathf.InverseLerp(1.1f, 1.8f, actionT)) * Mathf.Clamp01(dd * 1.1f) * Mathf.Clamp01(skierVel.magnitude / 4f);
                 plowAcc += plow * 900f * bdt * (fpShown ? 0.35f : 1f);   // first person: the eye is right over the chest spray
                 int n = Mathf.FloorToInt(plowAcc); plowAcc -= n;
                 if (n > 0)
@@ -1064,6 +1064,7 @@ namespace SkiView
                 bool settledFloat = mode == Mode.Fallen && actionT >= 1.90f;
                 if (!settledFloat && (WaterPose || mode == Mode.Fallen) && skier != null && rig.HeadY < 0.24f)
                     skier.position += Vector3.up * (0.24f - rig.HeadY);   // rig rides the skier root; do not lift it twice
+                if (WaterPose && WaterDepth > 0.45f) SettleDeepSit();
                 RefreshSkierSkin();
                 if (mode == Mode.Pass && skier != null && rig != null && rig.animator != null)
                 {
@@ -1259,6 +1260,13 @@ namespace SkiView
                 Transform hips = rig.animator.GetBoneTransform(HumanBodyBones.Hips);
                 Transform chest = rig.animator.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
                 Transform head = rig.animator.GetBoneTransform(HumanBodyBones.Head);
+                // The deep-water clip walks the hips off the skier root. Put the body back over the root before the sit.
+                if (hips != null)
+                {
+                    Vector3 hipOff = hips.position - skier.position;
+                    hipOff.y = 0f;
+                    if (hipOff.sqrMagnitude > 0.04f) hips.position -= hipOff;
+                }
                 if (hips != null && chest != null)
                 {
                     float wantChest = Mathf.Lerp(0.48f, 0.04f, Mathf.Clamp01(dd));
@@ -1325,6 +1333,23 @@ namespace SkiView
             if (Mathf.Abs(low - 0.02f) > 0.004f) skiT.position += Vector3.up * (0.02f - low);
         }
 
+        /// <summary>Deep-water sit and end-of-pass sink: drop the root until the waterline crosses the vest, face still clear.</summary>
+        void SettleDeepSit()
+        {
+            if (skier == null || rig == null || rig.animator == null) return;
+            var anim = rig.animator;
+            Transform head = anim.GetBoneTransform(HumanBodyBones.Head);
+            Transform chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? anim.GetBoneTransform(HumanBodyBones.Hips);
+            if (head == null || chest == null) return;
+            const float chestWant = -0.04f;
+            const float headMin = 0.17f;
+            if (chest.position.y > chestWant && head.position.y > headMin)
+                skier.position += Vector3.down * Mathf.Min(chest.position.y - chestWant, head.position.y - headMin);
+            head = anim.GetBoneTransform(HumanBodyBones.Head);
+            if (head != null && head.position.y < headMin)
+                skier.position += Vector3.up * (headMin - head.position.y);
+        }
+
         void SettleVestFloat()
         {
             if (skier == null || rig == null || rig.animator == null) return;
@@ -1379,15 +1404,20 @@ namespace SkiView
             head = anim.GetBoneTransform(HumanBodyBones.Head);
             hips = anim.GetBoneTransform(HumanBodyBones.Hips);
             chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
-            if (hips != null && hips.position.y > -0.12f) skier.position += Vector3.down * (hips.position.y + 0.16f);
-            if (hips != null && hips.position.y < -0.26f) skier.position += Vector3.up * (-0.16f - hips.position.y);
+            Vector3 floatOff = hips.position - skier.position;
+            floatOff.y = 0f;
+            if (floatOff.sqrMagnitude > 0.04f) hips.position -= floatOff;
+            hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            if (hips != null && hips.position.y > -0.18f) skier.position += Vector3.down * (hips.position.y + 0.22f);
+            if (hips != null && hips.position.y < -0.32f) skier.position += Vector3.up * (-0.22f - hips.position.y);
             head = anim.GetBoneTransform(HumanBodyBones.Head);
-            if (head != null && head.position.y < 0.20f) skier.position += Vector3.up * (0.20f - head.position.y);
+            // Face stays clear. A 0.16 m floor was lifting the hips back onto the surface after the sink.
+            if (head != null && head.position.y < 0.11f) skier.position += Vector3.up * (0.11f - head.position.y);
             chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
             hips = anim.GetBoneTransform(HumanBodyBones.Hips);
             // Sink until the waterline crosses the vest, and keep the face clear.
-            if (chest != null && chest.position.y > 0.05f && head != null && head.position.y > 0.22f)
-                skier.position += Vector3.down * Mathf.Min(chest.position.y - 0.02f, head.position.y - 0.20f);
+            if (chest != null && chest.position.y > -0.02f && head != null && head.position.y > 0.11f)
+                skier.position += Vector3.down * Mathf.Min(chest.position.y + 0.06f, head.position.y - 0.11f);
         }
 
         /// <summary>Close the lake over the chest-deep sit and the vest float. The cover follows the posed body, not the root.</summary>

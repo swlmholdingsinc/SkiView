@@ -100,7 +100,7 @@ Shader "SkiView/AnisoHair"
                 #ifdef LOD_FADE_CROSSFADE
                 LODFadeCrossFade(i.cs);   // first: dither out before any clip/lighting work
                 #endif
-                if (_SVSkierCover.w > 0.05 && i.ws.y < 0.02) discard;
+                if (_SVSkierCover.w > 0.05 && i.ws.y < _SVWaterClipY) discard;
                 float4 albedoTex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 float outA = 1.0;
                 if (_AlphaToMask > 0.5) { float aw = max(fwidth(albedoTex.a), 1e-4); outA = saturate((albedoTex.a - _Cutoff) / aw + 0.5); clip(albedoTex.a - 0.02); }   // 6d2n A2C: sharpened coverage (MSAA targets only)

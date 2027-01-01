@@ -254,7 +254,7 @@ public static partial class SkiViewBuilder
 
         // ---------- jump course buoys (AWSA p.94), shown in jump mode only. s = metres down-course of the top edge, y toward the ramp
         var jc = new GameObject("JumpCourse"); jc.transform.SetParent(root, false); builtJumpCourse = jc.transform;
-        var green = Lit("BuoyPreGate", new Color(0.2f, 0.85f, 0.3f), 0.6f); var red = Lit("BuoyGate", new Color(0.95f, 0.12f, 0.1f), 0.6f); var yellow = Lit("BuoyGuide", new Color(1f, 0.85f, 0.1f), 0.6f);
+        var green = Lit("BuoyPreGate", new Color(0.2f, 0.85f, 0.3f), 0.6f); var red = Lit("BuoyGate", SkiViewGame.BUOY_ORANGE, 0.42f, 0f, new Color(0.42f, 0.10f, 0f, 1f).linear); var yellow = Lit("BuoyGuide", new Color(1f, 0.85f, 0.1f), 0.6f);
         Vector3 xaxis0 = f * along + side * (RAMP_FROM_SLALOM - RAMP_FROM_XAXIS);
         void JB(string n, float s, float y, Material mat) { Prim(PrimitiveType.Sphere, n, jc.transform, xaxis0 + f * s + side * y + Vector3.up * (0.115f - 0.115f), Vector3.one * 0.23f, mat); }
         JB("15PG", -210, 0, green); JB("19PG", -210, -4, green);

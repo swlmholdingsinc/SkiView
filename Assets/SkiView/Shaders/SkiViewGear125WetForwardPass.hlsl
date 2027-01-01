@@ -39,7 +39,7 @@ void G125WetLitFragment(
     ApplyPerPixelDisplacement(viewDirTS, input.uv);
 #endif
 
-    if (_SVSkierCover.w > 0.05 && input.positionWS.y < 0.02) discard;
+    if (_SVSkierCover.w > 0.05 && input.positionWS.y < _SVWaterClipY) discard;
     SurfaceData surfaceData;
     InitializeStandardLitSurfaceData(input.uv, surfaceData);
     UNITY_BRANCH                                   // = [branch]; uniform per draw (material CBUFFER), no divergence

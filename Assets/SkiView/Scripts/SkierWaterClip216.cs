@@ -37,7 +37,7 @@ namespace SkiView
                 var r = rends[i];
                 if (r == null || r is ParticleSystemRenderer) continue;
                 string n = r.name;
-                if (n.IndexOf("Ski", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (n.IndexOf("SkiV3", System.StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("SkiBody", System.StringComparison.OrdinalIgnoreCase) >= 0 || n == "Ski") continue;
                 if (n.IndexOf("Spray", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 if (n.IndexOf("Rope", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 var src = r.sharedMaterials;
