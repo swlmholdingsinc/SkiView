@@ -59,6 +59,9 @@ namespace SkiView
         {
             if (w3Airborne) return true;
             if (trickCrestWindow <= 0f) return false;
+#if SKIVIEW_W3_CLINICS_COACH
+            SkiViewClinicJT.OnTrickPop(Mathf.Abs(sim.theta), true);   // W3-13 crest-window launch
+#endif
             w3AirVy = W3Trick.LaunchVy(w3EdgeLatched, flip); w3AirHang = W3Trick.HangTime(w3AirVy);
             w3AirY = 0f; w3AirPeak = 0f; w3LastAirPeak = 0f; w3AirT = 0f; w3TouchT = -1f;
             w3Airborne = true; w3AirFlip = flip; trickCrestWindow = 0f;

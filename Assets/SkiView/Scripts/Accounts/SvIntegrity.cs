@@ -7,7 +7,7 @@ namespace SkiView.Accounts
 {
     /// <summary>
     /// Native App Attest (iOS) / Play Integrity (Android) bridge. Attest the device key once,
-    /// then assert on /runs/start, /runs/submit and /claims. Failures are silent: the worker
+    /// then assert on the run endpoints. Failures are silent: the worker
     /// still accepts the score into the unverified bucket. WebGL and the editor never attest.
     /// </summary>
     public static class SvIntegrity
@@ -75,7 +75,7 @@ namespace SkiView.Accounts
             yield break;
         }
 
-        /// <summary>Build the integrity payload bound to <paramref name="bind"/> (a challenge, ticket:seed, or claim:ticket).</summary>
+        /// <summary>Build the integrity payload bound to <paramref name="bind"/> (a challenge or ticket:seed).</summary>
         public static IEnumerator Prepare(SvAccounts acc, string bind, Action<SvIntegrityBody> done)
         {
             SvIntegrityBody body = null;

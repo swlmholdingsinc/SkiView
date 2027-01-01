@@ -3,7 +3,22 @@ guid: 5a70e776b0bc4265eb84f3f4356d180a
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_tour_judges_tower_glass
+    second: {fileID: 2100000, guid: f1ee4a082f334dd4a9b31f54d69d6e63, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_tour_judges_tower_metal
+    second: {fileID: 2100000, guid: 03f1057cb397fc6458772f3ac19139e2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_tour_judges_tower_siding
+    second: {fileID: 2100000, guid: 2f2a902e836b9ff498b96ba4b531a6cd, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

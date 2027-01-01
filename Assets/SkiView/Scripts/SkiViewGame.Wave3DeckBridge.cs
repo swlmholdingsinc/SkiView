@@ -58,6 +58,9 @@ namespace SkiView
         /// (main EndTrickPass(true) = store FinishTrickPass(fell: true), which runs the IWWF 9.17 W3PendingOnFall and the 9.08 pass rule).</summary>
         void FailTrick(string reason)
         {
+#if SKIVIEW_W3_CLINICS_COACH
+            SkiViewMicroCoach.NoteTrickFail(reason == "Fell after finish", leanRightDeg, Mathf.DeltaAngle(trickFacingBack ? 180f : 0f, trickYaw) * (trickSpinTarget < 0f ? -1f : 1f)); SetCoach(SkiViewMicroCoach.ResolveTrickFall(), 5f); SkiViewClinicJT.OnTrickFall();   // W3-11 / W3-13
+#endif
             if (W3.TrickKeys && W3KeysFailLog(reason)) trickSpinCode = null;
             if (trickSpinCode != null) LogDenied(trickSpinCode.Value, trickSpinRev, 0, reason);
             trickSpinRemain = 0f; trickSpinCode = null; trickSlideT = 0f;

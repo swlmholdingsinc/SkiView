@@ -78,6 +78,18 @@ Shader "SkiView/HumanSkin"
         _N6DropNrmMap ("6d2n4 droplet / bead normal (neutral until Holly)", 2D) = "bump" {}
         _N6DropletTiling ("6d2n droplet tiling", Float) = 14
         _N6DropletFadeS ("6d2n droplet fade (s)", Float) = 6
+        // ---- skier-realism-r1 (Colin, Dec 11 2026). _R1On 0 (default) -> exact dev16 output. Set at runtime by SkiSkierLookR1.cs (SKIVIEW_SKIERLOOK_R1=0 = off).
+        _R1On ("r1 realism: skin micro-roughness + micro-normal + warm wrap + spray-band wetness (0 = dev16)", Float) = 0
+        _R1RoughDry ("r1 dry skin perceptual roughness floor", Range(0.3,0.8)) = 0.56
+        _R1SpecGain ("r1 dry base lobe gain", Range(0,1)) = 0.70
+        _R1MicroScale ("r1 micro-normal tiling (uv)", Float) = 620
+        _R1MicroStr ("r1 micro-normal strength", Range(0,0.5)) = 0.10
+        _R1Wrap ("r1 terminator absorption RGB (warm shadow edge)", Vector) = (0.0, 0.14, 0.22, 0)
+        _R1TermGain ("r1 red terminator band gain", Range(0,1)) = 0.22
+        _R1BodyWetScale ("r1 x _Wetness outside the spray band (idle film)", Range(0,1)) = 0.15
+        _R1BandWet ("r1 wetness inside the spray band", Range(0,1)) = 0.75
+        _R1WetTopM ("r1 spray band top above water (m)", Float) = 0.42
+        _R1WetFadeM ("r1 spray band fade height (m)", Float) = 0.30
     }
     SubShader
     {
@@ -103,12 +115,14 @@ Shader "SkiView/HumanSkin"
             // GetAdditionalLight loop, so a URP layer-7 Light never reaches this shader on its own.
             float4 _SV211FillDir, _SV211FillCol;   // xyz = to-light, w = on; rgb = pre-multiplied intensity
             float4 _SV211RimDir,  _SV211RimCol;
+            float _R1WaterY;   // skier-realism-r1 global: water surface Y under the skier (SkiSkierLookR1, Shader.SetGlobalFloat)
 
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST; float4 _BaseColor; float _BumpScale, _Smoothness, _Metallic;
             float _SSSStrength, _Thickness, _Wetness, _PoreScale, _PoreStrength, _ClipHeadUV, _TransMaskG; float4 _HeadClipPlane; float4 _HeadClipOrigin;
             float _N6SSS, _N6ThickFloor, _N6ScatterGain, _N6Cavity, _N6CavDiffuse, _N6CavSpec, _N6Detail, _N6DetailTiling, _N6DetailScale, _N6Wet, _N6WetSelScale, _N6FilmDarken, _N6CoatIOR, _N6CoatSmooth, _N6SmoothCap, _N6GrazeGain, _WetAge, _N6Droplets, _N6DropletTiling, _N6DropletFadeS, _N6WetLobe, _N6WetFill, _N6WetFillGain, _N6WetLook, _N6WetSmooth, _N6WetDarken, _N6WetMaskGain, _N6WetView, _N6WetViewGain, _N6WetViewUp, _N6DropNrm, _N6DropNrmTiling, _N6DropNrmScale, _N6S5, _N6S5SheenI, _N6S5SheenRough, _N6S5SheenClamp, _N6S5Drop, _N6S5Debug, _N6S6, _N6S6SmoothMax, _N6S6WetTail, _N6S6FadeS, _N6S6CoatT0, _N6S6CoatSoft, _N6DetailWetDamp;
             float4 _N6ThickSel, _N6ScatterTint, _N6CavSel, _N6WetSel;
+            float _R1On, _R1RoughDry, _R1SpecGain, _R1MicroScale, _R1MicroStr, _R1TermGain, _R1BodyWetScale, _R1BandWet, _R1WetTopM, _R1WetFadeM; float4 _R1Wrap;   // skier-realism-r1 (same layout in all 3 passes: SRP Batcher)
             CBUFFER_END
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
@@ -163,6 +177,10 @@ Shader "SkiView/HumanSkin"
                 float s6Age = (_N6S6 > 0.5) ? saturate(_WetAge / max(0.1, _N6S6FadeS)) : 0.0;
                 float wetness = _Wetness * ((_N6S6 > 0.5) ? lerp(1.0, _N6S6WetTail, s6Age) : 1.0);
                 if (_N6S6 > 0.5) smoothBase = min(smoothBase, _N6S6SmoothMax);
+                // r1: water sheen only where spray hits. Idle film x _R1BodyWetScale; the band from the water line up to _R1WetTopM (shins/knees, the
+                //   spray sheet height at 38 off) stays wet. Fall pulses from WetnessDriver raise _Wetness itself, so a full-body soak still reads wet.
+                float r1Band = 0.0;
+                if (_R1On > 0.5) { r1Band = saturate((_R1WaterY + _R1WetTopM - i.ws.y) / max(0.05, _R1WetFadeM)); wetness = max(wetness * _R1BodyWetScale, _R1BandWet * r1Band * saturate(wetness * 4.0)); }
                 float3 nTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale);
                 float3 nMap5 = nTS;   // 6d2n5 debug 3: the normal map alone (texture vs lighting split for the shoulder bands)
                 // 6d2n4: early wet mask so pores shrink and the droplet slot can scale with wetness. Identical to the later wetM when _N6WetLook=0.
@@ -175,6 +193,15 @@ Shader "SkiView/HumanSkin"
                 float p0 = poreN(pu), px = poreN(pu + float2(0.02,0)), py = poreN(pu + float2(0,0.02));
                 float poreW = (_N6WetLook > 0.5) ? lerp(1.0, 0.25, wetM0) : (0.5 + 0.5 * wetness);
                 nTS.xy += float2(p0 - px, p0 - py) * _PoreStrength * poreW;
+                float r1Cav = 1.0;
+                if (_R1On > 0.5) {   // r1: two-octave skin micro-relief (pores + fine creases); breaks the broad sun lobe into skin-like grain. Damped where wet (film fills it).
+                    float2 mu = i.uv * _R1MicroScale; float2 mv = mu * 2.71 + 17.3;
+                    float m0 = poreN(mu), mx = poreN(mu + float2(0.35, 0)), my = poreN(mu + float2(0, 0.35));
+                    float q0 = poreN(mv), qx = poreN(mv + float2(0.35, 0)), qy = poreN(mv + float2(0, 0.35));
+                    float r1W = _R1MicroStr * (1.0 - 0.6 * saturate(wetness));
+                    nTS.xy += (float2(m0 - mx, m0 - my) * 0.65 + float2(q0 - qx, q0 - qy) * 0.35) * r1W;
+                    r1Cav = lerp(1.0, 0.55 + 0.45 * m0, 0.6);   // pore cavity -> specular occlusion
+                }
                 if (_N6Detail > 0.5) { float3 dn = UnpackNormalScale(SAMPLE_TEXTURE2D(_N6DetailMap, sampler_N6DetailMap, i.uv * _N6DetailTiling), _N6DetailScale * (1.0 - _N6DetailWetDamp * wetM0)); nTS = float3(nTS.xy + dn.xy, nTS.z * dn.z); }   // 6d2n whiteout blend
                 if (_N6Droplets > 0.5) { float dw = saturate(1.0 - _WetAge / max(0.1, _N6DropletFadeS)) * wetness; float3 dd = UnpackNormalScale(SAMPLE_TEXTURE2D(_N6DropletMap, sampler_N6DropletMap, i.uv * _N6DropletTiling), dw); nTS = float3(nTS.xy + dd.xy, nTS.z * dd.z); }
                 if (_N6WetLook > 0.5 && _N6DropNrm > 0.5) { float ds = _N6DropNrmScale * wetM0; if (_N6S5Drop > 0.5) ds *= saturate(1.0 - _WetAge / max(0.1, _N6DropletFadeS)); float3 dd4 = UnpackNormalScale(SAMPLE_TEXTURE2D(_N6DropNrmMap, sampler_N6DropNrmMap, i.uv * _N6DropNrmTiling), ds); nTS = float3(nTS.xy + dd4.xy, nTS.z * dd4.z); }
@@ -196,6 +223,11 @@ Shader "SkiView/HumanSkin"
                 }
                 float3 sss = lerp(float3(0.42, 0.36, 0.34), float3(1.0, 0.96, 0.93), smoothstep(0.0, 1.0, wL))
                            + (1.0 - abs(nl)) * rimTint * _SSSStrength;
+                if (_R1On > 0.5) {   // r1: warm sub-surface terminator. Lit side (|nl| >= 0.5) is EXACTLY dev16 (keeps the r3.5 head/neck/body match);
+                    //   toward the terminator G/B are absorbed (_R1Wrap.yz) and a red scatter band is added, so the shadow edge goes red-orange, not grey clay.
+                    float tb = saturate(1.0 - abs(nl) * 2.0);
+                    sss = sss * (1.0 - tb * _R1Wrap.rgb) + tb * _R1TermGain * _SSSStrength * float3(0.55, 0.12, 0.05);
+                }
                 float trans = pow(saturate(dot(Vd, -Ld + N * 0.35)), 3.5) * _Thickness * _SSSStrength;
                 trans *= lerp(1.0, mask.g, _TransMaskG);   // v3e scalptint: OSPREY MaskMS.G = 0 under the hairline falloff (no rust transCol); other skins: _TransMaskG 0 = unchanged
                 if (_N6SSS > 0.5) trans *= max(_N6ThickFloor, saturate(dot(mask, _N6ThickSel)));   // 6d2n: thin areas (ears/knuckles/knees) from MaskMS.G
@@ -210,6 +242,7 @@ Shader "SkiView/HumanSkin"
                 // 6d2n4 Diego add-on: only lerp the base skin lobe if SKIVIEW_SKIN6N4_SMOOTH set (_N6WetSmooth > 0.5). Holly v4e tightens the coat only.
                 if (_N6WetLook > 0.5 && _N6Wet > 0.5 && _N6WetSmooth > 0.5)
                     rough1 = max(0.04, lerp(rough1, 1.0 - _N6WetSmooth, wetM));
+                if (_R1On > 0.5) rough1 = max(rough1, lerp(_R1RoughDry, 0.30, saturate(wetness)));   // r1: dry skin is rough (0.5-0.6), only wet film tightens it
                 float rough2 = lerp(0.30, 0.16, wetness);   // HOLLY lookfix6 v2: broader wet sun lobe (was 0.18,0.07)
                 // v4e: coat roughness from _N6CoatSmooth / _N6SmoothCap (face cap 0.93 -> ~0.07). Hoisted so the fill lobe can use it (it sits outside the _N6Wet block).
                 float roughC = max(0.04, 1.0 - min(_N6CoatSmooth, _N6SmoothCap));
@@ -219,8 +252,10 @@ Shader "SkiView/HumanSkin"
                 float3 f0 = lerp(float3(0.028, 0.028, 0.028), albedo.rgb, metallic);
                 float3 f0w = float3(0.042, 0.042, 0.042);
                 float3 spec1 = min(SV_D_GGX(NoH, rough1) * SV_V_Smith(NoV, NoL, rough1) * SV_F_Schlick(f0, VoH) * NoL, 6.0);
+                if (_R1On > 0.5) spec1 *= _R1SpecGain * r1Cav;
                 float3 spec2 = min(SV_D_GGX(NoH, rough2) * SV_V_Smith(NoV, NoL, rough2) * SV_F_Schlick(f0w, VoH) * NoL * wetness, 6.0);
                 float3 env = GlossyEnvironmentReflection(reflect(-Vd, N), rough1, 1.0) * SV_F_Schlick(f0, NoV);
+                if (_R1On > 0.5) env *= r1Cav;
                 // HOLLY lookfix6 v2: wet ENV lobe (unshadowed) so back-lit lats/forearms catch the bright sunset sky under V1.
                 float wetMask = saturate(mask.a / 0.70);
                 float3 envWet = GlossyEnvironmentReflection(reflect(-Vd, N), rough2, 1.0) * SV_F_Schlick(float3(0.02, 0.02, 0.02), NoV) * (wetness * wetMask);
@@ -339,6 +374,7 @@ Shader "SkiView/HumanSkin"
             float _SSSStrength, _Thickness, _Wetness, _PoreScale, _PoreStrength, _ClipHeadUV, _TransMaskG; float4 _HeadClipPlane; float4 _HeadClipOrigin;
             float _N6SSS, _N6ThickFloor, _N6ScatterGain, _N6Cavity, _N6CavDiffuse, _N6CavSpec, _N6Detail, _N6DetailTiling, _N6DetailScale, _N6Wet, _N6WetSelScale, _N6FilmDarken, _N6CoatIOR, _N6CoatSmooth, _N6SmoothCap, _N6GrazeGain, _WetAge, _N6Droplets, _N6DropletTiling, _N6DropletFadeS, _N6WetLobe, _N6WetFill, _N6WetFillGain, _N6WetLook, _N6WetSmooth, _N6WetDarken, _N6WetMaskGain, _N6WetView, _N6WetViewGain, _N6WetViewUp, _N6DropNrm, _N6DropNrmTiling, _N6DropNrmScale, _N6S5, _N6S5SheenI, _N6S5SheenRough, _N6S5SheenClamp, _N6S5Drop, _N6S5Debug, _N6S6, _N6S6SmoothMax, _N6S6WetTail, _N6S6FadeS, _N6S6CoatT0, _N6S6CoatSoft, _N6DetailWetDamp;
             float4 _N6ThickSel, _N6ScatterTint, _N6CavSel, _N6WetSel;
+            float _R1On, _R1RoughDry, _R1SpecGain, _R1MicroScale, _R1MicroStr, _R1TermGain, _R1BodyWetScale, _R1BandWet, _R1WetTopM, _R1WetFadeM; float4 _R1Wrap;   // skier-realism-r1 (same layout in all 3 passes: SRP Batcher)
             CBUFFER_END
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             float3 _LightDirection; float3 _LightPosition;
@@ -396,6 +432,7 @@ Shader "SkiView/HumanSkin"
             float _SSSStrength, _Thickness, _Wetness, _PoreScale, _PoreStrength, _ClipHeadUV, _TransMaskG; float4 _HeadClipPlane; float4 _HeadClipOrigin;
             float _N6SSS, _N6ThickFloor, _N6ScatterGain, _N6Cavity, _N6CavDiffuse, _N6CavSpec, _N6Detail, _N6DetailTiling, _N6DetailScale, _N6Wet, _N6WetSelScale, _N6FilmDarken, _N6CoatIOR, _N6CoatSmooth, _N6SmoothCap, _N6GrazeGain, _WetAge, _N6Droplets, _N6DropletTiling, _N6DropletFadeS, _N6WetLobe, _N6WetFill, _N6WetFillGain, _N6WetLook, _N6WetSmooth, _N6WetDarken, _N6WetMaskGain, _N6WetView, _N6WetViewGain, _N6WetViewUp, _N6DropNrm, _N6DropNrmTiling, _N6DropNrmScale, _N6S5, _N6S5SheenI, _N6S5SheenRough, _N6S5SheenClamp, _N6S5Drop, _N6S5Debug, _N6S6, _N6S6SmoothMax, _N6S6WetTail, _N6S6FadeS, _N6S6CoatT0, _N6S6CoatSoft, _N6DetailWetDamp;
             float4 _N6ThickSel, _N6ScatterTint, _N6CavSel, _N6WetSel;
+            float _R1On, _R1RoughDry, _R1SpecGain, _R1MicroScale, _R1MicroStr, _R1TermGain, _R1BodyWetScale, _R1BandWet, _R1WetTopM, _R1WetFadeM; float4 _R1Wrap;   // skier-realism-r1 (same layout in all 3 passes: SRP Batcher)
             CBUFFER_END
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             float3 _LightDirection; float3 _LightPosition;

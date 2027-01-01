@@ -16,10 +16,10 @@ using UnityEngine.Rendering.Universal;
 /// its own folder so the home lake's assets are never replaced.</summary>
 public static partial class SkiViewBuilder
 {
-    public static readonly string[] LAKES = { "cedarbend", "saltwhite", "villaserena", "tallpine", "heronmarsh", "saguaro", "harrowpond", "gulfwind", "marrowind" };
+    public static readonly string[] LAKES = { "cedarbend", "saltwhite", "villaserena", "tallpine", "heronmarsh", "saguaro", "harrowpond", "gulfwind", "marrowind", "nightfire", "glaciermirror", "calderacove" };   // w3dev3: the 3 new lakes (scenes cloned from saltwhite, Addressables Lake_<id>)
     public static readonly Dictionary<string, string> LAKE_NAMES = new Dictionary<string, string> { { "skiview", "Ski View" }, { "cedarbend", "Cedar Bend" }, { "saltwhite", "Saltwhite" },
         { "villaserena", "Villa Serena" }, { "tallpine", "Tall Pine" }, { "heronmarsh", "Heron Marsh" },
-        { "saguaro", "Saguaro Flats" }, { "harrowpond", "Harrow Pond" }, { "gulfwind", "Gulfwind" }, { "marrowind", "Marrowind" } };   // pass 19
+        { "saguaro", "Saguaro Flats" }, { "harrowpond", "Harrow Pond" }, { "gulfwind", "Gulfwind" }, { "marrowind", "Marrowind" }, { "nightfire", "Floodlight Arena" }, { "glaciermirror", "Glacier Mirror" }, { "calderacove", "Caldera Cove" } };   // pass 19
     public static string LakeScenePath(string id) => $"Assets/SkiView/Scenes/SkiViewLake_{id}.unity";
     public static string LakeDir(string id) => $"Assets/SkiView/Lakes/{id}/";
     static bool LakeReady(string id) => File.Exists(LakeDir(id) + "venue.json");

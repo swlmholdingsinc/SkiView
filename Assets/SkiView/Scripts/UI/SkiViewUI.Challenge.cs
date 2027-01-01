@@ -5,18 +5,25 @@ namespace SkiView.UI
 {
     /// <summary>
     /// UI Toolkit views for:
-    ///   1) Official Challenge Mode ("WIN A FREE SKI — BEAT 3 BUOYS @ 43 OFF · 36 MPH")
+    ///   1) Official Challenge Mode ("BEAT 3 BUOYS @ 43 OFF · 36 MPH")
     ///   2) Interactive HUD Trick Controls Deck (surface spins, wake pop, Wake Backflip, Frontflip &amp; Flip 180)
     /// </summary>
     public partial class SkiViewUI
     {
         [System.NonSerialized] VisualElement challengeMenu;
-        [System.NonSerialized] Label chalBestLbl, chalAttLbl, chalPrizeLbl;
+        [System.NonSerialized] Label chalBestLbl, chalAttLbl;
+#if SKIVIEW_PRIZE
+        [System.NonSerialized] Label chalPrizeLbl;
+#endif
         [System.NonSerialized] VisualElement trickDeck;
 
         void BuildChallenge()
         {
-            challengeMenu = Menu(out var safe, "OFFICIAL TOURNAMENT CHALLENGE", SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? "WIN A FREE SKI · 43 OFF" : "43 OFF · 36 MPH", NavBack);
+#if SKIVIEW_PRIZE
+            challengeMenu = Menu(out var safe, "OFFICIAL TOURNAMENT CHALLENGE", "WIN A FREE SKI · 43 OFF", NavBack);
+#else
+            challengeMenu = Menu(out var safe, "OFFICIAL TOURNAMENT CHALLENGE", "43 OFF · 36 MPH", NavBack);
+#endif
             Btn("TITLE", "sv-btn sv-btn--ghost", challengeMenu.Q(className: "sv-header"), ToTitle, "back");
 
             var body = El("sv-body", safe);
@@ -34,15 +41,21 @@ namespace SkiView.UI
             var badge = Lb("SWLM HOLDINGS OFFICIAL SHORTLINE CHALLENGE · 36 MPH · ZERO ASSISTS", "t-micro t-gold", card);
             badge.style.marginBottom = 6;
 
-            var h = Lb(SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? "BEAT 3 BUOYS @ 43 OFF — WIN A REAL FREE SKI" : "BEAT 3 BUOYS @ 43 OFF", "t-h1", card);
+#if SKIVIEW_PRIZE
+            var h = Lb("BEAT 3 BUOYS @ 43 OFF — WIN A REAL FREE SKI", "t-h1", card);   // contest copy: replace with the Griffin-approved wording before any contest build
+#else
+            var h = Lb("BEAT 3 BUOYS @ 43 OFF", "t-h1", card);
+#endif
             h.style.marginBottom = 10;
 
             var desc = Lb(
                 "At 43 OFF (9.75 m), the rope is 1.75 m narrower than the 11.5 m buoy line — only an elite edge change and horizontal reach past the boat pylon can carry past 3 ball. " +
                 "All 9 line lengths are calibrated to real-world AWSA/IWWF tournament pass rates at 36 MPH (58 km/h) with autopilot disabled. " +
-                (SkiView.Accounts.SvAccountsConfig.PrizeEnabled
-                    ? "Score 3.5 or more buoys at 43 OFF to unlock your verified SWLM Free Ski Winner Claim Code."
-                    : "Score 3.5 or more buoys at 43 OFF to beat the challenge."),
+#if SKIVIEW_PRIZE
+                "Score 3.5 or more buoys at 43 OFF to get an Entry Reference (a lookup label only, not a winner code or proof of a win).",
+#else
+                "Score 3.5 or more buoys at 43 OFF to reach the Challenge goal.",
+#endif
                 "t-body", card);
             desc.style.whiteSpace = WhiteSpace.Normal;
             desc.style.marginBottom = 18;
@@ -65,16 +78,12 @@ namespace SkiView.UI
 
             StatBox("CHALLENGE PERSONAL BEST", out chalBestLbl, true);
             var attBox = StatBox("OFFICIAL ATTEMPTS", out chalAttLbl, false);
-            if (SkiView.Accounts.SvAccountsConfig.PrizeEnabled)
-            {
-                var pBox = StatBox("FREE SKI PRIZE STATUS", out chalPrizeLbl, true);
-                pBox.style.marginRight = 0;
-            }
-            else
-            {
-                chalPrizeLbl = null;
-                attBox.style.marginRight = 0;
-            }
+#if SKIVIEW_PRIZE
+            var pBox = StatBox("ENTRY REFERENCE", out chalPrizeLbl, true);
+            pBox.style.marginRight = 0;
+#else
+            attBox.style.marginRight = 0;
+#endif
 
             var actRow = El(null, card);
             actRow.style.flexDirection = FlexDirection.Row;
@@ -112,13 +121,12 @@ namespace SkiView.UI
             if (chalBestLbl == null) return;
             chalBestLbl.text = SkiViewGame.FormatChallengeScore(SkiViewGame.ChallengeBestScore);
             chalAttLbl.text = SkiViewGame.ChallengeAttempts.ToString();
-            if (chalPrizeLbl != null)
-            {
-                if (SkiViewGame.ChallengeWonFreeSki && !string.IsNullOrEmpty(SkiViewGame.ChallengeClaimCode))
-                    chalPrizeLbl.text = "WON · " + SkiViewGame.ChallengeClaimCode;
-                else
-                    chalPrizeLbl.text = "BEAT 3.0 @ 43 OFF";
-            }
+#if SKIVIEW_PRIZE
+            if (SkiViewGame.ChallengeWonFreeSki && !string.IsNullOrEmpty(SkiViewGame.ChallengeEntryReference))
+                chalPrizeLbl.text = SkiViewGame.ChallengeEntryReference;
+            else
+                chalPrizeLbl.text = "—";
+#endif
         }
 
         void BuildTrickDeck(VisualElement safe)

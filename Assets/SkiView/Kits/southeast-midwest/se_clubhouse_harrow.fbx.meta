@@ -3,7 +3,27 @@ guid: 128109a569e457b26804282f551f84d3
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_clubhouse_harrow_glass
+    second: {fileID: 2100000, guid: 46ca3de9975acd64ab6da7fff41b6e6f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_clubhouse_harrow_roofshingle
+    second: {fileID: 2100000, guid: 58cac4bf283134b49bdf651e7f66fa94, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_clubhouse_harrow_siding
+    second: {fileID: 2100000, guid: 327f1c4fd966e06429b1cc2bb7d7779e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_clubhouse_harrow_trim
+    second: {fileID: 2100000, guid: 313340ad6d24e89418c586ac98bae58d, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

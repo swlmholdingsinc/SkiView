@@ -3,7 +3,27 @@ guid: 5090455bf71cd76949599e996f5945fd
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_farmhouse_bnb_glass
+    second: {fileID: 2100000, guid: 49fc7efd6664b9c419bb0eb3122db16b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_farmhouse_bnb_roofshingle
+    second: {fileID: 2100000, guid: 4ec71f4cc8325c74e8a023ac326d2f26, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_farmhouse_bnb_siding
+    second: {fileID: 2100000, guid: f7c832aad22c14f47871951eaba3714d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_farmhouse_bnb_trim
+    second: {fileID: 2100000, guid: f1d64a8f8f1c0d146afd67c68f57535e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

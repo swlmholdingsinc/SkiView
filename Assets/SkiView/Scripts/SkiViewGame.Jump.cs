@@ -402,6 +402,9 @@ namespace SkiView
         void StartApproach()
         {
             W3JumpReset();   // Wave 3 (w3_jump_*): per-run state only
+#if SKIVIEW_W3_CLINICS_COACH
+            SkiViewMicroCoach.BeginRun(SkiViewMicroCoach.Discipline.Jump);   // W3-11
+#endif
             mode = Mode.Jump; jphase = JPhase.Approach; jT = 0f; popped = false; jCrash = jumpCrashNext;
             JumpDistance = 0f; JumpAirTime = 0f; JumpApex = 0f;
             bool armed = cutArmed; jumpPress = false; cutOn = false; jMissed = false; cutArmed = armed; skipTurn = false;
@@ -527,6 +530,9 @@ namespace SkiView
                     EnterRamp(cosA, false);
                     // a bad angle or skis edged away from the ramp at the toe ("on your heels", "skis behind you") = crash [S1]
                     if (JumpCrossDeg > JA_FALL_CROSS_DEG || load < -0.25f) jCrash = true;
+#if SKIVIEW_W3_CLINICS_COACH
+                    SkiViewMicroCoach.NoteJumpRampEntry(JumpCrossDeg, load, jaEasedOff, jCrash);   // W3-11
+#endif
                     if (jaEasedOff) { banner = "EASED OFF IN THE WAKES · LOST SPEED"; bannerT = 1.4f; }
                     else if (JumpCrossDeg > JA_FALL_CROSS_DEG - 6f && !jCrash) { banner = "LATE & HARD · STEEP CROSSING"; bannerT = 1.2f; }
                     return false;
@@ -539,6 +545,9 @@ namespace SkiView
 
         void MissRamp(string why)
         {
+#if SKIVIEW_W3_CLINICS_COACH
+            SkiViewMicroCoach.NoteJumpMiss(why == "NO CUT · BALKED THE RAMP", jaWasFar, cutOn); SetCoach(SkiViewMicroCoach.ResolveJumpMiss(), 4f);   // W3-11
+#endif
             jMissed = true; cutOn = true; cutB = new Vector3(runT, 0f, 0f);
             JumpResult = "MISSED"; banner = why; bannerT = 2.6f;
         }
@@ -583,7 +592,10 @@ namespace SkiView
         {
             jT += dt; runT = RunTime();
             if (jumpAssist || autopilot) jumpPassAssisted = true;   // jump-control v2: switching an assist on mid-pass also makes it ASSISTED
-            MaybeJumpLog();
+            MaybeJumpLog(); JumpV12Trace();   // JUMP-V12 Dev-only per-step trace (-jumpsimlog), compiled out of Release
+#if SKIVIEW_W3_CLINICS_COACH
+            if (SkiViewClinicJT.Track) SkiViewClinicJT.TickJump((int)jphase, jaPhi, jaSling, jaWasFar, JumpCutT, jaEasedOff, JumpCrossDeg, JumpToeSpeed, popped, JumpPopT, skiPitchFly, w3TouchdownVz, jCrash, jMissed);   // W3-13 0 B
+#endif
             float g = 9.81f, sinA = RampSinA, cosA = Mathf.Sqrt(1f - sinA * sinA);
             skierPrev = skierPos;
             switch (jphase)
@@ -646,6 +658,7 @@ namespace SkiView
                     float torsoW = Mathf.Lerp(tp.takeoffTorsoContact, tp.takeoffTorsoLip, extend);
                     jumpTorsoTarget = torsoW; jumpCrouch = SkierPoses.CrouchForKnee(kneeT); jumpPitch = torsoW + rampDeg; jumpHandleIn = tp.takeoffHandleIn;
                     if (W3.JumpPose) { jumpTorsoTarget = SkiView.Wave3.W3Jump.RampTrunkWorldDeg(tau); jumpPitch = W3RampPitch(jumpTorsoTarget, dt); }   // Wave 3 K3 41 -> K4 49 deg world-space trunk; local pitch follows jumpTorsoTarget; sign: SkiView.Wave3.W3Jump.RampLocalFromWorldSign [DESIGN TARGET] until TRK-CAP-01
+                    if (JumpV12On) JumpV12Ramp(g, sinA, cosA, dt);   // JUMP-V12 (Dev flag jumpV12, default OFF): pose-only K-1 v1.2 knee, SkiViewGame.JumpV12.cs
                     jumpTip = 0f; jumpVisualTip = 0f; jumpVYaw = 0f; jumpSink = 0f;
                     skierPos = jToe + jAxis * (rampS * cosA) + jRight * rampLat + Vector3.up * (rampS * sinA);
                     skierVel = (skierPos - skierPrev) / dt;
@@ -723,6 +736,7 @@ namespace SkiView
                     jumpPitch = jumpVisualTip + bodyFwd; jumpTorsoTarget = bodyFwd;
                     jumpHandleIn = fp.flightHandleIn; jumpTip = 0f; jumpVYaw = vHalf; jumpSink = 0f;
                     if (W3.JumpPose) { jumpCrouch = SkiView.Wave3.W3Jump.FlightCrouch(jPost, land); jumpVYaw = SkiView.Wave3.W3Jump.FlightVYawDeg(jPost, land); }   // Wave 3 K4-K6
+                    if (JumpV12On) JumpV12Flight(flightKnee);   // JUMP-V12 (Dev flag jumpV12, default OFF): pose-only K-1 v1.2 knee, SkiViewGame.JumpV12.cs
 
                     if (jPos.y <= 0f && jVel.y < 0f)
                     {
@@ -736,6 +750,9 @@ namespace SkiView
                         Vector3 hv = jVel; hv.y = 0f;
                         SkiViewEvents.Emit(SkiViewEventKind.Land, SkiViewEventSrc.Jump, 0, 0, sim.ropeIndex, -1, -jVel.y);   // SkiViewEvents (observe-only): touchdown, before the land/crash decision
                         W3RecordTouchdown(-jVel.y);   // Wave 3: sink speed + impact clock (state only)
+#if SKIVIEW_W3_CLINICS_COACH
+                        SkiViewMicroCoach.NoteJumpTouchdown(skiPitchFly, -jVel.y, jumpAirTrimDeg, popped, JumpPopT, JumpCrossDeg, jCrash);   // W3-11
+#endif
                         if (W3.JumpRelease ? W3TouchdownFalls() : (skiPitchFly < 2f || skiPitchFly > 16.5f))   // store 16.5 deg kept when OFF
                         {
                             string why = W3.JumpRelease ? SkiView.Wave3.W3Jump.FallWhy(w3Tier) : skiPitchFly < 2f ? "OUT THE FRONT" : "FELL BACK"; JumpResult = why;
@@ -744,6 +761,9 @@ namespace SkiView
                             mode = Mode.Fallen; impactDone = false; fallFace = hv.sqrMagnitude > 1f ? hv.normalized : boatFwd;
                             actionT = fallImpactT - 0.02f; fallT = fallDuration - actionT; jphase = JPhase.None;
                             RegisterJumpPass("FALL", 0f);
+#if SKIVIEW_W3_CLINICS_COACH
+                            SetCoach(SkiViewMicroCoach.ResolveJumpFall(why), 5f); SkiViewClinicJT.OnJumpFall(skiPitchFly, -jVel.y);   // W3-11 / W3-13
+#endif
                             banner = $"{why} · {ft} ft ({JumpDistance:0.0} m) · NO SCORE"; bannerT = 3.5f;
                             return;
                         }
@@ -859,6 +879,9 @@ namespace SkiView
         void EndJumpRun()
         {
             MaybeJumpLog();
+#if SKIVIEW_W3_CLINICS_COACH
+            SkiViewClinicJT.OnJumpRunEnd(jMissed, JumpResult == "SCORED" || JumpResult == "RIDE OUT" || JumpResult == "ASSISTED");   // W3-13
+#endif
             cutArmed = false; jphase = JPhase.None; mode = Mode.Turn; bcFov = 0f; jcActive = false;
             if (jMissed) RegisterJumpPass("BALK", 0f);
             else if (JumpResult == "SCORED" || JumpResult == "RIDE OUT" || JumpResult == "ASSISTED")

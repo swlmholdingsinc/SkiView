@@ -3,7 +3,27 @@ guid: 8a76f8e07ab28a8168f5785876db10da
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_territorial_glass
+    second: {fileID: 2100000, guid: 9e55e435b440b4c488224549ff74006d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_territorial_roofmetal
+    second: {fileID: 2100000, guid: 918b1dcd652376346a625f91be8fdbc1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_territorial_stucco
+    second: {fileID: 2100000, guid: 734dbbc6309e34849ba509b4fa27fb37, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_territorial_trim
+    second: {fileID: 2100000, guid: 8143e7bce9bba024cb27d7e219c18c6e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

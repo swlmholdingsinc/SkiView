@@ -19,6 +19,26 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_JumpSki_V1_Body
     second: {fileID: 2100000, guid: 1bb974630bf22c476a0e11176f1a8257, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_W2_Aluminum
+    second: {fileID: 2100000, guid: a7c31227816063646a4a6d8815d6d013, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_W2_BindingLiner
+    second: {fileID: 2100000, guid: 184b55c1796415c41a32cd2168266e9f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_W2_BindingShell
+    second: {fileID: 2100000, guid: 311bbe0dfacbf5d43b03a9eb320fad55, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_W2_Jump_Hull_Top
+    second: {fileID: 2100000, guid: 982434999ee3c514190765781ecd061c, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

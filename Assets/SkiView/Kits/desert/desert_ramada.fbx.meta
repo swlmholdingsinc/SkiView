@@ -3,7 +3,17 @@ guid: 38167dfa0de1450e796dfecaf80f971e
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_ramada_deck
+    second: {fileID: 2100000, guid: 3cb4f06726cd8004a98520cc89798982, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_ramada_rooftile
+    second: {fileID: 2100000, guid: 6440f64b01898484098bc0cc2dfa19ee, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

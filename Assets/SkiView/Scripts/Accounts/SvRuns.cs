@@ -143,6 +143,7 @@ namespace SkiView.Accounts
             return "SCORE NOT ACCEPTED";
         }
 
+#if SKIVIEW_PRIZE
         /// <summary>r6b22: submit a prize claim for an already-accepted Challenge 43 OFF ticket. The server re-simulates the
         /// log and, even if it matches, only opens a manual-review row when prize.enabled is on. The client never treats a
         /// response as an approved prize.</summary>
@@ -163,5 +164,6 @@ namespace SkiView.Accounts
             if (r == null) r = new SvClaimResp { error = code == 0 ? "offline" : "claim_failed" };
             done?.Invoke(code, r);
         }
+#endif
     }
 }

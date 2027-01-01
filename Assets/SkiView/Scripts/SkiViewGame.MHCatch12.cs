@@ -80,7 +80,7 @@ namespace SkiView
             if (on && mh12Catch != null && cam != null)
             {
                 var ct = cam.transform;
-                var d = Quaternion.AngleAxis(Mh12CatchF("SKIVIEW_MHCATCH_SIDE", SkiMhLook12.CatchSideDeg), ct.up) * Quaternion.AngleAxis(Mh12CatchF("SKIVIEW_MHCATCH_UP", SkiMhLook12.CatchUpDeg), ct.right) * ct.forward;
+                var d = Quaternion.AngleAxis(Mh12CatchF("SKIVIEW_MHCATCH_SIDE", SkiMhLook12.CatchSideDeg), ct.up) * Quaternion.AngleAxis(Mh12CatchF("SKIVIEW_MHCATCH_UP", SkiMhLook3.R35On ? SkiMhLook3.CatchUpDeg35 : SkiMhLook12.CatchUpDeg), ct.right) * ct.forward;
                 mh12Catch.transform.rotation = Quaternion.LookRotation(d, ct.up);
             }
         }

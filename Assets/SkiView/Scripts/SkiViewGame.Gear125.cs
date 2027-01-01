@@ -164,6 +164,55 @@ namespace SkiView
             return gm;
         }
 
+        // dev10 (Justin dev8 ruling): Nora gR20b F slalom gear (SkiView_Gear_Slalom_125_F 9a6370a9 + T_125_Vest_F maps) is DEFAULT ON for female athletes.
+        // Kill switch: SKIVIEW_FGEAR=0 (env) or fgear 0 (arg) -> M slalom gear on every athlete (pre-dev10 look). Gender switch respawns the gear (FGearSync10).
+        static int fgearOn10 = -1;
+        static bool FGearOn10 { get { if (fgearOn10 < 0) { string v = System.Environment.GetEnvironmentVariable("SKIVIEW_FGEAR"); if (SkiViewArgs.Has("fgear")) v = SkiViewArgs.Get("fgear");
+            fgearOn10 = (v == "0" || v == "off" || v == "false") || Resources.Load<GameObject>("Gear125/SkiView_Gear_Slalom_125_F") == null ? 0 : 1;
+            Debug.Log("[SkiView] fgear dev10 (Nora gR20b F slalom gear for female athletes, default ON) " + (fgearOn10 == 1 ? "ON" : "OFF") + " (SKIVIEW_FGEAR)"); } return fgearOn10 == 1; } }
+        bool gearIsF10;
+        bool WantFGear10 { get { var A = Athletes; int i = Mathf.Clamp(AthleteIdx, 0, A.Length - 1); return FGearOn10 && A.Length > 0 && A[i].female; } }
+        /// <summary>dev10: F vest colour per MetaHuman athlete (Justin): KESTREL teal #008080, LINNET plum #4A346E (legacy slots: SOFIA -> KESTREL, HANNAH -> LINNET). Other athletes keep vestA.</summary>
+        public static Color FVestColor10(string athleteName, Color fallback)
+        {
+            string n = athleteName == null ? "" : athleteName.ToUpperInvariant();
+            if (n.Contains("KESTREL") || n.Contains("SOFIA")) return new Color32(0x00, 0x80, 0x80, 0xFF);
+            if (n.Contains("LINNET") || n.Contains("HANNAH")) return new Color32(0x4A, 0x34, 0x6E, 0xFF);
+            return fallback;
+        }
+        /// <summary>dev10: called from SetAthlete before EnsureGear125. If the spawned slalom set (M/F) does not match the athlete, drop both gear roots
+        /// (and their LODGroup entries) and respawn. No-op when the set already matches or the gear was never spawned.</summary>
+        void FGearSync10()
+        {
+            if (!gear125Tried || WantFGear10 == gearIsF10 || rig == null || rig.animator == null) return;
+            var root = rig.animator.transform; var lg = root.GetComponent<LODGroup>();
+            if (lg != null)
+            {
+                var lods = lg.GetLODs();
+                for (int i = 0; i < lods.Length; i++)
+                {
+                    var keep = new List<Renderer>();
+                    foreach (var r in lods[i].renderers) if (r != null && !(gearSlalomRoot125 != null && r.transform.IsChildOf(gearSlalomRoot125.transform)) && !(gearJumpRoot125 != null && r.transform.IsChildOf(gearJumpRoot125.transform))) keep.Add(r);
+                    lods[i].renderers = keep.ToArray();
+                }
+                lg.SetLODs(lods);
+            }
+            foreach (var g in new[] { gearSlalomRoot125, gearJumpRoot125 }) if (g != null) { g.SetActive(false); g.transform.SetParent(null, false); Destroy0(g); }
+            gearSlalomRoot125 = gearJumpRoot125 = null; gearVest125 = gearJumpVest125 = gearShorts125 = gearGloves125 = null; gear125Tried = false;
+            Debug.Log("[SkiView] fgear dev10: athlete switch -> respawn gear as " + (WantFGear10 ? "F" : "M"));
+            EnsureGear125(); SetGear125(jumpMode);
+        }
+        static Material BuildVestF8(Material mVest)
+        {
+            var m = new Material(mVest) { name = "M_125_Vest_F" };
+            var alb = Resources.Load<Texture2D>("Gear125/T_125_Vest_F_BaseColor_2k"); var nrm = Resources.Load<Texture2D>("Gear125/T_125_Vest_F_Normal_2k");
+            if (alb != null) m.SetTexture("_BaseMap", alb);
+            if (nrm != null) { m.SetTexture("_BumpMap", nrm); m.EnableKeyword("_NORMALMAP"); }
+            var msk17 = Resources.Load<Texture2D>("Gear125/T_125_Vest_F_MaskMS_2k"); if (msk17 != null) { m.SetTexture("_MetallicGlossMap", msk17); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Smoothness", 0.78f); }   /* dev17 Nora NBSD-17: dedicated F MaskMS f9def5ec on the ea5dd9be F UVs (Colin r1 drops its 0.22 F constant when this is bound) */
+            Debug.Log($"[SkiView] fgear dev8 M_125_Vest_F alb={(alb != null)} nrm={(nrm != null)} mask17={(msk17 != null)}");
+            return m;
+        }
+
         void EnsureGear125()
         {
             if (gear125Tried) return;
@@ -192,6 +241,7 @@ namespace SkiView
 
             var mSetA = BuildPbr125(lit, "M_125_SetA", "T_125_SetA", false);
             var mVest = BuildPbr125(lit, "M_125_Vest", "T_125_Vest", true);
+            gearIsF10 = WantFGear10; var mVestF8 = gearIsF10 ? BuildVestF8(mVest) : null;   /* dev10: gR20b F slalom gear, default ON for female athletes (SKIVIEW_FGEAR=0 kill) */
             var mJumpVest = BuildPbr125(lit, "M_125_JumpVest", "T_125_JumpVest", true);
             var mShorts = BuildPbr125(lit, "M_125_Shorts", "T_125_Shorts", true);
             var mGloves = BuildPbr125(lit, "M_125_Gloves", "T_125_Gloves", false);
@@ -213,9 +263,9 @@ namespace SkiView
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (!bones.ContainsKey(t.name)) bones[t.name] = t;
 
             // Spawn Slalom gear (Vest + Shorts + Gloves; strip debug Handle mesh)
-            gearSlalomRoot125 = Spawn("Gear125/SkiView_Gear_Slalom_125", root, bones, r =>
+            gearSlalomRoot125 = Spawn(mVestF8 != null ? "Gear125/SkiView_Gear_Slalom_125_F" : "Gear125/SkiView_Gear_Slalom_125", root, bones, r =>
             {
-                if (r.name.Contains("Vest")) return mVest;
+                if (r.name.Contains("Vest")) return mVestF8 ?? mVest;
                 if (r.name.Contains("Shorts")) return mShorts;
                 if (r.name.Contains("Gloves")) return mGloves;
                 return null;

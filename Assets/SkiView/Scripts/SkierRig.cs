@@ -86,7 +86,7 @@ namespace SkiView
         Transform hips, spine, chest, lUL, lLL, lF, lT, rUL, rLL, rF, rT, lUA, lLA, lH, rUA, rLA, rH;
         public Vector3 HandL { get; private set; }
         Vector3 armTgtL, armTgtR, armTL, armTR; System.Action solveArms, noArms;   // armT* = hand targets, armTgt* = elbow poles
-        void SolveArmsCached() { if (lUA) lUA.localRotation = clipLUA; if (rUA) rUA.localRotation = clipRUA; if (lLA) lLA.localRotation = clipLLA; if (rLA) rLA.localRotation = clipRLA;   /* run25 PM 2:56: swing from the CLIP pose every solve (clavicle iterates 4x; shortest-arc from the previous result compounded a 110-170 deg left twist) */ TwoBone(lUA, lLA, lH, armTL, armTgtL, false); TwoBone(rUA, rLA, rH, armTR, armTgtR, false); TwistL = LimitTwist(lUA, lLA, clipLUA, twistLimitDeg); TwistR = LimitTwist(rUA, rLA, clipRUA, twistLimitDeg); }
+        void SolveArmsCached() { if (lUA) lUA.localRotation = clipLUA; if (rUA) rUA.localRotation = clipRUA; if (lLA) lLA.localRotation = clipLLA; if (rLA) rLA.localRotation = clipRLA;   /* run25 PM 2:56: swing from the CLIP pose every solve (clavicle iterates 4x; shortest-arc from the previous result compounded a 110-170 deg left twist) */ TwoBone(lUA, lLA, lH, armTL, CalmPole(0, lUA, armTL, armTgtL), false); TwoBone(rUA, rLA, rH, armTR, CalmPole(1, rUA, armTR, armTgtR), false);   /* PULLCALM-w2dev3: elbow pole continuity */ TwistL = LimitTwist(lUA, lLA, clipLUA, twistLimitDeg); TwistR = LimitTwist(rUA, rLA, clipRUA, twistLimitDeg); }
         // run25 PM 2:35 stopgap: twist of the upper arm about its own bone axis relative to the clip pose; excess beyond the limit is removed (deltoid cap lump)
         static float LimitTwist(Transform a, Transform b, Quaternion clip, float lim)
         {
@@ -1112,14 +1112,15 @@ namespace SkiView
             if (!apexClkEnv211) { apexClkEnv211 = true; string e8 = System.Environment.GetEnvironmentVariable("SKIVIEW_APEXCLOCK211"); if (e8 == "0") apexRealClock211 = false; else if (e8 == "1") apexRealClock211 = true; Debug.Log("[SkiView] apexclock211 " + (apexRealClock211 ? "REALTIME" : "BALLTAU") + " (SKIVIEW_APEXCLOCK211), 210m6b"); }
             float apexT211 = (apexRealClock211 && pfClkValid211 && !float.IsNaN(pfT211)) ? pfT211 : -ballTau;   // POSE-210m6b #2b: s after the ball, real time
             float apexWant211 = (J || !apexLeanRef211 || float.IsNaN(ballTau)) ? 0f
+                : a2b3R12 ? (fullPassR12 ? FullPassApexWant(apexT211, buoy) : A2B3ApexWant(apexT211)) /* A2B3-R12 A2 window (flag OFF = next line, unchanged); FULLPASS-R12 even-buoy lift */
                 : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(1f - (Mathf.Abs(apexT211 - REF211_APEX_T_S) - apexHoldS6c) / REF211_APEX_RAMP_S));
-            if (snapAll) apexW211 = apexWant211; else if (!holdAll && dt > 0f) apexW211 = Mathf.MoveTowards(apexW211, apexWant211, apexRate6c * dt);
+            if (snapAll) apexW211 = apexWant211; else if (!holdAll && dt > 0f) apexW211 = Mathf.MoveTowards(apexW211, apexWant211, (a2b3R12 ? A2B3WRate : apexRate6c) * dt);
             apexLiftOn211 = false;
             if (!J && !worldLeanRopePerp125 && wW125 > 0.01f)
             {
                 float sideT125 = leanSideT >= 0f ? 1f : -1f, tgt125 = bodyFollowsSki206 ? rootRoll + Mathf.Clamp(ph.lean - rootRoll, 0f, poses.bodyExtraDeg) : Mathf.Max(ph.lean, rootRoll);
-                if (bodyFollowsSki206 && apexW211 > 0f) tgt125 = Mathf.Lerp(tgt125, Mathf.Clamp(Mathf.Max(tgt125, REF211_APEX_LEAN_TARGET_DEG + apexA2S6cOn), REF211_APEX_LEAN_MIN_DEG + apexA2S6cOn, REF211_APEX_LEAN_MAX_DEG + apexA2S6cOn), apexW211); if (bodyFollowsSki206 && apexW211 > 0f) apexLiftOn211 = true;   // REF211-APEX: was capped at ski +2 (~44), now 64 at the apex   // POSE-206: body follows the ski edge (both sides); was max(pose lean, ski roll)
-                worldLeanSgn125 = dt <= 0f ? (!snapAll ? worldLeanSgn125 : sideT125 * tgt125) : Mathf.MoveTowards(worldLeanSgn125, sideT125 * tgt125, 140f * dt);
+                if (bodyFollowsSki206 && apexW211 > 0f) tgt125 = Mathf.Lerp(tgt125, Mathf.Clamp(Mathf.Max(tgt125, REF211_APEX_LEAN_TARGET_DEG + apexA2S6cOn), REF211_APEX_LEAN_MIN_DEG + apexA2S6cOn, REF211_APEX_LEAN_MAX_DEG + apexA2S6cOn), apexW211); if (bodyFollowsSki206 && apexW211 > 0f) apexLiftOn211 = true; if (a2b3R12 && bodyFollowsSki206 && apexW211 > 0f) tgt125 += A2B3LeanAdd(apexW211);   /* A2B3-R12 A2 extra lift */   // REF211-APEX: was capped at ski +2 (~44), now 64 at the apex   // POSE-206: body follows the ski edge (both sides); was max(pose lean, ski roll)
+                worldLeanSgn125 = dt <= 0f ? (!snapAll ? worldLeanSgn125 : sideT125 * tgt125) : Mathf.MoveTowards(worldLeanSgn125, sideT125 * tgt125, (a2b3R12 ? A2B3LeanRate : 140f) * dt);
                 worldLeanS = Mathf.Abs(worldLeanSgn125);
                 float wl = worldLeanSgn125 * Mathf.Deg2Rad;
                 Vector3 wUp = (Vector3.up * Mathf.Cos(wl) + rightH * Mathf.Sin(wl)).normalized;
@@ -1155,12 +1156,15 @@ namespace SkiView
             phTurn6c = ph.turn; if (!J && Mathf.Abs(hipTrim) > 0.01f) hips.rotation = Quaternion.AngleAxis(hipTrim * (1f - ph.turn), right) * hips.rotation;
             if (pullHold6c && !J && !holdAll) { if (snapAll) pullFold6c = 0f; else if (dt > 0f) { if (pullFloorA211 > 0.01f) pullFold6c = Mathf.Clamp(pullFold6c + (HipDeg - HeroHip6e) * pullFoldGain6c * pullFloorA211 * dt, PULLFOLD6C_MIN, hero6e ? BFoldMax6e2 : PULLFOLD6C_MAX);   /* 6e2 B fold cap */   /* 6e-D: HeroHip6e (== poses.pullHip when OFF) */ else pullFold6c = Mathf.MoveTowards(pullFold6c, 0f, PULLFOLD6C_OUT_DPS * dt); } }
             if (pullHold6c && !J && Mathf.Abs(pullFold6c * pullFloorA211) > 0.01f) hips.rotation = Quaternion.AngleAxis(pullFold6c * pullFloorA211, right) * hips.rotation;   /* POSE-210m6c #3b: n05 hip loop inside the pull floor */   // pre24: no extra fold on top of the world lean (B2 read 85° flat)   // torso folds over the thighs
+            if (a2b3R12 && !J && slalom125) A2B3PullPose(right, leanUp, away);   /* A2B3-R12 n05: unfold the hip + lean in the pull floor */
+            if (fullPassR12 && a2b3R12 && !J && slalom125) FullPassHipsTilt(buoy, toBoat, rightH);   /* FULLPASS-R12: phase clock + lateral lean loop (hips tilt); OFF = skipped */
             if (frontKnee211 && !J && !holdAll) { if (snapAll) frontKneeFix211 = 0f; else if (dt > 0f) { if (pullFloorA211 > 0.01f) frontKneeFix211 = Mathf.Clamp(frontKneeFix211 + (((WakeAbsorbOn && !hero6e && WakeAbsorbW(WakeAbsT(WakeAbsTBall)) > 0f) ? Mathf.Min(HeroKnee6e, WakeFrontTarget(WakeAbsT(WakeAbsTBall))) : HeroKnee6e) - KneeDeg) * frontKneeGain211 * ((K1PreOn && WakeAbsorbOn && !hero6e && K1cW > 0.01f && WakeAbsT(WakeAbsTBall) < K1PRE_T1) ? K1PRE_GAINX : 1f) /* 6d2h K1PRE */ * pullFloorA211 * dt, FRONTKNEE211_MIN, FrontKneeMax6e2);   /* 6e2 K1 clamp */   /* 6e-D: HeroKnee6e (== poses.pullKnee when OFF) */ else frontKneeFix211 = Mathf.MoveTowards(frontKneeFix211, 0f, FRONTKNEE211_OUT_DPS * dt); } }   /* FRONTKNEE-211: the KNEE-IK (:834 kneeTrim on the straighter knee, :844 kneeDrop) overrode the SkierPoses pull knee target; close the loop on the FRONT knee (KneeDeg) like the hip loop above */
             // #125 side-on limiter: lean + hip fold must not stack past the real torso range (Ray v2.1 38-50 deg); excess is taken out of the hip pitch
             if (slalom125 && neck != null)
             {
                 Vector3 tv = neck.position - hips.position; float tw = Vector3.Angle(tv, Vector3.up); TorsoWorldDeg = tw;
-                if (tw > maxTorsoWorldDeg && tv.sqrMagnitude > 1e-6f) { Vector3 ax = Vector3.Cross(tv, Vector3.up).normalized; hips.rotation = Quaternion.AngleAxis(tw - maxTorsoWorldDeg, ax) * hips.rotation; hipTrim = Mathf.Max(-10f, hipTrim - (tw - maxTorsoWorldDeg) * 0.5f * dt * 10f); }
+                float capT = a2b3R12 ? A2B3TorsoCap(apexW211) : maxTorsoWorldDeg;   /* A2B3-R12 A2: cap raised with the lift weight (OFF = maxTorsoWorldDeg) */
+                if (tw > capT && tv.sqrMagnitude > 1e-6f) { Vector3 ax = Vector3.Cross(tv, Vector3.up).normalized; hips.rotation = Quaternion.AngleAxis(tw - capT, ax) * hips.rotation; hipTrim = Mathf.Max(-10f, hipTrim - (tw - capT) * 0.5f * dt * 10f); }
             }
             Vector3 hipJointMid = (lUL.position + rUL.position) * 0.5f;
             Vector3 legUp = Vector3.Slerp(leanUp, Vector3.Slerp(Vector3.up, leanUp, 0.8f), ph.turn);   // run25: in the turn the whole body inclines from the edge (legs ~60% of the lean, hips low); outside the turns as before run24   // run24: pelvis stays under the body (legs take ~1/3 of the lean, torso the rest) so the front knee bends in the reach
@@ -1176,7 +1180,8 @@ namespace SkiView
                 wakeAbsW = snapAll || dt <= 0f ? wWa : Mathf.MoveTowards(wakeAbsW, wWa, dt / WAKEABS_EASE_S); if (wWa > 0f) wakeAbsTgt = WakeAbsTarget(tw);
                 if (snapAll) wakeAbsFix = 0f; else if (dt > 0f) { if (wWa > 0.01f) { float kMx = WaRearOn ? KneeDeg : Mathf.Max(KneeDeg, KneeRDeg), kMn = Mathf.Min(KneeDeg, KneeRDeg), eWa = kMx - (WaRearOn ? WakeFrontTarget(tw) : wakeAbsTgt) /* 6d2h K1PRE: front target */; if (WaFloorOn && kMn < wakeAbsTgt - WAKEABS_FLOOR_DEG) eWa = Mathf.Min(eWa, kMn - (wakeAbsTgt - WAKEABS_FLOOR_DEG));   /* 6d2f-WA2 floor: the bent knee may not go more than WAKEABS_FLOOR_DEG under the key (6d2fc B2 +0.30 front 83 vs band 100-120) */
                     wakeAbsFix = Mathf.Clamp(wakeAbsFix + eWa * WAKEABS_GAIN * wWa * (1f - edgeKneeW211) * dt, WaFrontOn ? -WAKEFRONT_RAISE_MAX : 0f /* 6d2h WAKEFRONT: may raise the pelvis */, WAKEABS_FIX_MAX); } else wakeAbsFix = Mathf.MoveTowards(wakeAbsFix, 0f, WAKEABS_OUT_DPS * dt); }
-                if (Mathf.Abs(wakeAbsFix * wakeAbsW) > 0.01f) { float k0 = kneeS + kneeTrim + (frontKnee211 ? frontKneeFix211 * pullFloorA211 : 0f); crouch *= SkierPoses.CrouchForKnee(k0 - wakeAbsFix * wakeAbsW) / Mathf.Max(0.05f, SkierPoses.CrouchForKnee(k0)); }
+                float waS15 = (fullPassR12 && a2b3R12) ? FullPassAbsScale : 1f;   /* FULLPASS-R12 dev15: wake-absorb cut in the wake window; OFF = 1 */
+                if (Mathf.Abs(wakeAbsFix * wakeAbsW) > 0.01f) { float k0 = kneeS + kneeTrim + (frontKnee211 ? frontKneeFix211 * pullFloorA211 : 0f); crouch *= SkierPoses.CrouchForKnee(k0 - wakeAbsFix * wakeAbsW * waS15) / Mathf.Max(0.05f, SkierPoses.CrouchForKnee(k0)); }
                 }
             else { wakeAbsW = 0f; wakeAbsFix = 0f; }
             Vector3 pelvisWant = mid + fwd * pelvisFwd + legUp * (legLen * crouch);
@@ -1190,11 +1195,13 @@ namespace SkiView
             // #125 KNEE-IK-v2 run C: pelvis offset from the stance mid low-passed in root space (alpha = 1-exp(-k dt)); rB f213-215 the pelvis rose 83 mm/frame (front 94->106)
             if (!J && pwSmoothOn) { Vector3 offL = root.InverseTransformVector(pelvisWant - mid); if (snapAll || !pwInit) { pwOffL = offL; pwInit = true; } else if (!holdAll && dt > 0f) pwOffL += (offL - pwOffL) * (1f - Mathf.Exp(-pwK * dt)); pelvisWant = mid + root.TransformVector(pwOffL); }
             else pwInit = false;
+            if (fullPassR12 && a2b3R12 && !J && slalom125) pelvisWant = FullPassPelvis(pelvisWant, legUp, rightH, mid);   /* FULLPASS-R12: pelvis lean shift + front-knee band; OFF = skipped */
             hips.position += pelvisWant - hipJointMid;
             Vector3 twistAx = Vector3.Lerp(up, leanUp, 0.5f).normalized;
             Vector3 chestRight = Quaternion.AngleAxis(shoulderYaw, up) * right;
             if (spine != null) spine.rotation = Quaternion.AngleAxis(shoulderYaw * 0.4f, twistAx) * spine.rotation;
             if (chest != null && chest != spine) chest.rotation = Quaternion.AngleAxis(shoulderYaw * 0.4f, twistAx) * chest.rotation;
+            if (fullPassR12 && a2b3R12 && !J && slalom125) FullPassChestYaw(toBoat, twistAx);   /* FULLPASS-R12: gate chest square to the boat; OFF = skipped */
             // #125 Bitch rev3 / Ray v2.1: shoulders tilt 24-29 deg DOWN on the handle (boat) side at the reach
             if (!J && buoy > 0 && chest != null)
             {
@@ -1285,6 +1292,7 @@ namespace SkiView
                 bf -= Vector3.Dot(bf, up) * up;
                 return bf.sqrMagnitude > 1e-6f ? bf.normalized : fwd;
             }
+            PullCalmBegin(dt, ph.turn); PullCalmPelvis(root, fwd, dt, slalom125 && !J && W3Weight <= 0f && action == RiderAction.None, ph.turn);   /* PULLCALM-w2dev3: pull-phase pelvis/spine stabiliser before the leg IK (SKIVIEW_PULLCALM=0 = off) */
             Vector3 highSide = (Vector3.up - up) * 0.5f;
             if (W3Weight > 0f) { highSide *= w3Trick.worldUpBlend; aR = W3ToeFoot(aR, toBoat.sqrMagnitude > 1e-4f ? toBoat.normalized : fwd, legLen); }   // Wave 3 flip world-up fade, toe-hold free leg
             if (J)
@@ -1295,6 +1303,7 @@ namespace SkiView
             }
             else
             {
+                if (fullPassR12 && a2b3R12 && slalom125) FullPassReachClamp(aF, aR);   /* FULLPASS-R12 dev16: hard leg-reach clamp (feet stay in the bindings); OFF = skipped */
                 TwoBone(lUL, lLL, lF, aF, (lUL.position + aF) * 0.5f + BootFwd(fb) * 0.5f + highSide);
                 TwoBone(rUL, rLL, rF, aR, (rUL.position + aR) * 0.5f + BootFwd(rb) * 0.5f + highSide);
             }
@@ -1434,6 +1443,7 @@ namespace SkiView
             if (pf211) { float rg0 = PF211_RG_DONE_S - PfRgDur211(); pfRg211 = pfT211 >= rg0 && pfT211 < PF211_RG_DONE_S + 0.25f; if (!holdAll) releaseW = PoseFixRel211(pfT211); regrabbing = false; wantRel = pfRg211 ? 0f : (releaseW > 0f ? 1f : 0f); }
             else pfRg211 = false;
             Motion6eRelease(slalom125 && action != RiderAction.Fall && !toeHandsFree125 && !J && buoy > 0, carve, inbound, dt);   // 6e J3 SKIVIEW_J3_REGRAB6E: load-cued release / hip-cued re-grab on the final base releaseW
+            if (fullPassR12 && a2b3R12) releaseW = FullPassRelease(releaseW, slalom125 && action != RiderAction.Fall && !toeHandsFree125 && !J && buoy > 0, buoy);   /* FULLPASS-R12: later re-grab (+0.40); OFF = skipped */
             bool qf4Lock = qaFix210m4 && pf211;   // QAFIX-210m4 B6: the side may only change once the previous release is fully back (38 OFF B6 switched at release 0.24 -> handle hand R got 0.14)
             if (qf4Lock ? qf4RelPrev <= 1e-3f : ((wantRelLeg125 > 0.05f && releaseW < 0.12f) || (wantRelLeg125 < 0.05f && releaseW < 0.35f))) releaseSide = wantSide;
             if (!holdAll && (dt > 0f || snapAll)) qf4RelPrev = pf211 ? releaseW : 0f;
@@ -1587,10 +1597,15 @@ namespace SkiView
             PullHandle211(slalom125 && action != RiderAction.Fall && !toeHandsFree125 && !J && buoy > 0);   // 6d2m PULLHANDLE211   // 6e-P4r: free palm <=0.25 m from its own hip, elbow 75-105, below the shoulder-hip midpoint (before the last wrist cap)
             EdgeHandle6n(slalom125 && action != RiderAction.Fall && !toeHandsFree125 && !J && buoy > 0);   // 6d2n EDGEHANDLE6N (before the last wrist cap, like PULLHANDLE211)
             Motion6eLate(slalom125 && action != RiderAction.Fall && !toeHandsFree125 && !J && buoy > 0, lateral01, dt);   // 6e SKIVIEW_MOTION6E: J1 chain / J2 triangle / J4 knees / J3 free hand on the final 6d2n pose (before the last wrist cap)
+            if (a2b3R12) A2B3Late(slalom125 && action != RiderAction.Fall && !toeHandsFree125 && !J && buoy > 0, fH125, rightH125);   /* A2B3-R12 B3 free hand + handle elbow ~160 + n05 hip loop (before the last wrist cap) */
+            if (fullPassR12 && a2b3R12) FullPassLate(slalom125 && action != RiderAction.Fall && !toeHandsFree125 && !J && buoy > 0, buoy, fH125, rightH125, toBoat);   /* FULLPASS-R12: even hip fold, handle drop, head; OFF = skipped */
+            if (gazeR12) GazeLate(slalom125 && action != RiderAction.Fall && !toeHandsFree125 && !J && buoy > 0, toBoat, fH125);   /* GAZE-R12 (dev17): natural head/neck yaw into the turn / down-course; -gaze 0 = rel16 head */
+            PullCalmArmsLate(slalom125 && action != RiderAction.Fall && !toeHandsFree125 && !J && buoy > 0, dt);   /* W2M4 Fix 1b: final arm rate limit after every late arm pass */
             WristCapLast211(slalom125 && action != RiderAction.Fall && !toeHandsFree125);
             if (forearmTwist) forearmTwist.ResyncLate6n();   // 6d2n TWISTSYNC6N: twist bones follow the hand AFTER the last arm re-solve   // POSE-210m6b #1: LAST hand write - re-grab wrist <= 2 cm/frame vs the hip midpoint, arm <= 15 deg/frame
             DgStage125(8, d8TL, d8TR); DgLog125(buoy, J); act4h = false;
             W3Measure();   // Wave 3 probe values (read-only; fold-in: after the 6d2m/6d2n/6e late arm passes so the probe sees the final pose)
+            PullCalmEnd();   /* PULLCALM-w2dev3: commit the final elbow bend */
             MeasureClearance(root);
             ArmDbg125(armDbgLen125);
             PoseLog6c(buoy, ballTau, dt, J);
@@ -1616,7 +1631,7 @@ namespace SkiView
             if (wT > 0f)
             {
                 float aL = Vector3.Distance(lUA.position, lLA.position), bL = Vector3.Distance(lLA.position, lH.position), aR = Vector3.Distance(rUA.position, rLA.position), bR = Vector3.Distance(rLA.position, rH.position);
-                bool reach = p3WA >= p3WB; float cs = Mathf.Cos((reach ? P3_ELBOW_DEG : P3bElb6e2) * Mathf.Deg2Rad)   /* 6e2 */, dTL = Mathf.Sqrt(aL * aL + bL * bL - 2f * aL * bL * cs), dTR = Mathf.Sqrt(aR * aR + bR * bR - 2f * aR * bR * cs);
+                bool reach = p3WA >= p3WB; float cs = Mathf.Cos((reach ? (a2b3R12 ? Mathf.Min(P3_ELBOW_DEG, a2b3ElbDeg) : P3_ELBOW_DEG) : P3bElb6e2) * Mathf.Deg2Rad)   /* 6e2 */, dTL = Mathf.Sqrt(aL * aL + bL * bL - 2f * aL * bL * cs), dTR = Mathf.Sqrt(aR * aR + bR * bR - 2f * aR * bR * cs);
                 Vector3 lead = LeftFootForward ? lUL.position : rUL.position, hc = HandleCentre5(), D = p3Off;
                 for (int it = 0; it < 6; it++)
                 {
@@ -2130,6 +2145,31 @@ namespace SkiView
             WaterClearance = m;
         }
 
+        // W2M4 Fix 1 (Diego, Dec 12 2026). Root cause: the legacy offset used vf.localPosition in the V3 root's unscaled local units, while the
+        //  W2F root carries a different scale/origin, so the real locator (InverseTransformPoint) sat 0.144 m (ankle) / 0.212 m (heel-vs-locator) ahead.
+        //  Fix: keep the rig's feet exactly where they always were (no pose change) and shift the V3 ski root along the ski axis so the authored
+        //  FrontBoot/RearBoot ankle locators land on the rig's ankle targets. Idempotent (tracks the shift per V3 instance). SKIVIEW_W2M4SEAT=0 off,
+        //  =heel treats the locator as the heel origin instead of the ankle.
+        static int w2m4SeatEnv = -2; static bool W2M4SeatOn { get { if (w2m4SeatEnv == -2) { var e = System.Environment.GetEnvironmentVariable("SKIVIEW_W2M4SEAT"); w2m4SeatEnv = e == "0" ? 0 : e == "heel" ? 2 : 1; } return w2m4SeatEnv != 0; } }
+        readonly System.Collections.Generic.Dictionary<Transform, Vector4> w2m4Shift = new System.Collections.Generic.Dictionary<Transform, Vector4>();
+        float W2M4Seat(Transform skiT, Transform vf, float legacyAnkleZ, float midZ)
+        {
+            if (!W2M4SeatOn || vf == null || vf.parent == null) return legacyAnkleZ;
+            var v3 = vf.parent; float prev = 0f;
+            if (w2m4Shift.TryGetValue(v3, out var st) && (v3.localPosition - (Vector3)st).sqrMagnitude < 1e-8f) prev = st.w;
+            float anchor = legacyAnkleZ - prev;   // the rig's historical ankle target (independent of our own shift)
+            float markZ = skiT.InverseTransformPoint(vf.position).z + (w2m4SeatEnv == 2 ? HeelToAnkleZ : 0f);
+            float d = anchor - markZ;
+            if (Mathf.Abs(d) > 0.002f)
+            {
+                v3.position += skiT.TransformDirection(Vector3.forward) * (d * skiT.lossyScale.z);
+                var sp = skiT.GetComponentInChildren<SkiSpray>(true); if (sp != null) sp.tailZ += d / 1.67f;   // keep the tail spray on the moved tail (0..1 along 1.67 m)
+                var vr = v3.Find("RearBoot");
+                Debug.Log("[SkierRig] w2m4 seat " + v3.name + " shift dz=" + d.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " -> FrontBoot z=" + skiT.InverseTransformPoint(vf.position).z.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " RearBoot z=" + (vr != null ? skiT.InverseTransformPoint(vr.position).z.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) : "-") + " rig ankle z=" + anchor.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " mode=" + (w2m4SeatEnv == 2 ? "heel" : "ankle"));
+            }
+            w2m4Shift[v3] = new Vector4(v3.localPosition.x, v3.localPosition.y, v3.localPosition.z, prev + d);
+            return anchor;
+        }
         const float HeelToAnkleZ = 0.068f;   // must match AnkleTarget
         const float HeelSpacing = 0.29f;      // 11.4 in, rear heel behind front heel; rear toe plate mesh is not moved
 
@@ -2147,6 +2187,7 @@ namespace SkiView
             Vector3 loc = vf.localPosition;
             float off = Mathf.Abs(loc.z) >= Mathf.Abs(loc.y) ? loc.z : loc.y;
             float frontAnkleZ = mid.z + off;
+            frontAnkleZ = W2M4Seat(skiT, vf, frontAnkleZ, mid.z);   // W2M4 Fix 1: move the V3/W2F ski so its boot locators sit on the rig's feet
             var fp = frontBoot.localPosition;
             var lp = rearBoot.localPosition;
             frontBoot.localPosition = new Vector3(fp.x, fp.y, frontAnkleZ - HeelToAnkleZ);
@@ -2154,7 +2195,9 @@ namespace SkiView
             bootsAligned125 = true; bootsVf125 = vf; bootsFront125 = frontBoot.localPosition;   // P1a dirty-flag state
             if (!bootsFixed125)
             {
-                foreach (var r in rearBoot.GetComponentsInChildren<Renderer>(true)) { r.enabled = true; r.gameObject.layer = 0; }
+                bool dbl = vf.parent != null && vf.parent.name.Contains("DoubleBoot") && W2M4SeatOn;   // W2M4: the W2F DoubleBoot carries its own rear boot -> hide the kit rear shell (no duplicate)
+                foreach (var r in rearBoot.GetComponentsInChildren<Renderer>(true)) { r.enabled = !dbl; r.gameObject.layer = 0; }
+                if (dbl) Debug.Log("[SkierRig] w2m4 seat: kit rear boot hidden (DoubleBoot provides both boots)");
                 bootsFixed125 = true;
                 Debug.Log($"[SkierRig] 210 feet: front heel z={frontAnkleZ - HeelToAnkleZ:0.000} (V3 ankle z={frontAnkleZ:0.000} loc={loc}), rear heel z={frontAnkleZ - HeelToAnkleZ - HeelSpacing:0.000}");
             }

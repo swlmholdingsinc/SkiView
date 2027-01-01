@@ -3,7 +3,17 @@ guid: 73426b6c5c7cf5b418b25ed26475d9e0
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_tour_start_dock_deck
+    second: {fileID: 2100000, guid: c278c8cde33de7e4faad53dad2a94c40, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_tour_start_dock_piling
+    second: {fileID: 2100000, guid: 957215423b370be42905a9fa127416e7, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

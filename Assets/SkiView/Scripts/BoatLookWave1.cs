@@ -143,7 +143,8 @@ namespace SkiView
         static Slot ClassifyMat(Material m, string rendererName)
         {
             string n = ((m != null ? m.name : "") + " " + rendererName).ToLowerInvariant();
-            if (n.Contains("interior") || n.Contains("seat") || n.Contains("carpet") || n.Contains("upholster"))
+            if (n.Contains("interior") || n.Contains("seat") || n.Contains("carpet") || n.Contains("upholster")
+                || n.Contains("vinyl") || n.Contains("teak") || n.Contains("seadek") || n.Contains("dash") || n.Contains("liner"))   // skis-r1 BOATLOOK (Nora W2, liner confirmed 8:46 PM): M_Vinyl A0.32 / M_Teak+SeaDek A0.18 / M_Dash / M_Liner keep their own finish
                 return Slot.Interior;
             if (n.Contains("windshield") || n.Contains("windscreen") || n.Contains("glass") || n.Contains("canopy"))
                 return Slot.Glass;
@@ -186,7 +187,7 @@ namespace SkiView
                     instanced.Add(mat);
                     EnableClearCoat(mat);
                     rend.GetPropertyBlock(mpb, i);
-                    ApplySlot(mpb, s);
+                    ApplySlot(mpb, s, mat);
                     rend.SetPropertyBlock(mpb, i);
                     if (s == Slot.Gelcoat) nGel++;
                     else if (s == Slot.Chrome) nChr++;
@@ -203,13 +204,13 @@ namespace SkiView
             if (mat.HasProperty("_ClearCoat")) mat.SetFloat("_ClearCoat", 1f);
         }
 
-        static void ApplySlot(MaterialPropertyBlock mpb, Slot s)
+        static void ApplySlot(MaterialPropertyBlock mpb, Slot s, Material mat)
         {
             // Do not write _BaseColor (BoatPalette owns gelcoat tints) or accent _Metallic already set by palette.
             switch (s)
             {
                 case Slot.Gelcoat:
-                    mpb.SetFloat("_Smoothness", 0.90f);
+                    mpb.SetFloat("_Smoothness", GelcoatSmoothness(mat));   // skis-r1 BOATLOOK: was a forced 0.90
                     mpb.SetFloat("_ClearCoatMask", 1.00f);
                     mpb.SetFloat("_ClearCoatSmoothness", 0.88f);
                     break;
@@ -226,6 +227,17 @@ namespace SkiView
                     mpb.SetFloat("_ClearCoatSmoothness", 0.98f);
                     break;
             }
+        }
+
+        /// <summary>skis-r1 BOATLOOK (Nora W2 gelcoat MaskMS 0.78-0.84): a MaskMS-driven URP Lit gelcoat (_MetallicGlossMap set: alpha = smoothness,
+        /// _Smoothness = its scale) keeps the material's own scale; a flat gelcoat keeps its own _Smoothness clamped into 0.78-0.84 (was 0.90 on every slot).</summary>
+        public const float GelcoatMinA = 0.78f, GelcoatMaxA = 0.84f;
+        static float GelcoatSmoothness(Material m)
+        {
+            if (m != null && m.HasProperty("_MetallicGlossMap") && m.GetTexture("_MetallicGlossMap") != null)
+                return m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : 1f;
+            float s = m != null && m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : GelcoatMaxA;
+            return Mathf.Clamp(s, GelcoatMinA, GelcoatMaxA);
         }
 
         void TickProbe()
@@ -318,8 +330,9 @@ namespace SkiView
             }
             bandRamp.Apply(false, true);
             var sh = Shader.Find("Universal Render Pipeline/Unlit");
-            if (sh == null) sh = Shader.Find("Sprites/Default");
-            if (sh == null) return;
+            // W2M4 Fix 2 (Diego, Dec 12 2026): URP/Unlit is not in the player build, so this fell back to Sprites/Default, which ignores _BaseColor /
+            // _BaseMap and drew the band as an opaque-white 7.5 x 3.2 m oval ring around the hull (the "white ring"). No fallback: no URP Unlit = no band.
+            if (sh == null || !sh.isSupported) { Waterline = false; Debug.Log("[SkiView] wave1 waterline band OFF (URP/Unlit not in build; Sprites/Default fallback removed, w2m4)"); return; }
             bandMat = new Material(sh) { name = "BoatWaterlineBandWave1", hideFlags = HideFlags.HideAndDontSave };
             if (bandMat.HasProperty("_BaseColor")) bandMat.SetColor("_BaseColor", new Color(0.03f, 0.04f, 0.045f, 0.62f));
             if (bandMat.HasProperty("_BaseMap")) bandMat.SetTexture("_BaseMap", bandRamp);

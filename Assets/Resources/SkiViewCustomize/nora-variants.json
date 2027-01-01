@@ -1,0 +1,320 @@
+{
+  "schema": "skiview.customize.catalog/1",
+  "items": [
+    {
+      "id": "vest.kestrel_teal",
+      "displayName": "KESTREL Teal",
+      "category": "vest",
+      "styleId": "vest.comp",
+      "primaryHex": "#008888",
+      "accentHex": "#40444A",
+      "finish": "matte"
+    },
+    {
+      "id": "vest.linnet_plum",
+      "displayName": "LINNET Plum",
+      "category": "vest",
+      "styleId": "vest.comp",
+      "primaryHex": "#4F3875",
+      "accentHex": "#CDB892",
+      "finish": "matte"
+    },
+    {
+      "id": "vest.stealth_carbon",
+      "displayName": "Stealth Carbon Black",
+      "category": "vest",
+      "styleId": "vest.comp",
+      "primaryHex": "#20252B",
+      "accentHex": "#8C949E",
+      "finish": "carbon"
+    },
+    {
+      "id": "vest.tournament_crimson",
+      "displayName": "Tournament Crimson",
+      "category": "vest",
+      "styleId": "vest.comp",
+      "primaryHex": "#B2202E",
+      "accentHex": "#1E2228",
+      "finish": "matte"
+    },
+    {
+      "id": "vest.cobalt_navy",
+      "displayName": "Cobalt Navy",
+      "category": "vest",
+      "styleId": "vest.comp",
+      "primaryHex": "#1D417F",
+      "accentHex": "#D8DEE4",
+      "finish": "matte"
+    },
+    {
+      "id": "vest.sunburst_gold",
+      "displayName": "High-Vis Sunburst Gold",
+      "category": "vest",
+      "styleId": "vest.comp",
+      "primaryHex": "#E6A418",
+      "accentHex": "#1E2228",
+      "finish": "matte"
+    },
+    {
+      "id": "vest.glacier_slate",
+      "displayName": "Glacier White / Slate",
+      "category": "vest",
+      "styleId": "vest.comp",
+      "primaryHex": "#E5EBF1",
+      "accentHex": "#4A5563",
+      "finish": "matte"
+    },
+    {
+      "id": "vest.emerald_pine",
+      "displayName": "Emerald Pine",
+      "category": "vest",
+      "styleId": "vest.comp",
+      "primaryHex": "#1E724F",
+      "accentHex": "#D8DEE4",
+      "finish": "matte"
+    },
+    {
+      "id": "ski.slalom_carbon_weave_pro",
+      "displayName": "Slalom Carbon Weave Pro",
+      "category": "ski",
+      "styleId": "SL-CWP",
+      "primaryHex": "#26282C",
+      "accentHex": "#C3C8CE",
+      "finish": "carbon",
+      "textureKey": "T_CV_Ski_SL_CWP_BaseColor_2k"
+    },
+    {
+      "id": "ski.slalom_racing_red_carbon",
+      "displayName": "Slalom Racing Red Carbon",
+      "category": "ski",
+      "styleId": "SL-RRC",
+      "primaryHex": "#B3202A",
+      "accentHex": "#26282C",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_SL_RRC_BaseColor_2k"
+    },
+    {
+      "id": "ski.slalom_electric_cyan_graphite",
+      "displayName": "Slalom Electric Cyan Graphite",
+      "category": "ski",
+      "styleId": "SL-ECG",
+      "primaryHex": "#2E3238",
+      "accentHex": "#14B4CC",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_SL_ECG_BaseColor_2k"
+    },
+    {
+      "id": "ski.slalom_sunset_orange_black",
+      "displayName": "Slalom Sunset Orange Black",
+      "category": "ski",
+      "styleId": "SL-SOB",
+      "primaryHex": "#E0601E",
+      "accentHex": "#1A1B1E",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_SL_SOB_BaseColor_2k"
+    },
+    {
+      "id": "ski.slalom_arctic_white_gold",
+      "displayName": "Slalom Arctic White Gold",
+      "category": "ski",
+      "styleId": "SL-AWG",
+      "primaryHex": "#E6E9EC",
+      "accentHex": "#C89832",
+      "finish": "metallic",
+      "textureKey": "T_CV_Ski_SL_AWG_BaseColor_2k"
+    },
+    {
+      "id": "ski.slalom_deep_emerald_carbon",
+      "displayName": "Slalom Deep Emerald Carbon",
+      "category": "ski",
+      "styleId": "SL-DEC",
+      "primaryHex": "#145A3E",
+      "accentHex": "#26282C",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_SL_DEC_BaseColor_2k"
+    },
+    {
+      "id": "ski.jump_carbon_weave_pro",
+      "displayName": "Jump Carbon Weave Pro",
+      "category": "ski",
+      "styleId": "JU-CWP",
+      "primaryHex": "#26282C",
+      "accentHex": "#C3C8CE",
+      "finish": "carbon",
+      "textureKey": "T_CV_Ski_JU_CWP_BaseColor_2k"
+    },
+    {
+      "id": "ski.jump_racing_red_carbon",
+      "displayName": "Jump Racing Red Carbon",
+      "category": "ski",
+      "styleId": "JU-RRC",
+      "primaryHex": "#B3202A",
+      "accentHex": "#26282C",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_JU_RRC_BaseColor_2k"
+    },
+    {
+      "id": "ski.jump_electric_cyan_graphite",
+      "displayName": "Jump Electric Cyan Graphite",
+      "category": "ski",
+      "styleId": "JU-ECG",
+      "primaryHex": "#2E3238",
+      "accentHex": "#14B4CC",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_JU_ECG_BaseColor_2k"
+    },
+    {
+      "id": "ski.jump_sunset_orange_black",
+      "displayName": "Jump Sunset Orange Black",
+      "category": "ski",
+      "styleId": "JU-SOB",
+      "primaryHex": "#E0601E",
+      "accentHex": "#1A1B1E",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_JU_SOB_BaseColor_2k"
+    },
+    {
+      "id": "ski.jump_arctic_white_gold",
+      "displayName": "Jump Arctic White Gold",
+      "category": "ski",
+      "styleId": "JU-AWG",
+      "primaryHex": "#E6E9EC",
+      "accentHex": "#C89832",
+      "finish": "metallic",
+      "textureKey": "T_CV_Ski_JU_AWG_BaseColor_2k"
+    },
+    {
+      "id": "ski.jump_deep_emerald_carbon",
+      "displayName": "Jump Deep Emerald Carbon",
+      "category": "ski",
+      "styleId": "JU-DEC",
+      "primaryHex": "#145A3E",
+      "accentHex": "#26282C",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_JU_DEC_BaseColor_2k"
+    },
+    {
+      "id": "ski.trick_carbon_weave_pro",
+      "displayName": "Trick Carbon Weave Pro",
+      "category": "ski",
+      "styleId": "TR-CWP",
+      "primaryHex": "#26282C",
+      "accentHex": "#C3C8CE",
+      "finish": "carbon",
+      "textureKey": "T_CV_Ski_TR_CWP_BaseColor_2k"
+    },
+    {
+      "id": "ski.trick_racing_red_carbon",
+      "displayName": "Trick Racing Red Carbon",
+      "category": "ski",
+      "styleId": "TR-RRC",
+      "primaryHex": "#B3202A",
+      "accentHex": "#26282C",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_TR_RRC_BaseColor_2k"
+    },
+    {
+      "id": "ski.trick_electric_cyan_graphite",
+      "displayName": "Trick Electric Cyan Graphite",
+      "category": "ski",
+      "styleId": "TR-ECG",
+      "primaryHex": "#2E3238",
+      "accentHex": "#14B4CC",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_TR_ECG_BaseColor_2k"
+    },
+    {
+      "id": "ski.trick_sunset_orange_black",
+      "displayName": "Trick Sunset Orange Black",
+      "category": "ski",
+      "styleId": "TR-SOB",
+      "primaryHex": "#E0601E",
+      "accentHex": "#1A1B1E",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_TR_SOB_BaseColor_2k"
+    },
+    {
+      "id": "ski.trick_arctic_white_gold",
+      "displayName": "Trick Arctic White Gold",
+      "category": "ski",
+      "styleId": "TR-AWG",
+      "primaryHex": "#E6E9EC",
+      "accentHex": "#C89832",
+      "finish": "metallic",
+      "textureKey": "T_CV_Ski_TR_AWG_BaseColor_2k"
+    },
+    {
+      "id": "ski.trick_deep_emerald_carbon",
+      "displayName": "Trick Deep Emerald Carbon",
+      "category": "ski",
+      "styleId": "TR-DEC",
+      "primaryHex": "#145A3E",
+      "accentHex": "#26282C",
+      "finish": "gloss",
+      "textureKey": "T_CV_Ski_TR_DEC_BaseColor_2k"
+    },
+    {
+      "id": "boat.stock",
+      "displayName": "Lake Default",
+      "category": "boat",
+      "styleId": "stock",
+      "primaryHex": "#1C3F9E",
+      "accentHex": "#B9C0C9",
+      "finish": "gloss"
+    },
+    {
+      "id": "boat.classic_navy_white",
+      "displayName": "Classic Navy & White",
+      "category": "boat",
+      "styleId": "boat.gelcoat",
+      "primaryHex": "#1B2A4A",
+      "accentHex": "#C9CED4",
+      "finish": "metallic"
+    },
+    {
+      "id": "boat.tournament_red_graphite",
+      "displayName": "Tournament Red & Graphite",
+      "category": "boat",
+      "styleId": "boat.gelcoat",
+      "primaryHex": "#A51C26",
+      "accentHex": "#2E3238",
+      "finish": "gloss"
+    },
+    {
+      "id": "boat.metallic_teal_mist",
+      "displayName": "Metallic Teal & Mist",
+      "category": "boat",
+      "styleId": "boat.gelcoat",
+      "primaryHex": "#0F6B70",
+      "accentHex": "#C5D3D6",
+      "finish": "gloss"
+    },
+    {
+      "id": "boat.midnight_black_gold",
+      "displayName": "Midnight Black & Gold",
+      "category": "boat",
+      "styleId": "boat.gelcoat",
+      "primaryHex": "#15171B",
+      "accentHex": "#C29A3E",
+      "finish": "metallic"
+    },
+    {
+      "id": "boat.glacier_white_cobalt",
+      "displayName": "Glacier White & Cobalt",
+      "category": "boat",
+      "styleId": "boat.gelcoat",
+      "primaryHex": "#E8ECEF",
+      "accentHex": "#1F4FA8",
+      "finish": "gloss"
+    },
+    {
+      "id": "boat.forest_green_tan",
+      "displayName": "Forest Green & Tan",
+      "category": "boat",
+      "styleId": "boat.gelcoat",
+      "primaryHex": "#1E4D33",
+      "accentHex": "#C8B48A",
+      "finish": "gloss"
+    }
+  ]
+}

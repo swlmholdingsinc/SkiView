@@ -1,0 +1,189 @@
+# SKI VIEW leaderboard name filter wordlist (English only).  Edit this file; no code change needed.
+# The SAME file feeds the game (Resources/SvNameFilter/wordlist.txt) and the Worker (server/src/wordlist.generated.ts,
+# regenerate with:  python3 tools/gen_wordlist_ts.py).  Spencer / Scott own the list; add or remove lines freely.
+#
+# Format:  one lowercase term per line.  '#' starts a comment.  Section header = [category:mode]
+#   categories: profanity | hate | sexual | violence | reserved | pii
+#   modes:
+#     contains  term may sit anywhere in the name after normalising (accents, leet 0->o 1->i/l 3->e 4->a 5->s 7->t @->a $->s !->i,
+#               separators dropped, repeated letters collapsed).  Use only for long, unambiguous terms (Scunthorpe problem).
+#     word      the name, or one whole word in it, must equal the term (stretched letters like "assss" still count).
+#     raw       matched against the lower-case text exactly as typed (digit codes).
+#   [allow] lists harmless names that contain a "contains" term; they are removed before matching.
+# The filter is a baseline.  Report + Block + the moderation queue are the backstop.
+
+[allow]
+scunthorpe
+nigeria
+nigerian
+nazir
+nazim
+nazia
+slutsky
+retardant
+shiitake
+
+[hate:contains]
+nigger
+nigga
+faggot
+tranny
+shemale
+nazi
+hitler
+heilhitler
+whitepower
+whitepride
+jewhater
+killjews
+gaschamber
+chinaman
+sandnigger
+towelhead
+raghead
+wetback
+camel jockey
+coonass
+niglet
+retard
+
+[hate:word]
+fag
+fags
+dyke
+kike
+kikes
+spic
+spics
+chink
+chinks
+gook
+gooks
+coon
+coons
+paki
+wop
+beaner
+negro
+darkie
+injun
+redskin
+
+[hate:raw]
+1488
+kkk
+14/88
+
+[profanity:contains]
+fuck
+shit
+bitch
+cunt
+whore
+slut
+pussy
+asshole
+asshat
+bastard
+cocksucker
+dickhead
+wanker
+bollocks
+motherfucker
+douchebag
+jackoff
+jerkoff
+bullshit
+
+[profanity:word]
+ass
+arse
+dick
+cock
+piss
+twat
+tits
+tit
+prick
+douche
+
+[sexual:contains]
+porn
+blowjob
+handjob
+dildo
+cumshot
+onlyfans
+nudes
+erection
+masturbat
+orgasm
+penis
+vagina
+boner
+
+[sexual:word]
+sex
+sexy
+anal
+nude
+horny
+cum
+jizz
+boob
+boobs
+rape
+rapist
+milf
+hentai
+fetish
+
+[violence:contains]
+killyourself
+kysnow
+shootup
+schoolshoot
+suicidebomb
+terrorist
+
+[violence:word]
+kys
+suicide
+
+[reserved:contains]
+skiview
+swlm
+cutline
+swlmholdings
+
+[reserved:word]
+admin
+administrator
+moderator
+mod
+staff
+support
+official
+system
+owner
+developer
+dev
+
+[pii:contains]
+instagram
+snapchat
+whatsapp
+telegram
+
+[pii:word]
+callme
+textme
+emailme
+dmme
+
+[pii:raw]
+call me
+text me
+email me
+dm me
+add me on

@@ -3,7 +3,22 @@ guid: fdf10a4460b830a0b958febe90f8b6bf
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_modern_pavilion_glass
+    second: {fileID: 2100000, guid: 2da202d8a1e90ee4baea731dea1c73dc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_modern_pavilion_stucco
+    second: {fileID: 2100000, guid: 6fdef9570d40c1342af194575912ef4c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_modern_pavilion_trim
+    second: {fileID: 2100000, guid: 69c83aa561538b24ea316ac9497b1b3b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

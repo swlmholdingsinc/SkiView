@@ -39,16 +39,33 @@ namespace SkiView.UI
         public struct LakeCopy { public string id, name, region, blurb; public bool jump; public string deck, band, accent; }
         public static readonly LakeCopy[] LAKES =
         {
+#if SKIVIEW_NEW_LAKES   // Scott Dec 12 2026: the 3 new lakes lead the lake picker; home lake stays the default selection (by id)
+            new LakeCopy { id = "nightfire",     name = "FLOODLIGHT ARENA", region = "PRO TOUR STADIUM · NIGHT FINALS", blurb = "Towering floodlights over jet-black tournament glass. Glowing buoys, lit ramp, packed grandstands and electric Pro Tour Finals energy.", jump = true, deck = "#121622", band = "#00D4FF", accent = "#FFB800" },
+            new LakeCopy { id = "glaciermirror", name = "GLACIER MIRROR",  region = "ALPINE GLACIER BOWL",             blurb = "Glacial turquoise glass walled in by 9,000-foot snow-dusted granite spires. Crisp alpine air, timber ski lodge and razor-sharp mountain reflections.", jump = true, deck = "#F2F6F8", band = "#0E7C7B", accent = "#E07A2F" },
+            new LakeCopy { id = "calderacove",   name = "CALDERA COVE",    region = "PACIFIC VOLCANIC LAGOON",         blurb = "A sheltered emerald-jade lagoon carved inside sheer black-basalt cliffs. Cascading waterfalls, tropical palms and warm golden-hour steam.", jump = true, deck = "#1A1E1F", band = "#00A878", accent = "#FF7B3B" },
+#endif
             new LakeCopy { id = "skiview", name = "SKI VIEW", region = "PACIFIC NORTHWEST · HOME LAKE", blurb = "Fir-lined home water with two turn islands and a row of lakeside homes. Late-summer afternoon light.", jump = true, deck = "#F4F5F2", band = "#1C3F9E", accent = "#B9C0C9" },
-            new LakeCopy { id = "cedarbend", name = "CEDAR BEND", region = "CASCADE FOOTHILLS", blurb = "A long, gently bent lane between a mown lawn and a wall of fir and cedar. Cold, flat and still.", jump = false, deck = "#F3F2EE", band = "#B3202A", accent = "#1C1D21" },
-            new LakeCopy { id = "saltwhite", name = "SALTWHITE", region = "GULF COAST", blurb = "White-sand banks round teal water, estate homes and a judges' tower. Low morning sun, glassy lanes.", jump = true, deck = "#FAFAF7", band = "#9EA5AD", accent = "#101114" },
-            new LakeCopy { id = "villaserena", name = "VILLA SERENA", region = "CENTRAL FLORIDA", blurb = "Hard, bright noon on a long blue lane. Cream villas and tile roofs on one bank, a dark pine wall on the other.", jump = false, deck = "#F1E8D6", band = "#6B1E38", accent = "#C9A866" },
-            new LakeCopy { id = "tallpine", name = "TALL PINE", region = "VALLEY EDGE, CALIFORNIA", blurb = "Golden hour on a dead-calm mirror lane. A towering conifer windbreak and straw-gold fields all round.", jump = true, deck = "#F2F3EF", band = "#1E5A3B", accent = "#C8A24A" },
-            new LakeCopy { id = "heronmarsh", name = "HERON MARSH", region = "LOWCOUNTRY", blurb = "A dark, glassy channel at sunset. Moss-hung live oaks crowd both banks and reflect almost black.", jump = true, deck = "#ECEEED", band = "#3B4047", accent = "#8CC63F" },
-            new LakeCopy { id = "harrowpond", name = "HARROW POND", region = "HUDSON VALLEY", blurb = "A calm valley morning. A wide lake split by a tree-lined berm, club lawns and a red-and-yellow jump ramp.", jump = true, deck = "#F4F4F1", band = "#E8681C", accent = "#2A2C30" },
-            new LakeCopy { id = "gulfwind", name = "GULFWIND", region = "GULF COAST", blurb = "Hot, hazy midday on a dead-straight teal canal. A covered boathouse at every lot, one tree on every island.", jump = true, deck = "#F6F7F4", band = "#0097A7", accent = "#FF6F5E" },
-            new LakeCopy { id = "saguaro", name = "SAGUARO", region = "SONORAN DESERT", blurb = "A dry, clear desert morning on jade-green twin lanes. A fan palm on each island, mountains on the horizon.", jump = false, deck = "#EDE2CC", band = "#5A2D82", accent = "#F28C28" },
-            new LakeCopy { id = "marrowind", name = "MARROWIND", region = "OLD FLORIDA", blurb = "Big open water at dawn. Dark glass, a far ring of low homes and all the room you could want.", jump = true, deck = "#F5F5F2", band = "#F2C200", accent = "#121316" },
+#if SKIVIEW_NEW_LAKES
+            new LakeCopy { id = "cedarbend", name = "SAMMIS BEND", region = "CASCADE FOOTHILLS", blurb = "A long, gently bent lane between a mown lawn and a wall of fir and cedar. Cold, flat and still.", jump = false, deck = "#F3F2EE", band = "#B3202A", accent = "#1C1D21" },
+            new LakeCopy { id = "saltwhite", name = "TRI-SHOALS", region = "GULF COAST", blurb = "White-sand banks round teal water, estate homes and a judges' tower. Low morning sun, glassy lanes.", jump = true, deck = "#FAFAF7", band = "#9EA5AD", accent = "#101114" },
+            new LakeCopy { id = "villaserena", name = "LUCERNE POINT", region = "CENTRAL FLORIDA", blurb = "Hard, bright noon on a long blue lane. Cream villas and tile roofs on one bank, a dark pine wall on the other.", jump = false, deck = "#F1E8D6", band = "#6B1E38", accent = "#C9A866" },
+            new LakeCopy { id = "tallpine", name = "RIO LINDO CUT", region = "VALLEY EDGE, CALIFORNIA", blurb = "Golden hour on a dead-calm mirror lane. A towering conifer windbreak and straw-gold fields all round.", jump = true, deck = "#F2F3EF", band = "#1E5A3B", accent = "#C8A24A" },
+            new LakeCopy { id = "heronmarsh", name = "LAUREL LANDING", region = "LOWCOUNTRY", blurb = "A dark, glassy channel at sunset. Moss-hung live oaks crowd both banks and reflect almost black.", jump = true, deck = "#ECEEED", band = "#3B4047", accent = "#8CC63F" },
+            new LakeCopy { id = "harrowpond", name = "PANGARA CLUB", region = "HUDSON VALLEY", blurb = "A calm valley morning. A wide lake split by a tree-lined berm, club lawns and a red-and-yellow jump ramp.", jump = true, deck = "#F4F4F1", band = "#E8681C", accent = "#2A2C30" },
+            new LakeCopy { id = "gulfwind", name = "SAN MARTEL CANAL", region = "GULF COAST", blurb = "Hot, hazy midday on a dead-straight teal canal. A covered boathouse at every lot, one tree on every island.", jump = true, deck = "#F6F7F4", band = "#0097A7", accent = "#FF6F5E" },
+            new LakeCopy { id = "saguaro", name = "HAVASKI", region = "SONORAN DESERT", blurb = "A dry, clear desert morning on jade-green twin lanes. A fan palm on each island, mountains on the horizon.", jump = false, deck = "#EDE2CC", band = "#5A2D82", accent = "#F28C28" },
+            new LakeCopy { id = "marrowind", name = "OKEELANI BAY", region = "OLD FLORIDA", blurb = "Big open water at dawn. Dark glass, a far ring of low homes and all the room you could want.", jump = true, deck = "#F5F5F2", band = "#F2C200", accent = "#121316" },
+#else
+            new LakeCopy { id = "cedarbend", name = "SAMMIS BEND", region = "CASCADE FOOTHILLS", blurb = "A long, gently bent lane between a mown lawn and a wall of fir and cedar. Cold, flat and still.", jump = false, deck = "#F3F2EE", band = "#B3202A", accent = "#1C1D21" },
+            new LakeCopy { id = "saltwhite", name = "TRI-SHOALS", region = "GULF COAST", blurb = "White-sand banks round teal water, estate homes and a judges' tower. Low morning sun, glassy lanes.", jump = true, deck = "#FAFAF7", band = "#9EA5AD", accent = "#101114" },
+            new LakeCopy { id = "villaserena", name = "LUCERNE POINT", region = "CENTRAL FLORIDA", blurb = "Hard, bright noon on a long blue lane. Cream villas and tile roofs on one bank, a dark pine wall on the other.", jump = false, deck = "#F1E8D6", band = "#6B1E38", accent = "#C9A866" },
+            new LakeCopy { id = "tallpine", name = "RIO LINDO CUT", region = "VALLEY EDGE, CALIFORNIA", blurb = "Golden hour on a dead-calm mirror lane. A towering conifer windbreak and straw-gold fields all round.", jump = true, deck = "#F2F3EF", band = "#1E5A3B", accent = "#C8A24A" },
+            new LakeCopy { id = "heronmarsh", name = "LAUREL LANDING", region = "LOWCOUNTRY", blurb = "A dark, glassy channel at sunset. Moss-hung live oaks crowd both banks and reflect almost black.", jump = true, deck = "#ECEEED", band = "#3B4047", accent = "#8CC63F" },
+            new LakeCopy { id = "harrowpond", name = "PANGARA CLUB", region = "HUDSON VALLEY", blurb = "A calm valley morning. A wide lake split by a tree-lined berm, club lawns and a red-and-yellow jump ramp.", jump = true, deck = "#F4F4F1", band = "#E8681C", accent = "#2A2C30" },
+            new LakeCopy { id = "gulfwind", name = "SAN MARTEL CANAL", region = "GULF COAST", blurb = "Hot, hazy midday on a dead-straight teal canal. A covered boathouse at every lot, one tree on every island.", jump = true, deck = "#F6F7F4", band = "#0097A7", accent = "#FF6F5E" },
+            new LakeCopy { id = "saguaro", name = "HAVASKI", region = "SONORAN DESERT", blurb = "A dry, clear desert morning on jade-green twin lanes. A fan palm on each island, mountains on the horizon.", jump = false, deck = "#EDE2CC", band = "#5A2D82", accent = "#F28C28" },
+            new LakeCopy { id = "marrowind", name = "OKEELANI BAY", region = "OLD FLORIDA", blurb = "Big open water at dawn. Dark glass, a far ring of low homes and all the room you could want.", jump = true, deck = "#F5F5F2", band = "#F2C200", accent = "#121316" },
+#endif
         };
         static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
         static VisualElement Livery(LakeCopy l, VisualElement parent)
@@ -216,21 +233,9 @@ namespace SkiView.UI
         }
 
         Label trickTbdChip;
-        void EnsureTrickTbdChip(VisualElement host)
+        void EnsureTrickTbdChip(VisualElement host)   // W3-01: Tricks scoring is live; the TBD chip never renders on Results
         {
-            if (trickTbdChip == null)
-            {
-                trickTbdChip = Lb("TBD · Holly post–1 Nov", "sv-tbd-chip", host);
-                trickTbdChip.pickingMode = PickingMode.Ignore;
-            }
-            else if (trickTbdChip.parent != host)
-            {
-                trickTbdChip.RemoveFromHierarchy();
-                // after score row (PASS COMPLETE + row + …): keep near score
-                host.Insert(Mathf.Min(3, host.childCount), trickTbdChip);
-            }
-            trickTbdChip.style.display = DisplayStyle.Flex;
-            trickTbdChip.text = "TBD · Holly post–1 Nov";
+            if (trickTbdChip != null) trickTbdChip.style.display = DisplayStyle.None;
         }
 
         // ---------------- results (07 / 07b v4) ----------------
@@ -407,12 +412,17 @@ namespace SkiView.UI
                     bool won = game.ChallengeJustWon || (rsRopeIdx == 8 && b > 3.01f);
                     results.EnableInClassList("sv-results19--pb", won || newPb);
                     rsBanner.style.display = (won || newPb) ? DisplayStyle.Flex : DisplayStyle.None;
-                    rsBanner.text = won
-                        ? (SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? $"FREE SKI UNLOCKED! · CLAIM CODE: {SkiViewGame.ChallengeClaimCode}" : "CHALLENGE COMPLETE · 3+ @ 43 OFF")
-                        : "NEW CHALLENGE PERSONAL BEST";
-                    rsPb.text = won
-                        ? (SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? $"OFFICIAL WINNER · SAVE CLAIM CODE {SkiViewGame.ChallengeClaimCode} FOR SWLM HOLDINGS" : $"CHALLENGE BEST {SkiViewGame.FormatChallengeScore(SkiViewGame.ChallengeBestScore)} · 3+ @ 43 OFF")
+#if SKIVIEW_PRIZE
+                    string entryRef = won ? SkiViewGame.ChallengeEntryReference : "";   // empty while the contest is off (PrizeEnabled false): then the plain Challenge text shows
+                    bool showRef = entryRef.Length > 0;
+                    rsBanner.text = showRef ? $"ENTRY REFERENCE: {entryRef}" : (won ? "CHALLENGE GOAL REACHED" : "NEW CHALLENGE PERSONAL BEST");
+                    rsPb.text = showRef
+                        ? $"ENTRY REFERENCE {entryRef} · A LOOKUP LABEL ONLY, NOT A WINNER CODE OR PROOF OF A WIN"
                         : $"CHALLENGE BEST {SkiViewGame.FormatChallengeScore(SkiViewGame.ChallengeBestScore)} · GOAL: 3.5+ @ 43 OFF";
+#else
+                    rsBanner.text = won ? "CHALLENGE GOAL REACHED" : "NEW CHALLENGE PERSONAL BEST";
+                    rsPb.text = $"CHALLENGE BEST {SkiViewGame.FormatChallengeScore(SkiViewGame.ChallengeBestScore)} · GOAL: 3.5+ @ 43 OFF";
+#endif
                     bool canAdvance = full && !game.ChallengeDirect43 && rsRopeIdx < 8;
                     rsMain.style.display = canAdvance ? DisplayStyle.Flex : DisplayStyle.None;
                     SetBtnText(rsMain, canAdvance ? $"SHORTEN TO {SkierSim.ROPE_LABEL[next]}" : "NEXT PASS");
@@ -422,7 +432,11 @@ namespace SkiView.UI
                     rsAlt.EnableInClassList("sv-btn--primary", !canAdvance);
                     rsAlt.clickable = new Clickable(() => { results.style.display = DisplayStyle.None; rsBanner.text = "NEW PERSONAL BEST"; game.ChallengeNextOrRetry(false); });
                     rsNextCap.style.display = DisplayStyle.Flex;
-                    rsNextCap.text = rsRopeIdx == 8 ? (SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? "43 OFF (9.75 m · 36 mph) · Beat 3 buoys to win a Free Ski" : "43 OFF (9.75 m · 36 mph) · Beat 3 buoys") : $"Clean 6 advances toward 43 OFF ({SkierSim.ROPE_M[next]:0.00} m)";
+#if SKIVIEW_PRIZE
+                    rsNextCap.text = rsRopeIdx == 8 ? "43 OFF (9.75 m · 36 mph) · Beat 3 buoys to win a Free Ski" : $"Clean 6 advances toward 43 OFF ({SkierSim.ROPE_M[next]:0.00} m)";
+#else
+                    rsNextCap.text = rsRopeIdx == 8 ? "43 OFF (9.75 m · 36 mph) · Goal: 3.5+ buoys" : $"Clean 6 advances toward 43 OFF ({SkierSim.ROPE_M[next]:0.00} m)";
+#endif
                     results.style.display = DisplayStyle.Flex;
                 }
                 else
@@ -572,6 +586,9 @@ namespace SkiView.UI
             foreach (var e in jbar.Query<VisualElement>().ToList()) e.pickingMode = PickingMode.Ignore; jbar.style.display = DisplayStyle.None;
             BuildTrickDeck(safe);
             BuildTutorial(safe); BuildResults(safe);
+#if SKIVIEW_HUD_V2
+            BuildHudV2(safe);   // HUD v2 (SkiViewUI.HudV2.cs): hides bug / pips / call when ?hudv2 is not 0
+#endif
             if (SkiViewGame.HudHidden) root.style.display = DisplayStyle.None;
         }
 
@@ -580,6 +597,9 @@ namespace SkiView.UI
             if (game == null || bug == null) return;
             var sim = game.sim; bool jump = game.jumpMode || game.mode == SkiViewGame.Mode.Jump;
             bool trick = game.trickMode || game.mode == SkiViewGame.Mode.Trick;
+#if SKIVIEW_HUD_V2
+            if (hudV2) { TickHudV2(sim, jump, trick); return; }
+#endif
             bugRopeLab.text = jump ? "RAMP" : "ROPE";
             if (keysJump != null) foreach (var e in keysJump) e.style.display = jump ? DisplayStyle.Flex : DisplayStyle.None;
             if (trick)
@@ -605,7 +625,11 @@ namespace SkiView.UI
             }
             if (game.ChallengeActive && !jump && !trick && sim != null)
             {
+#if SKIVIEW_PRIZE
                 bugRope.text = SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? RopeOff(sim.ropeIndex) + " · WIN A SKI" : RopeOff(sim.ropeIndex);
+#else
+                bugRope.text = RopeOff(sim.ropeIndex);
+#endif
                 bugPass.text = sim.ropeIndex == 8 ? "BEAT 3 @ 43 OFF" : $"LADDER {sim.ropeIndex - 1}/7";
             }
             if (keyStrip != null) keyStrip.style.display = (Hints && !trick) ? DisplayStyle.Flex : DisplayStyle.None;
@@ -708,6 +732,9 @@ namespace SkiView.UI
         }
         void TickTutorial()
         {
+#if SKIVIEW_TRICK_ONBOARDING
+            TickTrickTut();   // W3-03 (SkiViewUI.TrickOnboarding.cs): first-time Tricks micro-tutorial, no-op outside Trick mode
+#endif
             if (tutStep < 0 || game == null || MenuOpen) return;
             tutT += Time.unscaledDeltaTime; var m = game.mode; var sim = game.sim;
             if (SkiViewArgs.Has("tutorial") && SkiViewArgs.I("tutorial", 0) > 1) return;   // a single forced step stays up for the capture

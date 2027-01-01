@@ -3,7 +3,27 @@ guid: e2b92b9bbb06bfa5389ed2be5177a01e
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_siding_ranch_glass
+    second: {fileID: 2100000, guid: 651ae1f0897ddd64d9e3f61515dcc617, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_siding_ranch_roofshingle
+    second: {fileID: 2100000, guid: c3649f98a36dc84429e653a3972581b8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_siding_ranch_siding
+    second: {fileID: 2100000, guid: dabb996e2cce67c40bd0ca5271f31c3b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_siding_ranch_trim
+    second: {fileID: 2100000, guid: 56bc579cdee94094182ab1810ee7722b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

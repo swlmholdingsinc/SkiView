@@ -8,7 +8,8 @@ namespace SkiView
         public static readonly string[] BuiltLakeIds =
         {
             "skiview", "cedarbend", "saltwhite", "villaserena", "tallpine",
-            "heronmarsh", "harrowpond", "gulfwind", "saguaro", "marrowind"
+            "heronmarsh", "harrowpond", "gulfwind", "saguaro", "marrowind",
+            "nightfire", "glaciermirror", "calderacove"
         };
 
         public static bool Selectable(bool webgl, string id, bool downloading, bool failed, long sizeBytes, bool offline)

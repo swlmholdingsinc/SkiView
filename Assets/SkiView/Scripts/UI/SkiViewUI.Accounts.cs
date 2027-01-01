@@ -315,14 +315,18 @@ namespace SkiView.UI
             Lb(LakeLabel(r.lake) + " · " + Ago(r.achievedAt) + (r.review == "pending" ? " · UNDER REVIEW" : ""), "t-caption", col);
             Lb(r.display ?? "", "t-label", top);
             string handle = r.handle ?? "";
-            var actions = El(null, e); actions.style.flexDirection = FlexDirection.Row; actions.style.marginTop = 4; actions.style.marginLeft = 70;
-            var rep = Btn("REPORT", "sv-btn sv-btn--ghost sv-btn--sm", actions, () => BeginReport(handle));
-            rep.style.marginRight = 8; rep.style.paddingLeft = rep.style.paddingRight = 10;
-            if (!r.me && !string.IsNullOrEmpty(handle) && !SvAccounts.Instance.IsOwnHandle(handle))
+            if (!SkiView.Accounts.SvLbLegal.On)   // SKIVIEW_LB_LEGAL v2: legacy handle-keyed REPORT / HIDE (mailto) buttons stay as today when the flag is off
             {
-                var hide = Btn("HIDE", "sv-btn sv-btn--ghost sv-btn--sm", actions, () => BeginHide(handle));
-                hide.style.paddingLeft = hide.style.paddingRight = 10;
+                var actions = El(null, e); actions.style.flexDirection = FlexDirection.Row; actions.style.marginTop = 4; actions.style.marginLeft = 70;
+                var rep = Btn("REPORT", "sv-btn sv-btn--ghost sv-btn--sm", actions, () => BeginReport(handle));
+                rep.style.marginRight = 8; rep.style.paddingLeft = rep.style.paddingRight = 10;
+                if (!r.me && !string.IsNullOrEmpty(handle) && !SvAccounts.Instance.IsOwnHandle(handle))
+                {
+                    var hide = Btn("HIDE", "sv-btn sv-btn--ghost sv-btn--sm", actions, () => BeginHide(handle));
+                    hide.style.paddingLeft = hide.style.paddingRight = 10;
+                }
             }
+            e.Add(SkiView.Accounts.SvModUi.RowActions(LbEvents[lbTab], r, RefreshLeaderboard));   // SKIVIEW_LB_LEGAL row menu (Report / Block); empty element when the flag is off or on your own row
         }
 
         void BeginReport(string handle)

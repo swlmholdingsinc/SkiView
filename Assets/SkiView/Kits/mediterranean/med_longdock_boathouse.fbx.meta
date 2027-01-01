@@ -3,7 +3,22 @@ guid: 69ffc817eb01bc2e9b5beab8525afad6
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_longdock_boathouse_deck
+    second: {fileID: 2100000, guid: 3ba739d732f85c2468fa4bec3e392077, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_longdock_boathouse_piling
+    second: {fileID: 2100000, guid: dfe05fbab376a80438447710ff6a9253, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_longdock_boathouse_rooftile
+    second: {fileID: 2100000, guid: b1aea138599394b4baef2e3052eabda7, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

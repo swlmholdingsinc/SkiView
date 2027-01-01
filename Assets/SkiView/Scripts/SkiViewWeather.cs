@@ -559,7 +559,7 @@ namespace SkiView
 
         /// <summary>r1 glassy look slice (look=1 only). Runtime instance of each SkiView/Water material; relative to the authored values so
         /// identity is whatever the lake baked. Never _SVW1*, _Wake*, _WakeHeight, _SunSpec or any global. Restored in OnDestroy.</summary>
-        static bool waterOnlyLog;   // r1.6: logging only (the mist text must not claim a x3 the water-only default never applies)
+        static bool waterOnlyLog;   // r1.6: logging only (the mist text must not state a x3 the water-only default never applies)
         static void ApplyGlassyWater()
         {
             RestoreWater();

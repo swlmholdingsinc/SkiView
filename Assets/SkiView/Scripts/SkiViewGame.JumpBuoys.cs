@@ -37,12 +37,14 @@ namespace SkiView
             if (sc != null) foreach (var mr in sc.GetComponentsInChildren<MeshRenderer>(true)) { foreach (var m in mr.sharedMaterials) if (m != null && m.name.StartsWith("BuoyTurn")) { baseM = m; break; } if (baseM != null && baseM.name.StartsWith("BuoyTurn")) break; }
             if (Application.isPlaying) Destroy(tmp); else DestroyImmediate(tmp);
             Material M(Color c) { var m = new Material(baseM) { name = "JumpBuoy" }; m.SetColor("_BaseColor", c); if (m.HasProperty("_Color")) m.SetColor("_Color", c); m.SetFloat("_Smoothness", 0.7f); return m; }
+            // JB_SCALE: see SkiViewGame.TopCam.cs (shared const)
             Material red = M(new Color(0.95f, 0.12f, 0.1f)), yel = M(new Color(1f, 0.85f, 0.1f)), grn = M(new Color(0.2f, 0.85f, 0.3f));
             float y = 0f;
             foreach (var b in JUMP_BUOYS)
             {
                 var go = new GameObject("JB_" + b.id); go.transform.SetParent(jbRoot.transform, false);
-                go.transform.position = new Vector3(b.x + JB_OFF_X, y + 0.025f, JB_OFF_Z - b.z);   // layout (+y south) -> scene (+z north); checked: ramp top edge (-17.74,197.47) -> (10.79,-47.73), 15MT/ST/ET/EC land on the builder's balls go.transform.localScale = Vector3.one * 0.23f;   // 23 cm, ~9 cm freeboard like the slalom balls
+                go.transform.position = new Vector3(b.x + JB_OFF_X, y + 0f, JB_OFF_Z - b.z);   // layout (+y south) -> scene (+z north); checked: ramp top edge (-17.74,197.47) -> (10.79,-47.73), 15MT/ST/ET/EC land on the builder's balls
+                go.transform.localScale = Vector3.one * JB_SCALE;   // dev19 Ray P0: was inside the // comment above (balls rendered 1.0 m); 23 cm, centre at the waterline = 11.5 cm out (AWSA 8.09, BuilderRamp.cs:259). No collider (visual only).
                 go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.allowOcclusionWhenDynamic = false;
                 r.sharedMaterial = b.c == 'R' ? red : b.c == 'Y' ? yel : grn;
                 if (b.tournamentOnly) list.Add(go);

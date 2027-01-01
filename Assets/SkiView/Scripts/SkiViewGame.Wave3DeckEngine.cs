@@ -216,6 +216,9 @@ namespace SkiView
         /// CreditTrick (store chart, repeat rule, banner) after main's live denials (rotation, wake not airborne).</summary>
         void W3DeckCredit(TrickCode code, bool reverse, bool wake, bool rotationOk)
         {
+#if SKIVIEW_W3_CLINICS_COACH
+            SkiViewClinicJT.OnTrickLanded((int)code, reverse, wake, rotationOk, W3.TrickCrestAir ? w3LastAirPeak : float.NaN);   // W3-13 deck engine
+#endif
             if (W3.TrickRules) { W3DeckRulesCredit(code, reverse, wake, rotationOk); return; }
             if (tphase != TPhase.Active) return;
             if (!rotationOk) { LogDenied(code, reverse, 0, "Rotation incomplete"); return; }

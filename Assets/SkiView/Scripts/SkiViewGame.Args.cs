@@ -43,7 +43,11 @@ namespace SkiView
         {
             if (argsApplied || !Application.isPlaying) return; argsApplied = true;
             string c = SkiViewArgs.Get("cam");
-            if (c != null) { var m = c == "boat" ? CamMode.Broadcast : c == "close" || c == "fp" || c == "first" || c == "1st" ? CamMode.CloseChase : c == "face" ? CamMode.FaceCloseUp : c == "high" ? CamMode.SkierChase : CamMode.CloseChase; SetCamera(m); camModeLast = m; SkiView.UI.SkiViewUI.Instance?.ShowCamToast(m); }   // Phase 2 fix: the run-start toast ran before args, so the pill kept the old view name
+            if (c != null) { var m = c == "boat" ? CamMode.Broadcast : c == "close" || c == "fp" || c == "first" || c == "1st" ? CamMode.CloseChase : c == "face" ? CamMode.FaceCloseUp : c == "high" ? CamMode.SkierChase : CamMode.CloseChase; SetCamera(m); camModeLast = m;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                napeCamSide = c == "nape" || c == "naper" ? 1 : c == "napel" ? -1 : 0;   // dev5: -cam nape (rear right 3/4) / napel (rear left 3/4): CloseChase + NapeCam override
+#endif
+                SkiView.UI.SkiViewUI.Instance?.ShowCamToast(m); }   // Phase 2 fix: the run-start toast ran before args, so the pill kept the old view name
             ApplyAthleteArg();
             { string ts = SkiViewArgs.Get("trickski"); if (ts != null && int.TryParse(ts, out int ti)) SaveTrickSkiSetup(ti, SetupTrickBind); }
             { string js = SkiViewArgs.Get("jumpski"); if (js != null && int.TryParse(js, out int ji)) SaveJumpSki(ji); }

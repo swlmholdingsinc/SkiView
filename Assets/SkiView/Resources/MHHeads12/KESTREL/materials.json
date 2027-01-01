@@ -1,0 +1,471 @@
+{
+  "athlete": "KESTREL",
+  "display_name": "SOFIA LIND",
+  "mh_face_maps": "MHC face maps were 1k (no texture-source request); upsampled to 2k (Lanczos, RGB only, no ML) before our grade",
+  "prefab": "MH_KESTREL_Head",
+  "hair_prefab": "MH_KESTREL_Hair",
+  "rig": "mixamorig",
+  "body": "SkierV5_F_r5c_211",
+  "neck_ring_verts": 32,
+  "neck_ring_distinct": [
+    32,
+    32,
+    32
+  ],
+  "neck_ring_ids0": [
+    97,
+    105,
+    132,
+    136,
+    236,
+    238,
+    160,
+    285,
+    290,
+    269,
+    203,
+    260,
+    125,
+    122,
+    123,
+    143,
+    147,
+    152,
+    111,
+    112,
+    113,
+    124,
+    121,
+    104,
+    140,
+    144,
+    139,
+    131,
+    63,
+    106,
+    99,
+    102
+  ],
+  "neck_ring_ids1": [
+    1275,
+    1276,
+    1272,
+    1261,
+    1271,
+    1243,
+    1240,
+    1241,
+    1249,
+    1251,
+    1252,
+    1236,
+    1237,
+    1238,
+    1242,
+    1239,
+    1233,
+    1248,
+    1250,
+    1247,
+    1244,
+    1225,
+    1235,
+    1231,
+    1232,
+    1230,
+    1234,
+    1245,
+    1246,
+    1266,
+    1267,
+    1255
+  ],
+  "neck_ring_ids2": [
+    523,
+    524,
+    520,
+    509,
+    519,
+    679,
+    682,
+    681,
+    673,
+    671,
+    670,
+    686,
+    685,
+    684,
+    680,
+    683,
+    689,
+    674,
+    672,
+    675,
+    678,
+    697,
+    687,
+    691,
+    690,
+    692,
+    688,
+    677,
+    676,
+    514,
+    515,
+    667
+  ],
+  "neck_ring_bone": "mixamorig:Neck",
+  "lod_tris": [
+    41308,
+    6557,
+    3021
+  ],
+  "legacy_ponytail125": false,
+  "ponytail": "cards in MH_KESTREL_Hair_LOD0..2 (mixamorig:Head)",
+  "roles": [
+    {
+      "role": "Skin",
+      "materials": [
+        "MH_KESTREL_Skin"
+      ],
+      "proto": "Materials125/HumanSkin125",
+      "textures": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Skin_BaseColor_2k"
+        },
+        {
+          "prop": "_BumpMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Skin_Normal_2k"
+        },
+        {
+          "prop": "_MetallicGlossMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Skin_MaskMS_2k"
+        }
+      ],
+      "textures_1k": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Skin_BaseColor_1k"
+        },
+        {
+          "prop": "_BumpMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Skin_Normal_1k"
+        },
+        {
+          "prop": "_MetallicGlossMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Skin_MaskMS_1k"
+        }
+      ],
+      "floats": [
+        {
+          "prop": "_N6Wet",
+          "value": 1
+        }
+      ],
+      "vectors": []
+    },
+    {
+      "role": "Eye",
+      "materials": [
+        "MH_KESTREL_Eye"
+      ],
+      "proto": "Materials125/EyeCornea125",
+      "textures": [
+        {
+          "prop": "_EyeTex",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Eye_1k"
+        }
+      ],
+      "textures_1k": [
+        {
+          "prop": "_EyeTex",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Eye_1k"
+        }
+      ],
+      "vectors": [
+        {
+          "prop": "_ScleraColor",
+          "x": 0.82,
+          "y": 0.78,
+          "z": 0.74,
+          "w": 1.0
+        }
+      ]
+    },
+    {
+      "role": "Cornea",
+      "materials": [
+        "MH_KESTREL_Cornea"
+      ],
+      "shader": "Universal Render Pipeline/Lit",
+      "render_state": {
+        "surface": "Transparent",
+        "keywords_on": [
+          "_SURFACE_TYPE_TRANSPARENT",
+          "_ALPHAPREMULTIPLY_ON"
+        ],
+        "keywords_off": [
+          "_ALPHATEST_ON"
+        ],
+        "blend": "One/OneMinusSrcAlpha (premultiply, preserveSpec)",
+        "blend_alpha": "One/OneMinusSrcAlpha",
+        "zwrite": 0,
+        "queue": 3000,
+        "base_alpha": 0.08,
+        "smoothness": 0.76,
+        "src": "SkiMhLook12.cs:56-63,103-113"
+      }
+    },
+    {
+      "role": "EyeWet",
+      "materials": [
+        "MH_KESTREL_EyeWet"
+      ],
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_EyeWet_BaseColorAlpha_256"
+        }
+      ],
+      "textures_1k": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_EyeWet_BaseColorAlpha_256"
+        }
+      ],
+      "render_state": {
+        "surface": "Transparent",
+        "keywords_on": [
+          "_SURFACE_TYPE_TRANSPARENT"
+        ],
+        "keywords_off": [
+          "_ALPHATEST_ON",
+          "_ALPHAPREMULTIPLY_ON"
+        ],
+        "blend": "SrcAlpha/OneMinusSrcAlpha",
+        "blend_alpha": "One/OneMinusSrcAlpha",
+        "zwrite": 0,
+        "queue": 3001,
+        "smoothness": 0.9,
+        "src": "SkiMhLook12.cs:64-69,103-113"
+      }
+    },
+    {
+      "role": "Lashes",
+      "materials": [
+        "MH_KESTREL_Lashes"
+      ],
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Lashes_BaseColorAlpha_1k"
+        }
+      ],
+      "textures_1k": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Lashes_BaseColorAlpha_1k"
+        }
+      ],
+      "floats": [
+        {
+          "prop": "_AlphaClip",
+          "value": 1
+        },
+        {
+          "prop": "_Cutoff",
+          "value": 0.35
+        }
+      ],
+      "render_state": {
+        "surface": "Opaque alpha-test",
+        "keywords_on": [
+          "_ALPHATEST_ON"
+        ],
+        "alpha_clip": 1,
+        "cutoff": 0.35,
+        "cull": 0,
+        "queue": 2450,
+        "alpha_to_mask": "1 desktop / 0 mobile+WebGL",
+        "shadow_caster": false,
+        "src": "SkiMhLook12.cs:70-79 (LashQueue 2450)"
+      }
+    },
+    {
+      "role": "Brows",
+      "materials": [
+        "MH_KESTREL_Brows"
+      ],
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Brows_BaseColorAlpha_512"
+        }
+      ],
+      "textures_1k": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Brows_BaseColorAlpha_512"
+        }
+      ],
+      "floats": [
+        {
+          "prop": "_AlphaClip",
+          "value": 1
+        },
+        {
+          "prop": "_Cutoff",
+          "value": 0.35
+        }
+      ],
+      "render_state": {
+        "surface": "Opaque alpha-test",
+        "keywords_on": [
+          "_ALPHATEST_ON"
+        ],
+        "alpha_clip": 1,
+        "cutoff": 0.35,
+        "cull": 0,
+        "queue": 2450,
+        "alpha_to_mask": "1 desktop / 0 mobile+WebGL",
+        "shadow_caster": false,
+        "src": "SkiMhLook12.cs:70-79 (LashQueue 2450)"
+      }
+    },
+    {
+      "role": "Hair",
+      "materials": [
+        "MH_KESTREL_Hair_Cards",
+        "MH_KESTREL_Hair_Cap"
+      ],
+      "proto": "Materials125/AnisoHair125",
+      "textures": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Hair_Atlas_1k"
+        },
+        {
+          "prop": "_MaskMS",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Hair_MaskMS_256"
+        }
+      ],
+      "textures_1k": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Hair_Atlas_1k"
+        },
+        {
+          "prop": "_MaskMS",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Hair_MaskMS_256"
+        }
+      ],
+      "floats": [
+        {
+          "prop": "_Wetness",
+          "value": 0.55
+        },
+        {
+          "prop": "_AlphaClip",
+          "value": 1
+        },
+        {
+          "prop": "_Cutoff",
+          "value": 0.35
+        },
+        {
+          "prop": "_UseVertexColor",
+          "value": 1
+        },
+        {
+          "prop": "_StrandAlongV",
+          "value": 0
+        },
+        {
+          "prop": "_PonyWeightSrc",
+          "value": 1
+        },
+        {
+          "prop": "_SpecIntensity",
+          "value": 0.16
+        }
+      ],
+      "vectors": [
+        {
+          "prop": "_BaseColor",
+          "x": 0.0237,
+          "y": 0.0108,
+          "z": 0.0053,
+          "w": 1.0
+        }
+      ],
+      "render_state": {
+        "surface": "Opaque alpha-test (SkiView/AnisoHair clips on the _AlphaClip FLOAT, no keyword needed; _ALPHATEST_ON harmless)",
+        "keywords_on": [
+          "_ALPHATEST_ON"
+        ],
+        "alpha_clip": 1,
+        "cutoff": 0.35,
+        "queue": 2450,
+        "alpha_to_mask": "OFF: do not use alpha-to-coverage (non-MSAA targets draw it opaque). Edges rely on alpha-test cutoff 0.35 + RGB dilation into clipped texels on all mips + mipMapsPreserveCoverage",
+        "vertex_color": "Col: R value, G clump jitter, B AO (_UseVertexColor 1); A = ponytail sway weight (0 root -> 1 tip; read only by Sol r12-ponytail-sway _PonyWeightSrc 1)",
+        "src": "SkiViewAnisoHair.shader:70-76; proposal"
+      }
+    },
+    {
+      "role": "TeethMouth",
+      "materials": [
+        "MH_KESTREL_TeethMouth"
+      ],
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Mouth_BaseColor_64"
+        }
+      ],
+      "textures_1k": [
+        {
+          "prop": "_BaseMap",
+          "path": "MHHeads12/KESTREL/T_KESTREL_Mouth_BaseColor_64"
+        }
+      ]
+    }
+  ],
+  "_N6Wet": 1,
+  "mask_ms_R": "R12DEFAULTS=1 _N6 path: neck+collar R 0.65 (z<=1.50 head frame) smoothstep to face R by 1.57; ring R 0.65 = body WET12 ring R. Legacy path (R12DEFAULTS=0) unchanged: R is not read.",
+  "hair_basecolor_r4": {
+    "old_linear": [
+      0.022,
+      0.01,
+      0.0049
+    ],
+    "new_linear": [
+      0.0237,
+      0.0108,
+      0.0053
+    ],
+    "shader_strand_mean": 0.9317,
+    "r4_sent_linear": [
+      0.0433,
+      0.0197,
+      0.0096
+    ],
+    "ref_srgb": [
+      0.16,
+      0.1,
+      0.06
+    ],
+    "r3_linear": [
+      0.0031,
+      0.0023,
+      0.0015
+    ],
+    "reason": "r4.1: hair colour compensation removed; shader doesn't multiply by atlas. _BaseColor = linear(ref_srgb) / shader strand mean (SkiViewAnisoHair.shader:61-63, mean ~0.93 over kept atlas texels). The r4 value (r4_sent_linear) used /atlas_mean_lin and read ~1.8x too bright. r4b: geometry re-exported.",
+    "note_r4c": "r4c: _BaseColor pinned to the r4.1 value (HANNAH BROOKS / SOFIA LIND slot). Recomputing from the r4c atlas gives within 0.0005 of it (strand mean shifted slightly with the denser strands); not worth re-sending.",
+    "note_r4d": "r4d: _BaseColor still pinned to the r4.1 value (unchanged from r4c). Recomputing from the r4d atlas would differ by <= 0.0005; not re-sent."
+  }
+}

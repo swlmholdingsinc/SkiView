@@ -51,6 +51,8 @@ Material:
     - _Cutoff: 0.35
     - _HairWetDarken: 1
     - _HairWetSpecExpGain: 0
+    - _PonySway: 0
+    - _PonyWeightSrc: 0
     - _Shift: -0.05
     - _Shift2: 0.09
     - _SpecExp1: 90

@@ -3,7 +3,27 @@ guid: c6b3612b988dafabb94170ced6e58c76
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_estate_1s_glass
+    second: {fileID: 2100000, guid: a1d99ea62e79f594290de73a37e51d33, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_estate_1s_roofmetal
+    second: {fileID: 2100000, guid: d900a4acca9adc24bba7f67aeba56c24, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_estate_1s_siding
+    second: {fileID: 2100000, guid: d77b70d45672c514db988a3ab8eb7b4b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_estate_1s_trim
+    second: {fileID: 2100000, guid: a66dc681b3682894a8de522abe055c4f, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

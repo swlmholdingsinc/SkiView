@@ -214,6 +214,9 @@ namespace SkiView
             trickClock = TRICK_PASS_SECONDS;
             ResetTrickState();
             W3TrickBeginPass();   // Wave 3 pass state only (IWWF 9.19 basic-before-reverse is per pass)
+#if SKIVIEW_W3_CLINICS_COACH
+            SkiViewMicroCoach.BeginRun(SkiViewMicroCoach.Discipline.Trick); SkiViewClinicJT.BeginTrickPass();   // W3-11 / W3-13
+#endif
             tphase = TPhase.Armed;
             mode = Mode.Trick;
             turnaround = false; skipTurn = false; spinSink = false; spinCall = false;
@@ -289,9 +292,13 @@ namespace SkiView
                     {
                         ts = Object.Instantiate(pf, ski, false).transform;
                         ts.name = "TrickSki_V1";
-                        ts.localPosition = new Vector3(0f, 0f, 0.56f);
+                        ts.localPosition = new Vector3(0f, 0.025f, 0.56f);   // w3dev2: +2.5 cm ride height so the deck + rail sit on the water surface (Justin w3dev1 HOLD)
                         ts.localRotation = Quaternion.identity;
-                        ts.localScale = Vector3.one; // skis-runsetup: TrickSki_V1.fbx is now a true-size 42" x 9.8" trick ski (no runtime squash)
+                        ts.localScale = pf.transform.localScale; // w3dev1: keep the prefab root's own scale (Nora's W2F TrickSki FBX root carries 100x over the cm file unit); Vector3.one shrank the ski + bindings to 1/100
+                        if (ts.GetComponent<LODGroup>() == null) { var l0 = new System.Collections.Generic.List<Renderer>(); var l1 = new System.Collections.Generic.List<Renderer>(); var l2 = new System.Collections.Generic.List<Renderer>();   // w3dev1: W2F has _LOD2, no LODGroup -> all 3 LODs drew stacked
+                            foreach (var lr in ts.GetComponentsInChildren<Renderer>(true)) { if (lr.name.EndsWith("_LOD0")) l0.Add(lr); else if (lr.name.EndsWith("_LOD1")) l1.Add(lr); else if (lr.name.EndsWith("_LOD2")) l2.Add(lr); }
+                            if (l1.Count + l2.Count > 0) { var lg = ts.gameObject.AddComponent<LODGroup>(); lg.SetLODs(new[] { new LOD(0.25f, l0.ToArray()), new LOD(0.08f, l1.ToArray()), new LOD(0.01f, l2.ToArray()) }); lg.RecalculateBounds(); } }
+                        { var b0 = ts.Find("TrickSki_V1_LOD0"); var r0 = b0 != null ? b0.GetComponent<Renderer>() : null; Debug.Log("[SkiView] w3dev1 trickski scale=" + ts.localScale.x.ToString("0.###") + " lossy=" + ts.lossyScale.x.ToString("0.###") + " lod0 size=" + (r0 != null ? r0.bounds.size.ToString("0.000") : "-") + " lodgroup=" + (ts.GetComponent<LODGroup>() != null)); }
                     }
                 }
                 if (ts != null)
@@ -501,6 +508,9 @@ namespace SkiView
                 }
             }
 
+#if SKIVIEW_W3_CLINICS_COACH
+            SkiViewClinicJT.TickTrick(dt, trickAirY);   // W3-13 0 B
+#endif
             if (tphase == TPhase.PassDone) return;
 
             // Sol W2 (w2_touch_buffer): a buffered pop fires when NearWake opens within 80 ms, else expires (TickAndConsumeTrickPop)
@@ -568,6 +578,9 @@ namespace SkiView
 
         void LaunchWakePop(float upVel)
         {
+#if SKIVIEW_W3_CLINICS_COACH
+            SkiViewClinicJT.OnTrickPop(Mathf.Abs(sim.theta), false);   // W3-13
+#endif
             bool evGround = trickAirY <= 0f && trickAirV <= 0f;   // SkiViewEvents (observe-only): on the surface before this pop
             float wakeBonus = Mathf.Abs(sim.theta) < 0.28f ? 1.12f : 1.0f;
             trickAirV = Mathf.Max(trickAirV, upVel * wakeBonus);
@@ -722,6 +735,9 @@ namespace SkiView
 
         void CreditTrick(TrickCode c, bool rev)
         {
+#if SKIVIEW_W3_CLINICS_COACH
+            if (!W3DeckEngine) SkiViewClinicJT.OnTrickLanded((int)c, rev, SkiViewClinicJT.IsWakeCode((int)c), true, float.NaN);   // W3-13 store engine (credit is called only when aligned, Trick.cs:556)
+#endif
             if (W3.TrickRules && !W3DeckEngine) { W3DeckStoreCredit(c, rev); return; }   // Wave 3 (w3_trick_rules) on the store deck engine: IWWF 9.15-9.22
             string key = rev ? "R" + c : c.ToString();
             int pts = ChartPoints(c);
@@ -748,6 +764,9 @@ namespace SkiView
 
         void FinishTrickPass(bool fell)
         {
+#if SKIVIEW_W3_CLINICS_COACH
+            SkiViewClinicJT.OnTrickPassEnd(fell);   // W3-13
+#endif
             trickAnimating = false;
             trickFlipPitch = 0f; trickFlipGoal = 0f;
             trickToeHandsFree = false; if (rig != null) { rig.toeHandsFree125 = false; rig.trickAirborne125 = false; }

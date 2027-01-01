@@ -53,6 +53,7 @@ namespace SkiView
         SkiSpray spray; float lastSprayT = -1f;
         // pass 4: whole-body lean from the force balance on the ski edge (one line from the edge to the shoulders)
         float headPrev = float.NaN, headRate, leanRightDeg, rollLimit = 70f, waterLift125, poseLean125;
+        float leanSgnHys; const float LEAN_SGN_DB_DEG = 4f;   // PULLCALM-w2dev3
         System.IO.StreamWriter simLog125; int simLogN125;
         public float LeanDeg => leanRightDeg;       // + = leaning toward the skier's right
         public float HeadingRate => headRate;        // rad/s, + = turning right
@@ -145,6 +146,9 @@ namespace SkiView
         }
         void EnterFall()
         {
+#if SKIVIEW_W3_CLINICS_COACH
+            if (mode == Mode.Pass) SetCoach(SkiViewMicroCoach.ResolveSlalom(sim), 5f);   // W3-11 one line per fall
+#endif
             if (SkiViewClinic.Active && SkiViewClinic.ActiveLessonId == "deep_water_start") { SkiViewClinic.NotifyDeepStartOutcome(this, false); }
 
             DropReset(); EndPass(false); mode = Mode.Fallen; fallT = fallDuration; actionT = 0f; impactDone = false;
@@ -374,6 +378,9 @@ namespace SkiView
             // b9.1: a tap / steer no longer skips the island turn (it teleported the boat to the run-in); only the SKIP pill does
             else if (tap && jumpMode && mode == Mode.Turn) JumpArm();   // jump mode: an early press is kept for the next approach (no skip, which blocked the run)
             else if (Input.GetKeyDown(KeyCode.Space) && mode == Mode.Turn) skipTurn = true;
+#if SKIVIEW_GAMEPAD_A11Y
+            s = A11ySteer(s, activeTouchSteer > 0 ? (SkiFeatureFlags.W2TouchBuffer ? carveInput.ResolveTouchSteer(touchSum, activeTouchSteer) : touchSum) : 0f, dt);   // W3-09 pad / touch-sensitivity bridge
+#endif
             steerInput = Mathf.Clamp(s, -1, 1);
             Advance(dt);
         }
@@ -449,6 +456,10 @@ namespace SkiView
                 slalomPassDeepLink = DeepLinkRun;   // jump-control v3b: ?at= runs never write a PB (set here, after the reset above)
                 sim.ropeM = ropeTarget;
                 sim.BeginPass();
+#if SKIVIEW_W3_CLINICS_COACH
+                SkiViewMicroCoach.BeginRun(SkiViewMicroCoach.Discipline.Slalom);   // W3-11
+#endif
+                if (SkiViewClinic.Track) SkiViewClinic.BeginPassSamples();   // W3-02: Clinic run telemetry (passive, reads sim only)
                 PassStartLog211(psWhy211, lat, Vector3.Dot(boatFwd, cf), prog);   // QAFIX-210m4b: pass-start log (theta, laterals, boat heading/dot)
                 AccountsSlalomBegin();   // hold item 11: run ticket at the start of every scored pass
                 banner = $"PASS {passes + 1} · {SkierSim.ROPE_LABEL[sim.ropeIndex]} · {MphTag} · {Bound(cf)}"; bannerT = 2.5f;
@@ -496,6 +507,7 @@ namespace SkiView
             {
                 // deep-water start: the rope comes tight and the skier is dragged up straight behind the boat
                 actionT += dt;
+                if (SkiViewClinic.TrackDws) SkiViewClinic.NoteDws(actionT, DwsDepth);   // W3-02: stable-stance clock (passive)
                 skierPrev = skierPos; PlaceSkier(); DwsBlend(dt); KeepSkierOnWater(); skierVel = (skierPos - skierPrev) / dt;
                 if (actionT >= dwsDuration) {
                     if (SkiViewClinic.Active && SkiViewClinic.ActiveLessonId == "deep_water_start")
@@ -542,6 +554,10 @@ namespace SkiView
                     float a = Vector3.Dot(skierPos, pcf);
                     float sx211 = Vector3.Dot(skierPos, right), sz211 = -(a + SkierSim.COURSE_LENGTH * 0.5f);
                     sim.CheckCourse(sx211, sz211);
+#if SKIVIEW_W3_CLINICS_COACH
+                    SkiViewMicroCoach.SampleSlalom(sim);   // W3-11 read-only, 0 B
+#endif
+                    if (SkiViewClinic.Track) SkiViewClinic.SamplePass(sim, FIXED);   // W3-02: before EndPass so the last step counts (passive)
                     if (SkiFeatureFlags.W2BuoyBeats) TickWave2Beats(dt);   // Wave 2 diegetic beats (before EndPass resets the detector)
                     PassTrack211(sx211, sz211); if (sim.passDone || sim.fallen) PassTrackEnd211();   // QAFIX-210m4b: B1 lateral + ball-to-ball log
                     if (sim.passDone) { EndPass(true); if (!SkiViewClinic.Active && !ChallengeActive && !BeginDrop(sim.last.clean) && (path.SpinAhead(boatS, 220f) || !jumpMode)) turnaround = true; }   // b9.1 / b10.17: Clinic & Challenge skip rope-choice drop
@@ -903,6 +919,7 @@ namespace SkiView
                         int buoyN = SkierPoses.ActiveTurnBuoy(sim.nextBuoy, sim.pendingHalf);
                         float want = rig.poses.EvaluateSlalom(lat01, inbound, Mathf.Clamp01(Mathf.Abs(M2Om) / 2.45f), edge01, SkierPoses.ReachTowardBoat(buoyN)).lean;
                         float sgn = Mathf.Abs(leanT) > 1f ? Mathf.Sign(leanT) : (Mathf.Abs(leanRightDeg) > 1f ? Mathf.Sign(leanRightDeg) : Mathf.Sign(M2Lat == 0f ? 1f : -M2Lat));
+                        if (SkierRig.PullCalmOn) { if (!visHold) { if (Mathf.Abs(leanT) > LEAN_SGN_DB_DEG || leanSgnHys == 0f) leanSgnHys = Mathf.Abs(leanT) > LEAN_SGN_DB_DEG ? Mathf.Sign(leanT) : sgn; } sgn = leanSgnHys; }   /* PULLCALM-w2dev3: lean-side hysteresis (was +-25 deg chatter every 1-3 frames when the force-balance lean sat near 0) */
                         leanT = sgn * Mathf.Min(want, leanCap);
                         // TURNFIX: from the ball to the centreline (pendingHalf set) the ski roll may only ease off, never re-grow on the same edge
                         if (Mathf.Abs(sim.pendingHalf) > 0.01f && leanT * leanRightDeg > 0f && Mathf.Abs(leanT) > Mathf.Abs(leanRightDeg)) leanT = leanRightDeg;
@@ -1057,6 +1074,7 @@ namespace SkiView
                     if (W3.TrickPoses) hp = W3ToeHandle(hp);   // Wave 3 toe-hold: handle on ToeLoopAnchorWorld
                 }
                 handle.position = hp;
+                if (SkiViewClinic.Track && mode == Mode.Pass) SkiViewClinic.NoteHandle(rig, hp);   // W3-02: handle vs hip for the Clinic handle-low row (passive)
                 if (rig != null) { float hh = rig.handHalf; var hg2 = rig.HandleGrip; bool s2 = hg2 != null && hg2.Seated; HandleDistL125 = Vector3.Distance(s2 ? hg2.BarCentreL : Palm125(true), hp - bar * hh); HandleDistR125 = Vector3.Distance(s2 ? hg2.BarCentreR : Palm125(false), hp + bar * hh); }   // run24 QA log
                 handle.rotation = Quaternion.FromToRotation(Vector3.up, bar);
                 handleBar = bar;

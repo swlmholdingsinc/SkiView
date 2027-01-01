@@ -21,7 +21,13 @@ namespace SkiView
         public const int OSPREY_ATHLETE_IDX = 2;
         public const float OSPREY_WET_6K = 0.40f;   // 6d2k Holly v3b (README 614f8b55 APPLY 4)
         static int ospreyMhOn = -1;
-        static bool OspreyMhOn { get { if (ospreyMhOn < 0) { ospreyMhOn = System.Environment.GetEnvironmentVariable("SKIVIEW_OSPREYMH") == "0" ? 0 : 1; Debug.Log("[SkiView] ospreymh (Holly MetaHuman OSPREY v3 head + crop hair, LODGroup, hero only) " + (ospreyMhOn == 1 ? "ON" : "OFF") + " (SKIVIEW_OSPREYMH), 6d2i"); } return ospreyMhOn == 1; } }
+        static bool OspreyMhOn { get {   /* dev8 Sol WebGL cleanup: WebGL never builds the MH path, so keep the log literal out of global-metadata.dat; non-WebGL unchanged */
+#if UNITY_WEBGL
+            return false;
+#else
+            if (ospreyMhOn < 0) { ospreyMhOn = System.Environment.GetEnvironmentVariable("SKIVIEW_OSPREYMH") == "0" ? 0 : 1; Debug.Log("[SkiView] ospreymh (Holly MetaHuman OSPREY v3 head + crop hair, LODGroup, hero only) " + (ospreyMhOn == 1 ? "ON" : "OFF") + " (SKIVIEW_OSPREYMH), 6d2i"); } return ospreyMhOn == 1;
+#endif
+        } }
         [System.NonSerialized] GameObject mhHead211, mhHair211, mhRoot211;
         [System.NonSerialized] Renderer[][] mhL211;
         [System.NonSerialized] float[] rootLodH211;

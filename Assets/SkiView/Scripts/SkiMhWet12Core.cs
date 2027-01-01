@@ -17,6 +17,13 @@ namespace SkiView
         /// The roster-specific one is what Holly should ship (same G/B/A as the body's current MaskMS, only R added); the OSPREY6d2n body map is the only R-wet body mask on the box today.</summary>
         public static readonly string[] BodyWetMaskRes = { "MHHeads12/Body/T_V5_Body_MaskMS_WET12_2k", "OSPREY211/T_SkiView_V3skier_Skin_MaskMS_OSPREY6d2n_2k" };
 
+        /// <summary>True when the bound mask is in the _N6 layout (R = wet film, G = thickness, B = cavity x AO, A = smoothness).
+        /// WET12 (Holly's __n6layout_ALT) and the OSPREY6d2n fallback both are. The live V5 cavAO pack (R = cavity, B ~ 0) is not.</summary>
+        public static bool MaskNameIsN6Layout(string name)
+        {
+            return name != null && (name.IndexOf("WET12", System.StringComparison.Ordinal) >= 0 || name.IndexOf("OSPREY6d2n", System.StringComparison.Ordinal) >= 0);
+        }
+
         public const string BodyRendererPrefix = "INTERNAL_ONLY_125_Body_LOD";     // WetnessDriver.BodyR is exactly ..._LOD0; every LOD is opted in so a LOD switch never changes the look
         public const string BodyMatToken = "mat_skierBase_Skin_v5";                // WetnessDriver.BodyM: INTERNAL_ONLY_mat_skierBase_Skin_v5_{2k,1k,F_2k,F_1k}
         public const string HumanSkinShader = "SkiView/HumanSkin";

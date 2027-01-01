@@ -3,7 +3,17 @@ guid: a6a98160847c58a7f8a3871c43dfdd4c
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_dock_launch_deck
+    second: {fileID: 2100000, guid: aee0a33cf8fa6d041b93094eb7d19e04, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_dock_launch_piling
+    second: {fileID: 2100000, guid: 0aea06e03f917844c91eeadc183b720c, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

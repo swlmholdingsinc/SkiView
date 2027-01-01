@@ -3,7 +3,17 @@ guid: 56aedd71d9596a2849b130c7575bea42
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_float_dock_deck
+    second: {fileID: 2100000, guid: d82bf3c1e2eed29408a7b3a9cd2cd2ea, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_float_dock_piling
+    second: {fileID: 2100000, guid: f83b7553783fc464ba782f5d100dd4e3, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

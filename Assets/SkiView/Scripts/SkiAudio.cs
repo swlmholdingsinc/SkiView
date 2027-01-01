@@ -44,7 +44,8 @@ namespace SkiView
         static readonly string[] V_STUMBLE = { "skier_stumble_touch_01", "skier_stumble_touch_02" };
         // SOL SkiAudio-patched-v3 (events-v2): Miles's cue families (splash / fall, landing, wake-pop, rope) on their own SkiViewEvents cursor.
         // Family keys, not clip ids. Fall 1.0 s and landing 0.15 s = the per-clip cooldowns these exact calls already carry; rope 0.5 s = Miles
-        // APP-C row 4 (pool3, cooldown 0.5 s); wake-pop 0.25 s is PROPOSED (TrickWakePop had no caller and no cooldown).
+        // APP-C row 4 (pool3, cooldown 0.5 s); wake-pop 0.25 s is approved. SOL v4.1: TrickWakePop is called both by the router (WakePop event) and
+        // directly by SkiViewGame.Wave3DeckEngine.cs:176 (BeginSpin), so its 0.25 s key is inside the method.
         int milesCursor = -1; int milesDropped; SkiMilesRouter milesRouter;
         const string CoolFall = "fall", CoolLand = "landing", CoolPop = "wake_pop", CoolRope = "rope";
         public const float FallCoolS = 1.0f, LandCoolS = 0.15f, PopCoolS = 0.25f, RopeCoolS = 0.5f, HandleSlapDelayS = 0.5f;
@@ -63,6 +64,13 @@ namespace SkiView
             "skier_wall_release_04", "skier_wall_release_04", "skier_wall_release_04", "skier_wall_release_04", "skier_wall_release_04" };
         public const ulong PickSeedDefault = 0x5EED5CA1D10A4F17ul;
         SkiAudioPick pickCarve, pickThumpLight, pickThumpHeavy, pickRopeLoop; AudioClip[] ropeLoopClips; AudioClip ropeLoopBaseClip; bool[] wallRelHas;
+        // SOL v4.1: Miles sfx-refine-20261210 (manifest 13bf7c0b, MD5SUMS 7 files OK). These sets INCLUDE the base id, so the original take stays in the
+        // rotation and a missing variant only shrinks the set (all variants missing = the base, exactly v4). Own SplitMix64 streams (seed ^ 0x55..0x77).
+        public const string EdgeBase = "skier_edge_change", LandBase = "skier_ski_landing", SplashFallBase = "skier_splash_fall";
+        public static readonly string[] V_EDGE_CHANGE = { "skier_edge_change", "skier_edge_change_02", "skier_edge_change_03" };
+        public static readonly string[] V_SKI_LANDING = { "skier_ski_landing", "skier_ski_landing_02" };
+        public static readonly string[] V_SPLASH_FALL = { "skier_splash_fall", "skier_splash_fall_02" };
+        SkiAudioPick pickEdge, pickLand, pickSplashFall;
         // Wave 3 (Miles wave3-audio-parity): script-fader snapshots, PA voice pool (priority 32), crowd swell bed, PA cue queue
         readonly SkiAudioSnapshots snaps = new SkiAudioSnapshots(); bool snapsOn;
         readonly List<AudioSource> poolPA = new List<AudioSource>();
@@ -530,7 +538,7 @@ namespace SkiView
                 {
                     crossPrev = sim.wakeCrossings; float o = sim.crossOmega01;
                     float smph = game.SkierSpeed * 2.237f;
-                    if (o > 0.15f && game.SkierDepth < 0.4f) Play("skier_edge_change", sp, (o >= 0.8f ? 0f : o >= 0.5f ? Mathf.Lerp(-6f, 0f, (o - 0.5f) / 0.3f) : Mathf.Lerp(-12f, -6f, (o - 0.2f) / 0.3f)), GSkier + EdgeTrim, smph > 45f ? 1.04f : 1f, 0.06f, 0f, 0.35f);
+                    if (o > 0.15f && game.SkierDepth < 0.4f && Cool(EdgeBase, 0.35f)) Play(pickEdge.Next(), sp, (o >= 0.8f ? 0f : o >= 0.5f ? Mathf.Lerp(-6f, 0f, (o - 0.5f) / 0.3f) : Mathf.Lerp(-12f, -6f, (o - 0.2f) / 0.3f)), GSkier + EdgeTrim, smph > 45f ? 1.04f : 1f, 0.06f, 0f, 0f);   // SOL v4.1: Pick {base, _02, _03}; 0.35 s key on the base id
                     if (game.SkierDepth < 0.4f && m != SkiViewGame.Mode.Jump)
                     {   // 6d2n: clips carry baked double-crest twin-wake cadence (0 + 118/155 ms); scale gain & pitch by crossing intensity
                         float wInt = Mathf.Clamp01(0.45f * o + 0.35f * Mathf.InverseLerp(18f, 46f, smph) + 0.20f * game.SprayEdge);
@@ -682,7 +690,8 @@ namespace SkiView
             while (SkiViewEvents.TryRead(ref contactCursor, out e, ref contactDropped))
             {
                 if (e.Kind == SkiViewEventKind.CrestOpen) TrickCrestReady();
-                else if (e.Kind == SkiViewEventKind.WallTouch) StumbleTouch();   // no emitter in r10 (EVENTS-API.md): inert until a WallTouch transition exists
+                // SOL v4.1: CrestOpen is emitted by W3CrestStep, which IS called on the R11 base (SkiViewGame.Trick.cs:481 -> Wave3DeckEngine.cs:48-51) when W3.TrickCrestAir is on: crest-ready can play from real trick play
+                else if (e.Kind == SkiViewEventKind.WallTouch) StumbleTouch();   // WallTouch still has no emitter anywhere (kind 7 RESERVED): gameplay-inert; dev builds fire StumbleTouch via DevCue
             }
         }
         // MILES-ROUTER-BEGIN (pure: no Unity, no allocation; extracted verbatim by tests/run_audio_v3.sh)
@@ -727,7 +736,7 @@ namespace SkiView
                 switch (milesRouter.Feed(e))
                 {
                     case SkiMilesRouter.Fall: CueFall(sp, sim); break;
-                    case SkiMilesRouter.WakePop: if (Cool(CoolPop, PopCoolS)) TrickWakePop(); break;
+                    case SkiMilesRouter.WakePop: TrickWakePop(); break;   // SOL v4.1: family key inside TrickWakePop (shared with the direct DeckEngine call)
                     case SkiMilesRouter.RopeCut: if (Cool(CoolRope, RopeCoolS)) Play("skier_rope_slap_01", sp, -2f, GSkier, 1f, 0.05f, 0f, 0.5f); break;
                     case SkiMilesRouter.Handle: if (slapAt <= 0f) slapAt = Time.time + HandleSlapDelayS; break;   // SOL v4: legacy let-go (HandleRelease Index 0) only, +0.5 s; no slap on drop / 207 turnaround state
                 }
@@ -735,13 +744,13 @@ namespace SkiView
             float v; if (milesRouter.End(out v)) CueLand(sp, v);
         }
         /// <summary>SOL v3: the legacy Fallen-entry splash (same big-crash test, same calls) plus the loose-handle slap 0.5 s later (Miles APP-C row 4;
-        /// his PROPOSED gripBreakT timing is not taken: that is a code item he left open, O2).</summary>
+        /// the fall slap stays at +0.5 s (Q8, ANSWERS 21311c03); the O2 0.2 s gripBreakT timing is not taken.</summary>
         void CueFall(Vector3 sp, SkierSim sim)
         {
             if (!Cool(CoolFall, FallCoolS)) return;
             bool big = modePrev == SkiViewGame.Mode.Jump || game.SkierSpeed > 12f || (sim != null && sim.message != null && (sim.message.Contains("edge") || sim.message.Contains("Hit buoy")));
             if (big) Play("skier_big_crash", sp, 0f, GSkier + 4f, 1f, 0.03f, modePrev == SkiViewGame.Mode.Jump ? 0.2f : 0f, 1f);
-            else PlaySpray("skier_splash_fall", sp, -0.6f, GSkier, 1f, 0.04f, 0f, 1f);
+            else if (Cool(SplashFallBase, 1f)) PlaySpray(pickSplashFall.Next(), sp, -0.6f, GSkier, 1f, 0.04f, 0f, 0f);   // SOL v4.1: Pick {base, _02}; 1 s key on the base id
             slapAt = Time.time + HandleSlapDelayS;
         }
         /// <summary>SOL v3: the legacy jump landing (same calls), scaled by the Land event's touchdown speed (= TouchdownVz, Jump.cs:744).</summary>
@@ -749,7 +758,7 @@ namespace SkiView
         {
             if (!Cool(CoolLand, LandCoolS)) return;
             float landInt = Mathf.InverseLerp(2.5f, 11f, vz); bool heavy = vz > 7f;
-            Play("skier_ski_landing", sp, Mathf.Lerp(-4f, 2f, landInt), GSkier + 4f, Mathf.Lerp(0.95f, 1.06f, landInt), 0.03f, 0f, 0.15f);
+            if (Cool(LandBase, 0.15f)) Play(pickLand.Next(), sp, Mathf.Lerp(-4f, 2f, landInt), GSkier + 4f, Mathf.Lerp(0.95f, 1.06f, landInt), 0.03f, 0f, 0f);   // SOL v4.1: Pick {base, _02}; 0.15 s key on the base id
             if (heavy) Play("skier_jump_landing_heavy", sp, Mathf.Lerp(-2f, 2f, landInt), GSkier + 4f, Mathf.Lerp(0.96f, 1.03f, landInt), 0.03f, 0f, 0.15f);
             SkiHaptics.LandingSlap(landInt, heavy);
         }
@@ -766,7 +775,7 @@ namespace SkiView
             PlaySpray(id, game != null ? game.SkierPos : Vector3.zero, -2f, GSkier, 1f, 0.06f, 0f, 0f);
         }
         /// <summary>Stumble touch (Miles APP-C row 6, TIMING-NOTES): wall_01 while the #125 wall is open (WallW125 > 0), else _01/_02. One shared
-        /// family key "stumble" at 1.0 s. -3 dB is a PROPOSED, untuned gain. Called only from a WallTouch event, which r10 does not emit.</summary>
+        /// family key "stumble" at 1.0 s. -3 dB gain still untuned. Reached from a WallTouch event, which still has no emitter anywhere, and from DevCue (dev builds).</summary>
         public void StumbleTouch()
         {
             if (!started || bank == null) return;   // SOL v4: every tier
@@ -775,7 +784,14 @@ namespace SkiView
             string id = sp125 != null && sp125.WallW125 > 0f ? "skier_stumble_touch_wall_01" : V_STUMBLE[Random.Range(0, V_STUMBLE.Length)];
             PlaySpray(id, game != null ? game.SkierPos : Vector3.zero, -3f, GSkier, 1f, 0.05f, 0f, 0f);
         }
-        public void TrickWakePop() => Play(PickV(V_POP), game != null ? game.SkierPos : (Vector3?)null, 0f, GSkier, 1f, 0.03f);
+        /// <summary>SOL v4.1 (Miles E2 review M1): the 0.25 s wake_pop family key lives here, so the direct game call
+        /// (SkiViewGame.Wave3DeckEngine.cs:176, inside BeginSpin) and the WakePop event (router) share it: whichever comes first plays, the other
+        /// drops. Before v4.1 the key sat only on the router, so a deck-engine wake trick played two pops about a frame apart.</summary>
+        public void TrickWakePop()
+        {
+            if (!Cool(CoolPop, PopCoolS)) return;
+            Play(PickV(V_POP), game != null ? game.SkierPos : (Vector3?)null, 0f, GSkier, 1f, 0.03f);
+        }
         public void TrickWakeLand(float intensity = 1f)
         {
             float k = Mathf.Clamp01(intensity);
@@ -828,6 +844,9 @@ namespace SkiView
             ropeLoopBaseClip = ropeTensionLoop != null ? ropeTensionLoop.clip : null;
             ropeLoopClips = new AudioClip[V_ROPE_LOOP.Length];
             for (int i = 0; i < V_ROPE_LOOP.Length; i++) { var e = bank != null ? bank.Get(V_ROPE_LOOP[i]) : null; ropeLoopClips[i] = e != null ? e.clip : null; }
+            pickEdge = new SkiAudioPick(EdgeBase, V_EDGE_CHANGE, seed ^ 0x55ul, has);
+            pickLand = new SkiAudioPick(LandBase, V_SKI_LANDING, seed ^ 0x66ul, has);
+            pickSplashFall = new SkiAudioPick(SplashFallBase, V_SPLASH_FALL, seed ^ 0x77ul, has);
             wallRelHas = new bool[WALL_REL_BY_ROPE.Length];
             for (int i = 0; i < WALL_REL_BY_ROPE.Length; i++) wallRelHas[i] = Has(WALL_REL_BY_ROPE[i]);
         }

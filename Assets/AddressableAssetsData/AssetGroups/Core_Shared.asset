@@ -69,11 +69,41 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 024d58b9f5e919c4b8492b489bac962d
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_glass_med_villa_tower_Emission.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 025e4fcf5a9d8c5369165c387a049387
     m_Address: Assets/SkiView/Environment/Materials/ShoreRock.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0292e1f8e70d76b4496ff0d69b83ec62
+    m_Address: Assets/SkiView/Boat/textures/T_Dash2k_MetallicSmoothness.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0353cc81f1cd74540b81fb8bc582094c
+    m_Address: Assets/SkiView/Boat/textures/T_Crew_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 03f1057cb397fc6458772f3ac19139e2
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_tour_judges_tower_metal.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 04c522d6f5de14947896fbcd0ae92cf5
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_siding_shake_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 04febae1b634f310d8c9a06a13f63f8c
     m_Address: Assets/SkiView/Kits/southeast-midwest/textures/kit_se_dock_lift_white_impostor.jpg
@@ -111,11 +141,29 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 06154da54a439f244bfd53a07d026a6e
+    m_Address: Assets/SkiView/Boat/textures/T_Gelcoat2k_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 064640ad7a68f02a7bc3e0c36d45d422
     m_Address: Assets/SkiView/Environment/Sky/sky_bg_cube.hdr
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 06d206626b9fc3b42b39cb439c8786b7
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_siding_clapboard_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 082c1c5492cd9c81198edb1a11e5ca93
+    m_Address: Assets/SkiView/Lakes/saltwhite/Materials/Sky.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 08773ac7d7be8312cb03ca995378f8c2
     m_Address: Assets/SkiView/Meshes/shrub_Understory_B_lod0.asset
@@ -159,6 +207,18 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 09efbe686178e4a908c8819ab32c6cd2
+    m_Address: Assets/SkiView/Meshes/course_saltwhite_2.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0a03cdd043d55a3f18c8c0ad739a0be4
+    m_Address: Assets/SkiView/Lakes/saltwhite/Probes/HeroProbe_1.exr
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0a4a77f05cb01e7d6855c5d511b449ca
     m_Address: Assets/SkiView/Meshes/tree_BlackCottonwood_lod1.asset
     m_ReadOnly: 0
@@ -177,17 +237,53 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0ad9b004b8ed63f479f3ee53ec3ba964
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_impostor_Emission.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0ba63bb933e3c5e18b7f17e72b0346d6
     m_Address: Assets/SkiView/Meshes/fp_rig19_11.asset
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0c4e4696c00e3ed4da955ef9d2025a33
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_glass_Emission.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0c773791562d39446b684331dea5a69f
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_med_villa_tower_glass.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0cc2b3873ad01644d8d28958077aa27b
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_BambooTeak_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0d437f43bced636f8a6ab2640b43d6f1
     m_Address: Assets/SkiView/Boat/textures/T_Dash_Normal.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0ed8edc5c6d7de249a7b1dddecc2d41f
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_siding_clapboard_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0f082370660153d4ea435197909a6b9a
+    m_Address: Assets/SkiView/Kits/newlakes-mat/ALP_GraniteSnow.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0f79347918a8b28bf88f266d93eb72f1
     m_Address: Assets/SkiView/Environment/Textures/forest_normal.png
@@ -197,6 +293,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0f8994adb0c640d068d897bf7f0319ba
     m_Address: Assets/SkiView/Skier/SkiV3/Materials/SkiV3_mat_ski_v3_sidewall.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0fb7bf45f3c06b0e9a6c3750aa945a7f
+    m_Address: Assets/SkiView/Lakes/saltwhite/Materials/M_Livery_SWLM.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -215,6 +317,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 10d964c8cfe929ea3ae035b2cbc9f158
     m_Address: Assets/SkiView/Vegetation/Prefabs/veg_maple_a.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 12077f5ee8f0b9d4ab8c96268c00135e
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_BambooTeak_Emission.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -273,8 +381,14 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 1946a85c0d0a8cb81b72cfd73e3f3c12
-    m_Address: Assets/SkiView/Boat/textures/T_Driver_Clothes_BaseColor.png
+  - m_GUID: 17a1ba37491dccc408b1c418debf4ce0
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_piling_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 19206b275ecc3364db6c0f13c29ae4ed
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_glass_BaseColor.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -293,6 +407,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 1a2307401f87527da9a40c22a9e7696b
     m_Address: Assets/SkiView/Boat/textures/T_Teak_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1a9eace26a6061c439e34bc5740bb44f
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_NF_Structure_MaskMS.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -345,6 +465,18 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1f39904066673386690e49c0077d1598
+    m_Address: Assets/SkiView/Meshes/jumpcourse_saltwhite_2.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1f4bd22755246de418a228be538550c8
+    m_Address: Assets/SkiView/Materials/Boat/M_Crew.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 1f6be358ab64b22019a42dac0caf9013
     m_Address: Assets/SkiView/Vegetation/Materials/veg_imp_veg_royal_palm_b.mat
     m_ReadOnly: 0
@@ -369,8 +501,32 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 20daa9600726ba442abb95748a00f4b3
+    m_Address: Assets/SkiView/Boat/textures/T_GlassTint2k_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 21322c8b137c66e49b86085d3c8161f6
+    m_Address: Packages/com.unity.render-pipelines.universal/Shaders/Terrain/TerrainLitBase.shader
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2177684d97e142e4e85efc90e3226d2e
+    m_Address: Assets/SkiView/Kits/newlakes-mat/ALP_impostor.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 219d70439536e8b22b8832eaa8f93b6c
     m_Address: Assets/SkiView/Environment/Textures/drygrass_color.jpg
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 21ded59888b25a9debcf1bc857349c8a
+    m_Address: Assets/SkiView/Lakes/saltwhite/Materials/HorizonSkirt.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -380,6 +536,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 238c903a7e3746847b9ce27f2c8e850c
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_NF_Emissive_Emission.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 23f8eb87e1865929998048bb7f97f246
     m_Address: Assets/SkiView/Skier/SkiV3/Textures/green_normal.png
@@ -399,6 +561,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2634a1c95dd386a4298ac859a79feebc
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_med_villa_tower_trim.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 26abc1b0ab2734db593b5faa2f0cf58e
     m_Address: Assets/SkiView/Materials/FP_HandleAlu19.mat
     m_ReadOnly: 0
@@ -413,6 +581,18 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 270b033938ae110b3a19b4db5c69fb89
     m_Address: Assets/SkiView/Materials/RampMarkBlack.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 27359a18c8311d442801b76faa71d178
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_se_dock_lift_white_deck.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2780ba9dba4f71d489192c7e3e214bbd
+    m_Address: Assets/SkiView/Kits/newlakes-mat/NF_impostor.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -465,6 +645,18 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2a65f844f972f68439666bdc314e2b1f
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_med_seawall_10m_trim.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2c4cf997cbfdfa84abb64f3871ccc431
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_NF_Emissive_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 2cdb20234d034ecf9a99a43d3187ffed
     m_Address: Assets/SkiView/Meshes/plant_SwordFern.asset
     m_ReadOnly: 0
@@ -489,14 +681,32 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2ed186492322c23bf883815717f987bd
+    m_Address: Assets/SkiView/Meshes/jumpcourse_saltwhite_1.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 2f26ffd25c4eb79d38a48b78c674a5fa
     m_Address: Assets/SkiView/Meshes/fp_rig19_14.asset
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2f2a902e836b9ff498b96ba4b531a6cd
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_tour_judges_tower_siding.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 2f58292df7f65d98191822dda6b74a47
     m_Address: Assets/SkiView/Ramp/Ramp_V1.fbx
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2f8382f8bc2112c46a639fc7c0334e6f
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_metal_BaseColor.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -531,11 +741,35 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 310a45a398d1466c4ba8f0a04d912142
+    m_Address: Assets/SkiView/Lakes/saltwhite/Meshes/horizon_skirt.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 312503ccafd1909478284d7af4156fd3
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_med_villa_tower_rooftile.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3125fca159930d94a968075ad5b7d2fe
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_impostor_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 31934fcfa5a80d8d9a00cea4ece490bf
     m_Address: Assets/SkiView/Meshes/rock_RipRapRock_A.asset
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 31bd69baf624e2d4ba65f337d9e3e2b0
+    m_Address: Assets/SkiView/Boat/textures/T_CrewHead_w2_MetallicSmoothness.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 31d432361cec916b282ffc9a2b22fe32
     m_Address: Assets/SkiView/Kits/mediterranean/textures/kit_med_villa_tower_glass.jpg
@@ -548,6 +782,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3223d66109f44344b9ca6874fa76ef77
+    m_Address: Assets/SkiView/Kits/newlakes-mat/NF_Emissive.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 322fbe71a803b6fa49d3f46c1800ce47
     m_Address: Assets/SkiView/Materials/BootStrapTeal.mat
@@ -573,6 +813,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 32e0411591751484595d3420ce8464d6
+    m_Address: Assets/SkiView/Boat/textures/T_Gelcoat2k_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 330e40cd300644bda9509d78128605ab
     m_Address: Assets/SkiView/Vegetation/veg_royal_palm_a.fbx
     m_ReadOnly: 0
@@ -585,8 +831,20 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3355bfcda3a447d38bd7837cf04310e9
+    m_Address: Assets/SkiView/Lakes/saltwhite/Probes/HeroProbe_0.exr
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 33e6d3f6ca24485ef88684d9ee431957
     m_Address: Assets/SkiView/Meshes/skier_merge_1.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3484c9fa13a2571449f9e5962b869978
+    m_Address: Assets/SkiView/Boat/textures/T_SeaDek2k_Normal.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -603,8 +861,14 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 35b42a1e2f9df6edb8f5413d2ba7f64f
-    m_Address: Assets/SkiView/Boat/textures/T_Driver_Skin_Normal.png
+  - m_GUID: 34d638f515d06c147ac365f2c933d4e1
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_rooftile_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 351ea19b1ddd6604386ba2d8b6ac6e16
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_stone_ashlar_BaseColor.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -633,6 +897,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 38d119a21156cf24388ed463a9576740
+    m_Address: Assets/SkiView/Materials/Boat/M_SeaDek.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 39a50b03c4376be26a473e2c2fdfa639
     m_Address: Assets/SkiView/Meshes/fp_rig19_8.asset
     m_ReadOnly: 0
@@ -644,6 +914,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3b1241887fab97040b877205f3471d30
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_NF_Structure_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 3b2ad6899a9c4ec46a8e660c210e7ead
     m_Address: Assets/SkiView/Materials/Boat/M_Trim.mat
@@ -681,6 +957,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3d264f70013440c4f98cfbfbdfb271f7
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_roofmetal_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 3d32a57de101b1f33bf601c02c2328be
     m_Address: Assets/SkiView/Skier/SkiV3/Materials/SkiV3_mat_ski_v3_boot_strap.mat
     m_ReadOnly: 0
@@ -692,6 +974,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3d547f2af2d093f4d998dd2dfcbbf142
+    m_Address: Assets/SkiView/Boat/textures/T_Chrome2k_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 3d7b6f33ca3a8efc190b85fee016f3ae
     m_Address: Assets/SkiView/Boat/textures/T_Trim_BaseColor.png
@@ -735,6 +1023,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3f9f30ad75a19e04ea932674ebeded05
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_CedarStone_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 40394c0b18f62f721bef4f87b958e161
     m_Address: Assets/SkiView/Skier/SkiV3/Materials/SkiV3_mat_ski_v3_base.mat
     m_ReadOnly: 0
@@ -771,11 +1065,23 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 42a60746a6fb8f70eabb27528d54133d
-    m_Address: Assets/SkiView/Boat/textures/T_Dash_MetallicSmoothness.png
+  - m_GUID: 4146e1d83b9a56744b4287bda556d8da
+    m_Address: Assets/SkiView/Kits/newlakes-mat/ALP_CedarStone.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 420a4744a77c1434c964b2702ad84468
+    m_Address: Assets/SkiView/Boat/textures/T_Dash2k_BaseColor.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 430e397e6f33540449684ea52c032161
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_impostor_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 4339267954d7b14a4833957dc653e972
     m_Address: Assets/SkiView/Boat/textures/T_Glass_BaseColor.png
@@ -849,6 +1155,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4af95d0d9aafdf648887360f8fa1fd66
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_BambooTeak_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 4bf3ff63708ec6f4f837863409cd788c
     m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_Felderpuss_V3_WadeCox_atlas.mat
     m_ReadOnly: 0
@@ -885,11 +1197,11 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 4e32906aa37a5dae59ebc16c8ad7fc88
-    m_Address: Assets/SkiView/Materials/Boat/M_Driver_Skin.mat
+  - m_GUID: 4de15b623edd2a643b4a9e6d528d6879
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_stone_ashlar_Normal.png
     m_ReadOnly: 0
     m_SerializedLabels:
-    - shared-0
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 4e4a117d0f4bcf6bc85556f3b51c200f
     m_Address: Assets/SkiView/Vegetation/Prefabs/veg_sabal_palm_b.prefab
@@ -933,17 +1245,35 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5325a8379fc19b044b2d9b4d6041fb61
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_CedarStone_Emission.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 534e8159462bbd1bf8d834c9c4d0f985
     m_Address: Assets/SkiView/Vegetation/veg_maple_a.fbx
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 53a1f6c180b7e49588316658b9f71f80
+    m_Address: Assets/SkiView/Lakes/saltwhite/Terrain.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 53d3b3dfe5e88123f904f138c10e5e5b
     m_Address: Assets/SkiView/Kits/gulf/textures/kit_gulf_estate_1s_albedo.jpg
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 53fa2479902709546a1991600ae1d2b4
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_NF_Emissive_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 541ab8ab8543fe7ce9e957f896f3048d
     m_Address: Assets/SkiView/Materials/SkiFinAlu.mat
@@ -1010,6 +1340,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 588b9d6b631134e4e82f36bd8a23b231
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_siding_clapboard_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 58cc80efc643186d0a1a79055ffbfaca
     m_Address: Assets/SkiView/Vegetation/veg_sabal_palm_a.fbx
@@ -1089,6 +1425,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5cfa42b19e4974e4280b4ccc43bd8956
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_impostor_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 5d08cd248208c8149844c6c09afbf125
     m_Address: Assets/SkiView/Environment/Materials/ShoreMud.mat
     m_ReadOnly: 0
@@ -1101,8 +1443,26 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5e4d40735f2ded84383417f702ab1136
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_rooftile_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5e7f676f2bb20d947b8fbe513f0cb740
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_stucco_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 5ee6589756953131bad3d48c791491d9
     m_Address: Assets/SkiView/Environment/Materials/SlashPineImpostor.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5f16852770492d745922f928540a9bb9
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_roofshingle_MaskMS.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -1119,6 +1479,18 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 603f2f53bf230464697e30cbb99edc8f
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_trim_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 605e33802999ce543b0b609baaca7b62
+    m_Address: Assets/SkiView/Kits/newlakes-mat/CAL_BasaltMoss.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6060862fd663f3105b8fc7f1685edeed
     m_Address: Assets/SkiView/Meshes/tree_SlashPine_lod0.asset
     m_ReadOnly: 0
@@ -1130,6 +1502,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6140eeb627fb77d4da4c76530148471f
+    m_Address: Assets/SkiView/Materials/Boat/M_CrewHairCards_w2.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 61815e21ffc7952a2aae2b92981f818b
     m_Address: Assets/SkiView/Environment/Textures/gravel_normal.png
@@ -1149,6 +1527,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 646cb4db2877f5b4fa99c86c7f606286
+    m_Address: Assets/SkiView/Boat/textures/T_SeaDek2k_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 650dd9526735d5b46b79224bc6e94025
     m_Address: Packages/com.unity.render-pipelines.universal/Shaders/Unlit.shader
     m_ReadOnly: 0
@@ -1160,12 +1544,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 6582eff261d809d1d8e7db9067c67e09
-    m_Address: Assets/SkiView/Boat/textures/T_Vinyl_MetallicSmoothness.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 67e41f7fd9a7f1d4197d94a862af16b7
     m_Address: Assets/SkiView/Meshes/skier_merge_0.asset
@@ -1215,12 +1593,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 6a5bbf7b9ad4bf9788822a5e4b380cbd
-    m_Address: Assets/SkiView/Boat/textures/T_Driver_Clothes_MetallicSmoothness.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6a7bdc2075a72b4e7bf0e71a397a9b70
     m_Address: Assets/SkiView/Vegetation/Materials/veg_imp_veg_loblolly_pine_b.mat
     m_ReadOnly: 0
@@ -1251,17 +1623,23 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6c0394578b29a7b4993c0ec54e0f1701
+    m_Address: Assets/SkiView/Shaders/SkiViewCrowdW304.shader
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6c1fa5638b72f35e4b1f90208db603c9
     m_Address: Assets/SkiView/Materials/SkiTopSheet.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 6c5d2adf9e435569f931ced6833a54a0
-    m_Address: Assets/SkiView/Boat/textures/T_Driver_Skin_MetallicSmoothness.png
+  - m_GUID: 6c9269319b66d457d951647fbc41d18a
+    m_Address: Assets/SkiView/Lakes/saltwhite/Materials/TL_Road.terrainlayer
     m_ReadOnly: 0
     m_SerializedLabels:
-    - shared-1
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6cafade1f9bcad0529b4a92de34f4196
     m_Address: Assets/SkiView/Environment/Materials/SwordFern.mat
@@ -1281,6 +1659,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6dd64221c9de1d946815969dd9eaf079
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_siding_shake_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6df11f18c3ed8f0288973eab149e7efe
     m_Address: Assets/SkiView/Meshes/tree_SlashPine_B_lod0.asset
     m_ReadOnly: 0
@@ -1292,6 +1676,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6ef4f97621ad25c49a47eb26548ce38b
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_stucco_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6f2c30883534e229cb4f374d7bce207f
     m_Address: Assets/SkiView/Kits/gulf/textures/kit_gulf_estate_1s_impostor.jpg
@@ -1307,6 +1697,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 701067ccb772ab4968d48662e09cd7c7
     m_Address: Assets/SkiView/Environment/Textures/drygrass_normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 70cdf69947af23646b4d2c557834a138
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_glass_med_villa_tower_BaseColor.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -1347,6 +1743,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 72831bebbbac62643b1b44145d7e1778
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_CedarStone_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 730347616ae611dbe8ab90a5431f5a68
     m_Address: Assets/SkiView/Environment/Materials/RoyalCrownshaft.mat
     m_ReadOnly: 0
@@ -1364,6 +1766,24 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 748869a190d16524dac532957f37d8ec
+    m_Address: Assets/SkiView/Boat/SkiBoat.fbx
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 74c77651fcd46abf39821298ec3aeaf1
+    m_Address: Assets/SkiView/Lakes/saltwhite/Materials/TL_Sand.terrainlayer
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 760feeb01b496ca4386a886abbc66616
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_piling_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 76397964bddd161659c2bc78bdcfd41d
     m_Address: Assets/SkiView/Generated/spray_sheet.png
@@ -1388,6 +1808,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 76849c4eadae3215caf1874be193946e
+    m_Address: Assets/SkiView/Meshes/ramp_saltwhite_2.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7693f2cc6ddb8cc098de4291b60cf10a
     m_Address: Assets/SkiView/Vegetation/textures/imp_veg_slash_pine_a.png
@@ -1419,6 +1845,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 77ed1712f465b7c4e87fbae567a198a0
+    m_Address: Assets/SkiView/Skier/SkiV3/Materials/SkiV3_M_W2_BindingLiner.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 780e4f92222baabe2abf92af5237af21
     m_Address: Assets/SkiView/Environment/Materials/MapleImpostor.mat
     m_ReadOnly: 0
@@ -1431,11 +1863,29 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 78b70c580be5bdbb7aef72aa827835e4
+    m_Address: Assets/SkiView/Meshes/course_saltwhite_0.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 78e7a3261545ebbd2b01f5459a2f31c2
     m_Address: Assets/SkiView/Environment/Prefabs/RipRapRock_D.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7945fdd899250114cab5f425e37f34ee
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_med_villa_tower_stucco.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 795bc24b53559584da7cad45777ab625
+    m_Address: Assets/SkiView/Skier/SkiV3/Materials/SkiV3_M_W2_Aluminum.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7a2c986d03db3c66792b3c9a39890ac1
     m_Address: Assets/SkiView/Environment/Sky/sunset_bg_cube.hdr
@@ -1445,6 +1895,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7a9799860844108fb8ac253b7c7307eb
     m_Address: Assets/SkiView/Environment/Materials/DockPlanks.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7b378a5a14d5aa54592d002839dba37e
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_impostor_BaseColor.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -1485,6 +1941,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7c7681092964b51459da6536e924a982
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_se_dock_lift_white_piling.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7c9cfdff146cb8c0eb59e054e15796c0
     m_Address: Assets/SkiView/Generated/T_Livery_SWLM.png
     m_ReadOnly: 0
@@ -1496,6 +1958,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7e93e3856f72e2c41b911352defbce41
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_deck_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7f1886dd709ab90b6bbc01e2c2a7f3c9
     m_Address: Assets/SkiView/Vegetation/Prefabs/veg_douglas_fir_b.prefab
@@ -1521,8 +1989,20 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 80a747b18a5dbc54ba1fc31c83279d08
+    m_Address: Assets/SkiView/Boat/textures/T_SeaDek2k_MetallicSmoothness.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 817a38f1890da73c8acdc812c06709a4
     m_Address: Assets/SkiView/Environment/Textures/shore_strip_grass.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 81bff4754976e0b46ab3c1d005670acf
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_BasaltMoss_MaskMS.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -1593,6 +2073,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 879fcf556531320b9b734d4fe5cc4c8d
+    m_Address: Assets/SkiView/Meshes/ramp_saltwhite_3.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 87f15fb3caaaf9386af161820af9f4c0
     m_Address: Assets/SkiView/Boat/textures/T_Teak_BaseColor.png
     m_ReadOnly: 0
@@ -1607,6 +2093,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 88dfa61d6eae503e89fecf10ae59e211
     m_Address: Assets/SkiView/Environment/Materials/BlackberryLeaves.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 89916cd5de0b4d74daea7016e6f651f4
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_deck_BaseColor.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -1634,6 +2126,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8af7742ad03eaac4ab40230b21da766d
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_glass_gulf_estate_1s_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 8b6c263cdf933f1bd956074b2465ba67
     m_Address: Assets/SkiView/Kits/southeast-midwest/textures/kit_se_shed_white_glass.jpg
@@ -1673,6 +2171,18 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 8e1f1a62b7aa9b926bbbfeb8b5843ec9
     m_Address: Assets/SkiView/Meshes/fp_rig19_15.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8e827178071f50a7695141aa346bae84
+    m_Address: Assets/SkiView/Lakes/saltwhite/Probes/CourseProbe_0.exr
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8ee0f89bb65a84741a1fb7cb18d1f813
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_NF_Structure_BaseColor.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -1761,6 +2271,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 957215423b370be42905a9fa127416e7
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_tour_start_dock_piling.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9586b80c466c156069869c19eb8cf2ba
     m_Address: Assets/SkiView/Environment/Materials/SabalTrunk.mat
     m_ReadOnly: 0
@@ -1779,17 +2295,41 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 96df33d1a1a2b07449916041877554f3
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_roofmetal_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9704280ed9ad4ab5cb698e0aa54056d9
     m_Address: Assets/SkiView/Environment/Textures/shore_color.jpg
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 97b3c17c44d26164b830ea0bbfd11ecd
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_se_shed_white_glass.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9822e12628dc6494eb07a7f58600bdc1
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_NF_impostor_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 98c4c75100e873c6497705a8fdc1172a
     m_Address: Assets/SkiView/Vegetation/Materials/veg_imp_veg_loblolly_pine_a.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 99232ed5972109c45a72dc870265c015
+    m_Address: Assets/SkiView/Boat/textures/T_CrewHairCards_w2_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 99daea38761abf56babb6eb64a977d6b
     m_Address: Assets/SkiView/Skier/SkiV3/Materials/SkiV3_mat_ski_v3_top_green.mat
@@ -1802,12 +2342,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 9a34f86e466a423bdbffec2520133c92
-    m_Address: Assets/SkiView/Materials/Boat/M_Driver_SWLM.mat
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9b13ac12df24baf16a7142b675e67e02
     m_Address: Assets/SkiView/Kits/tournament/textures/kit_tour_judges_tower_impostor.jpg
@@ -1851,11 +2385,29 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9d81fa0569edafa4cb2a2f70cf61df26
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_roofmetal_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9ed6bffbe4a5152f7952fe7e5ef4e00e
     m_Address: Assets/SkiView/Generated/ramp_waterfilm.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9ef43c42c54d28f48ac156c66a85811f
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_piling_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9f36cc43ed75ffc478ebbdefff8efcb8
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_GraniteSnow_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9fc3bf7fb6643fb45a75e556cdc8b4ee
     m_Address: Assets/SkiView/Environment/Materials/PalmFrond.mat
@@ -1865,6 +2417,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a0028d874022898b3adb7cebd8fa2d4a
     m_Address: Assets/SkiView/Skier/JumpSki/Textures/T_JumpBindings_V1_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a19c956f4fc7ce740ac5f6d761f2cad2
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_BasaltMoss_BaseColor.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -1887,6 +2445,24 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a1d99ea62e79f594290de73a37e51d33
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_gulf_estate_1s_glass.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a212d68c669f0554f9d7c24cecd89ee9
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_siding_battens_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a29ede08ac034591eb779906c781eb4d
+    m_Address: Assets/SkiView/Boat/textures/T_Livery_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a2aaba1e8476fdab9b9e5805db03556c
     m_Address: Assets/SkiView/Kits/Materials/kit_tour_start_dock_impostor.mat
     m_ReadOnly: 0
@@ -1905,6 +2481,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a34a39ee47c705c9099800cda2cacd94
+    m_Address: Assets/SkiView/Meshes/jumpcourse_saltwhite_0.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a35113bda52e234f798b6c9b6530d818
     m_Address: Assets/SkiView/Environment/Prefabs/ReedClump.prefab
     m_ReadOnly: 0
@@ -1922,6 +2504,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a534a0aa49aa67e42bfdf6e684e8f0ee
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_impostor_Emission.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a5822b3a89aacedffb0b397b0814ef87
     m_Address: Assets/SkiView/Boat/textures/T_Gelcoat_BaseColor.png
@@ -1959,6 +2547,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a66dc681b3682894a8de522abe055c4f
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_gulf_estate_1s_trim.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a71ef73b9dcddf073b30d6b37f34d9ba
     m_Address: Assets/SkiView/Vegetation/veg_longleaf_pine_b.fbx
     m_ReadOnly: 0
@@ -1967,6 +2561,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a81cea39a06910816ad482d4515fa82e
     m_Address: Assets/SkiView/Ramp/Textures/T_Ramp_V1_Apron_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a883a0905ee77504db7b73b6f90fbdb9
+    m_Address: Assets/SkiView/Skier/SkiV3/Materials/SkiV3_M_W2_BindingShell.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -1983,6 +2583,24 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ab7e6525788392545bb0973b7c3aa03b
+    m_Address: Assets/SkiView/Kits/newlakes-mat/CAL_impostor.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: abc5d7c934c31774cb64c07ba3eb57c3
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_siding_battens_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: abefe1fb274ff154db49c0985a355814
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_med_seawall_10m_stone.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ac299560ac792c5daa6c1b2aca2e933c
     m_Address: Assets/SkiView/Ramp/Textures/T_Ramp_V1_Surface_MetallicSmoothness.png
     m_ReadOnly: 0
@@ -1991,6 +2609,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ac327f26945f6c12f8dd8cbb49b5b619
     m_Address: Assets/SkiView/Skier/JumpSki/Textures/T_JumpFin_V1_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: acdf955a071cde740ae5bea7f722181e
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_stone_ashlar_MaskMS.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -2018,6 +2642,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: afadc72f6e1c5c3eeac92f90cf3f75d1
+    m_Address: Assets/SkiView/Meshes/course_saltwhite_1.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: afadf9a1f94d330aaba00aeb782a559d
     m_Address: Assets/SkiView/Environment/Prefabs/BigleafMaple.prefab
@@ -2061,6 +2691,24 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b1e859135f97f024ea42158cd0c8393d
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_deck_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b259416305caef342b86611f29145304
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_roofshingle_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b2714e2c172f6234ebda2815732c19db
+    m_Address: Assets/SkiView/Materials/Boat/M_CrewHead_w2.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b282318cac7e99c30be1f31b74efcdea
     m_Address: Assets/SkiView/Environment/Textures/tallgrass.png
     m_ReadOnly: 0
@@ -2081,6 +2729,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b36c26b936216d7f39cfd0e39d90a1d1
     m_Address: Assets/SkiView/Vegetation/textures/imp_veg_live_oak_a.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b3d4b6ce8c96d744fa66c4b9f63011bf
+    m_Address: Assets/SkiView/Boat/textures/T_Gelcoat2k_MetallicSmoothness.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -2115,8 +2769,20 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b66af71ff5083b841ae2f67b89fc2a66
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_glass_gulf_estate_1s_Emission.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b68fbbf706ebad27da6dc8b69a37d132
     m_Address: Assets/SkiView/Meshes/tree_DouglasFir_B_lod1.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b79505577f375ba01aa15cef0bc790fc
+    m_Address: Assets/SkiView/Lakes/saltwhite/Meshes/lake_water.asset
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -2211,8 +2877,32 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bdc7349556c389b4fba3a4e507a68d00
+    m_Address: Assets/SkiView/Boat/textures/T_Chrome2k_MetallicSmoothness.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: bdec03dc53e018b89ae33bda20ee5fe3
     m_Address: Assets/SkiView/Environment/Materials/ShoreSandWet.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: be0482763e01abe4caac674053547e1a
+    m_Address: Assets/SkiView/Kits/newlakes-mat/NF_Structure.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bec8896397d33a41382761b254001798
+    m_Address: Assets/SkiView/Meshes/course_saltwhite_3.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bf7b544ba62545d44b71635566e395b3
+    m_Address: Assets/SkiView/Kits/newlakes-mat/CAL_BambooTeak.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -2235,8 +2925,20 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c0376268f47930744a6ffb1ff5933381
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_trim_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c038875b53a34304f9a1f408cbcde81a
     m_Address: Assets/SkiView/Vegetation/textures/imp_veg_loblolly_pine_b.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c070f5f6a8a8b3747b41ea690b030549
+    m_Address: Assets/SkiView/Skier/SkiV3/Materials/SkiV3_M_W2_Slalom_Hull_Top.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -2265,6 +2967,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c139e3181345f774bbaf6afdc851f025
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_metal_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c15b76924af6bcb4d8d779adbc04bb31
     m_Address: Assets/SkiView/Environment/Prefabs/RoyalPalm.prefab
     m_ReadOnly: 0
@@ -2277,20 +2985,14 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c1e9c6d7ee86bba9ab055aef657a4ced
-    m_Address: Assets/SkiView/Boat/textures/T_Chrome_MetallicSmoothness.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c2384f8aa9185705aa28038e089caee8
     m_Address: Assets/SkiView/ThirdParty/Mixamo/Remy@Pull Heavy Object Start.fbx
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c2ad31dc497ed7e7a8743e3ddeb53225
-    m_Address: Assets/SkiView/Materials/Boat/M_Driver_Clothes.mat
+  - m_GUID: c278c8cde33de7e4faad53dad2a94c40
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_tour_start_dock_deck.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -2319,11 +3021,29 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c3968d85a44458b4b838258c0180bb6c
+    m_Address: Assets/SkiView/Materials/Boat/M_Gelcoat_Stripe.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c427a382855c5a25285a5911c8a7126a
+    m_Address: Assets/SkiView/Lakes/saltwhite/Materials/TL_Flatwoods.terrainlayer
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c4d7790cee987b6f5a843e76a7571fa5
     m_Address: Assets/SkiView/Skier/JumpSki/Textures/T_JumpSki_V1_BaseColor.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4f2595ad0a410248a1b8057fa4bbdbf
+    m_Address: Assets/SkiView/Boat/textures/T_Vinyl2k_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c5250b11bdeb5bf0689f869e92c209cf
     m_Address: Assets/SkiView/Meshes/boat_SkiBoat_LOD1_pylonsplit.asset
@@ -2339,6 +3059,24 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c5c08d2c391a36e718dc320429fde5b9
     m_Address: Assets/SkiView/Environment/Prefabs/WesternRedCedar_B.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c5ffb067372d5254da4133011b5981d4
+    m_Address: Assets/SkiView/Boat/textures/T_CrewHead_w2_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c60cd32ccddd980408a41d5053749ad6
+    m_Address: Assets/SkiView/Boat/textures/T_Vinyl2k_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c63544dbe4fa9ec43977ab35ca634e85
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_metal_Normal.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -2360,6 +3098,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c7d94fa08ede63993b653582d5ee11c1
+    m_Address: Assets/SkiView/Lakes/saltwhite/Meshes/shoreline_edging.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c8119e52a7121623ea6b56de3151517d
     m_Address: Assets/SkiView/Materials/Boat/M_Gelcoat_Deck.mat
@@ -2433,6 +3177,18 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cca1aeecf1c83dc4090fc4ec6992d5b8
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_impostor_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cca5dd88fe42cce269e2c001ba7ed0ea
+    m_Address: Assets/SkiView/Lakes/saltwhite/Materials/TL_Lawn.terrainlayer
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ccafbbc6447f29e7db15ef5a73c6682a
     m_Address: Assets/SkiView/Materials/FP_Skin19.mat
     m_ReadOnly: 0
@@ -2457,6 +3213,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ce8f47f6892ff564293f848cc2add43b
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_GraniteSnow_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cede119a8557ab330ad67d2a4bbb449d
     m_Address: Assets/SkiView/Skier/JumpSki/Textures/T_JumpSki_V1_Normal.png
     m_ReadOnly: 0
@@ -2468,6 +3230,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cf32121310d5d234ebb3cb7f7aa37eeb
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_stucco_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cf57800d89e0d9c3c99c8ce154620f5b
     m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_Felderpuss_V3_WadeCox.fbx
@@ -2498,12 +3266,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: d364c3a488d9c12dcb9d028f9f578527
-    m_Address: Assets/SkiView/Boat/textures/T_Gelcoat_MetallicSmoothness.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d3cbaf3d0f8aa0cc381c7f2da2865a84
     m_Address: Assets/SkiView/Environment/Materials/Bark.mat
@@ -2559,11 +3321,23 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d77b70d45672c514db988a3ab8eb7b4b
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_gulf_estate_1s_siding.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d7e172e3ffc0ee681927b3c8d7342957
     m_Address: Assets/SkiView/Environment/Materials/CedarSpray.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d82986eda4414db40b48b374b634770a
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_se_shed_white_siding.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d83569d940c0dfb7792a8fc25341cb16
     m_Address: Assets/SkiView/Kits/Materials/kit_med_seawall_10m_impostor.mat
@@ -2579,6 +3353,18 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d8a919bff232444548d494ff5e166f38
     m_Address: Assets/SkiView/Meshes/fp_rig19_3.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d900a4acca9adc24bba7f67aeba56c24
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_gulf_estate_1s_roofmetal.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d94349fced9449b4494c3c793191d895
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_roofshingle_Normal.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -2630,6 +3416,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ddd8608b660055e4c83e752b624f328e
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_CedarStone_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: de44effb7d36b4025aaf196e8a17fc79
     m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_Felderpuss_V3_WadeCox_BaseColor_4k.png
@@ -2715,6 +3507,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e331c21d8d6f2404da8de97f71b62eb3
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_impostor_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e3ceb9b7219b907af92b8ac6c8270ecd
     m_Address: Assets/SkiView/Skier/SkiV3/Textures/green_metallic_smoothness.png
     m_ReadOnly: 0
@@ -2751,14 +3549,14 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: e87fc8c4febba68b39d8758f13e1a14f
-    m_Address: Assets/SkiView/Meshes/skier_merge_2.asset
+  - m_GUID: e820ab4d9df74634eb0a69863dd307ed
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_BasaltMoss_Normal.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: e8f42df921c5661e7b081197a22a3d90
-    m_Address: Assets/SkiView/Boat/textures/T_Teak_MetallicSmoothness.png
+  - m_GUID: e87fc8c4febba68b39d8758f13e1a14f
+    m_Address: Assets/SkiView/Meshes/skier_merge_2.asset
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -2768,6 +3566,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ea4a8d216d9fd994695a3bd1187cf19a
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_rooftile_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ea5fbe6fbd4b43886be1cb6cfc0072d6
     m_Address: Assets/SkiView/Vegetation/Materials/veg_imp_veg_maple_a.mat
@@ -2781,6 +3585,36 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: eab1ebed9f9d1b148ab879d10f901a6d
+    m_Address: Assets/SkiView/Boat/textures/T_Vinyl2k_MetallicSmoothness.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: eb51a4f26a4bcaf41a06d8022ecade59
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_NF_Emissive_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ec0210ad19041d34197fc42724078642
+    m_Address: Assets/SkiView/Boat/textures/T_Crew_MetallicSmoothness.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ec4f0ef7ba899ed44a65e67bbe2d2a07
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_siding_shake_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ec688ad782f569b7abf2fedcf1e7ccab
+    m_Address: Assets/SkiView/Meshes/ramp_saltwhite_0.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ecaa48273b2050c6381fa6087271a44e
     m_Address: Assets/SkiView/Meshes/tree_WesternRedCedar_lod1.asset
     m_ReadOnly: 0
@@ -2793,14 +3627,26 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: ee33d2a69faabc63b8f2a3a29ab331ef
-    m_Address: Assets/SkiView/Boat/textures/T_Driver_Skin_BaseColor.png
+  - m_GUID: edccaba5acfee1f42ae1b1272699d3f6
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_GraniteSnow_MaskMS.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ee93bd156ce5f828a84a9d5768ad8602
     m_Address: Assets/SkiView/ThirdParty/Mixamo/Remy@Falling Forward Death.fbx
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: eeeb5456cb35cd840a4702da5ea30e8b
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_NF_impostor_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ef1eee4665f9d5db4852959e5a384d3f
+    m_Address: Assets/SkiView/Lakes/saltwhite/Volume.asset
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -2817,8 +3663,8 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: ef7eb14e743a8239ab8d4efdace11184
-    m_Address: Assets/SkiView/Materials/Boat/M_Teak.mat
+  - m_GUID: f02cd10d88fba4b4898f01c6c88b6de8
+    m_Address: Assets/SkiView/Boat/textures/T_Crew_Normal.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -2835,8 +3681,20 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f1ee4a082f334dd4a9b31f54d69d6e63
+    m_Address: Assets/SkiView/Kits/wave2-buildings/Materials/kit_tour_judges_tower_glass.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f26a9a5896be6e535a57320b60498b92
     m_Address: Assets/SkiView/Meshes/tp_handle_bar.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f2ed7d1a69b7ea443905bfa7671ae663
+    m_Address: Assets/SkiView/Boat/textures/T_CrewHead_w2_BaseColor.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -2859,8 +3717,32 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f4c067d0739d07d4f8b7528ecf132776
+    m_Address: Assets/SkiView/Kits/newlakes-mat/NL_WaterfallScroll.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f53d62c8216e8f2a699c0a6d3e41297b
     m_Address: Assets/SkiView/Kits/mediterranean/textures/kit_med_seawall_10m_impostor.jpg
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f557ccd421011fa6e8f20ac0c36e7eff
+    m_Address: Assets/SkiView/Lakes/saltwhite/Materials/Water.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f58052c594417b6e7bb1d46cf209e196
+    m_Address: Assets/SkiView/Audio/ambient/amb_bed_saltwhite_loop.ogg
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f5946d41cf2c56b4f9c6d1b4dc103089
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_siding_battens_MaskMS.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -2877,11 +3759,23 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f77431bee8a0f7545b940887f3ff25f0
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_NF_impostor_Emission.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f7fd882e5f34e872492880cf4850a6c8
     m_Address: Assets/SkiView/Environment/Materials/AlderLeaves.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f836130055eaaff43a24e87ec3dd0184
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_BambooTeak_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f8f256710e846e673b5a99f71b0a4f73
     m_Address: Assets/SkiView/Ramp/Materials/RampV1_M_Ramp_V1_Frame.mat
@@ -2894,6 +3788,18 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f9c44c121acbbaf50a2df945de1bf710
+    m_Address: Assets/SkiView/Lakes/saltwhite/Materials/Backdrop.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f9c52c39c85edaa4aaf65e760959baad
+    m_Address: Assets/SkiView/Kits/wave2-buildings/textures/T_W2B_trim_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f9d54aa705a14baf388e845b234a2a3f
     m_Address: Assets/SkiView/Vegetation/Materials/veg_imp_veg_live_oak_a.mat
@@ -2913,6 +3819,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fb306d515cc6cb54882d7d1aedfb38e8
+    m_Address: Assets/SkiView/Kits/newlakes-tex/T_NF_impostor_MaskMS.png
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fb628d2ddea18599f99cbb6adaf5e15e
     m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_Felderpuss_V3_WadeCox_atlas.001.mat
     m_ReadOnly: 0
@@ -2924,6 +3836,18 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fbd3ae7859e0b4561a19f1c50faaeb83
+    m_Address: Assets/SkiView/Meshes/ramp_saltwhite_1.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fc0738249c437a0038daf101a3375d79
+    m_Address: Assets/SkiView/Lakes/saltwhite/Meshes/lake_backdrop.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fcc87ec7be7158f1f95a1f34f0f4175b
     m_Address: Assets/SkiView/Environment/Water/foam.png
@@ -2949,12 +3873,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: feb4cf1bc7ec9c215864fd6e904add93
-    m_Address: Assets/SkiView/Boat/textures/T_Driver_Clothes_Normal.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: febd6dacff475cbcca2ecb222b113a89
     m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance_LeanLeft.fbx
     m_ReadOnly: 0
@@ -2963,6 +3881,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fec790b1175cce852bc22bfc16b78985
     m_Address: Assets/SkiView/Environment/Prefabs/Understory_B.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - shared-0
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ffafc6dd217557a4a82e5b6a616a82a7
+    m_Address: Assets/SkiView/Boat/textures/T_Dash2k_Normal.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0

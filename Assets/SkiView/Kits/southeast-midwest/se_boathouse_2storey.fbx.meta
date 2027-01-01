@@ -3,7 +3,27 @@ guid: 7b7f86c5f9f55544c8ed328d39f659ab
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_boathouse_2storey_deck
+    second: {fileID: 2100000, guid: 1ea37649139605f45842dfb481ac0deb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_boathouse_2storey_piling
+    second: {fileID: 2100000, guid: 4e8f638248bf3fc49bc6a1f880dff91f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_boathouse_2storey_roofshingle
+    second: {fileID: 2100000, guid: 690e58c82ce13bd41934d0c019ea009c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_boathouse_2storey_siding
+    second: {fileID: 2100000, guid: d349963c71954854ebc34c9b22bea7c7, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

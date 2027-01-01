@@ -1,26 +1,32 @@
+#if SKIVIEW_PRIZE
 using System.Security.Cryptography;
-using System.Text;
+#endif
 using UnityEngine;
 
 namespace SkiView
 {
     /// <summary>
-    /// OFFICIAL CHALLENGE MODE: "WIN A FREE SKI — BEAT 3 BUOYS @ 43 OFF"
-    ///   - Strictly tournament slalom (NO free-roam / free-ski mode):
+    /// OFFICIAL CHALLENGE MODE: "BEAT 3 BUOYS @ 43 OFF"
+    ///   - Strictly tournament slalom (NO free-roam mode):
     ///     * Boat speed locked to 36 MPH (58 km/h)
     ///     * Autopilot / assists disabled (pure manual timing &amp; edge control)
     ///     * Uses real-world calibrated shortline physics (15 OFF .. 43 OFF; world-record wall at ~2.5-3.0 @ 43 OFF)
     ///     * Entry options:
     ///       1) Official Tournament Ladder (starts at 28 OFF / 14.25 m, auto-shortens 28 -> 32 -> 35 -> 38 -> 39.5 -> 41 -> 43 OFF)
     ///       2) Direct 43 OFF Qualifier (drops straight onto the 36 MPH run-in at 43 OFF / 9.75 m)
-    ///     * Beat 3.0 buoys at 43 OFF (3.5, 4, 4.5, 5, 5.5, or 6 @ 43 OFF) to unlock the verified Free Ski Winner Claim Code!
+    ///     * The Challenge goal: 3.5, 4, 4.5, 5, 5.5, or 6 buoys @ 43 OFF (the game's own test is buoys > 3.01).
+    ///     * Any contest code is compiled out unless the contest define is set (Dec 10 legal ruling); the Play build never sets it.
     /// </summary>
     public partial class SkiViewGame
     {
         public const string CHAL_BEST_PREF = "sv.challenge.best";
         public const string CHAL_ATT_PREF  = "sv.challenge.attempts";
+#if SKIVIEW_PRIZE
         public const string CHAL_WON_PREF  = "sv.challenge.won";
-        public const string CHAL_CODE_PREF = "sv.challenge.code";
+        // Dec 10: the old "sv.challenge.code" (device-hash claim code) is retired. The Entry Reference lives under its own key so an old
+        // value left in PlayerPrefs by an earlier build is never shown as an Entry Reference.
+        public const string CHAL_ENTRYREF_PREF = "sv.challenge.entryref";
+#endif
         // CHALLENGE-LADDER-SCORE (Nov 10): the best pass is also kept as rope + buoys. The packed float alone cannot tell
         // 0 @ 28 OFF (12.0) from 6 @ 22 OFF (12.0), so a 0 at the ladder start was shown as "6 @ 22 OFF".
         public const string CHAL_BEST_ROPE_PREF = "sv.challenge.best.rope";
@@ -37,8 +43,12 @@ namespace SkiView
 
         public static float ChallengeBestScore => PlayerPrefs.GetFloat(CHAL_BEST_PREF, -1f);
         public static int ChallengeAttempts => PlayerPrefs.GetInt(CHAL_ATT_PREF, 0);
+#if SKIVIEW_PRIZE
         public static bool ChallengeWonFreeSki => PlayerPrefs.GetInt(CHAL_WON_PREF, 0) == 1;
-        public static string ChallengeClaimCode => PlayerPrefs.GetString(CHAL_CODE_PREF, "");
+        /// <summary>Non-binding lookup label (Griffin v4.2 "Entry Reference"). NOT a winner code, voucher or proof of a win. Random: it is not
+        /// derived from the device, an install id, the score or the attempt number.</summary>
+        public static string ChallengeEntryReference => PlayerPrefs.GetString(CHAL_ENTRYREF_PREF, "");
+#endif
 
         public static string FormatChallengeScore(float sc)
         {
@@ -144,9 +154,13 @@ namespace SkiView
             PlayerPrefs.Save();
 
             banner = ropeIdx == 8
+#if SKIVIEW_PRIZE
                 ? (SkiView.Accounts.SvAccountsConfig.PrizeEnabled
                     ? "WIN A FREE SKI · BEAT 3 BUOYS @ 43 OFF · 36 MPH"
                     : "CHALLENGE · BEAT 3 BUOYS @ 43 OFF · 36 MPH")
+#else
+                ? "CHALLENGE · BEAT 3 BUOYS @ 43 OFF · 36 MPH"
+#endif
                 : $"CHALLENGE LADDER · {SkierSim.ROPE_LABEL[ropeIdx]} · 36 MPH (TARGET: >3 @ 43 OFF)";
             bannerT = 3.6f;
         }
@@ -176,31 +190,39 @@ namespace SkiView
             }
 
             // Winning condition: legitimate manual 36 MPH pass at 43 OFF (ropeIndex == 8) beating 3.0 buoys (> 3.01f => 3.5+ buoys).
-            // r6b22: the prize stays off (PrizeEnabled false) until counsel clears it; no local claim code is issued.
+#if SKIVIEW_PRIZE
+            // r6b22: the prize stays off (PrizeEnabled false) until counsel clears it; no local code is issued.
+#endif
             if (res.rope == 8 && res.buoys > 3.01f && runMph == 36)
             {
                 challengeJustWon = true;
+#if SKIVIEW_PRIZE
                 if (SkiView.Accounts.SvAccountsConfig.PrizeEnabled)
                 {
                     PlayerPrefs.SetInt(CHAL_WON_PREF, 1);
-                    if (string.IsNullOrEmpty(ChallengeClaimCode))
-                    {
-                        string code = GenerateFreeSkiClaimCode(res.buoys, ChallengeAttempts);
-                        PlayerPrefs.SetString(CHAL_CODE_PREF, code);
-                    }
+                    if (string.IsNullOrEmpty(ChallengeEntryReference))
+                        PlayerPrefs.SetString(CHAL_ENTRYREF_PREF, NewEntryReference());
                 }
+#endif
             }
             PlayerPrefs.Save();
         }
 
-        static string GenerateFreeSkiClaimCode(float buoysAt43, int attemptNum)
+#if SKIVIEW_PRIZE
+        // Crockford base32 (no I L O U): reads cleanly over the phone / in an e-mail.
+        const string ENTRY_REF_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+        /// <summary>"ER-XXXX-XXXX": 40 random bits from the OS CSPRNG. Deliberately NOT a function of SystemInfo.deviceUniqueIdentifier, any install id,
+        /// the score, the attempt count or the time. It is a label the sponsor can look a submitted run up by; it proves nothing.</summary>
+        static string NewEntryReference()
         {
-            string payload = $"SV43|{SystemInfo.deviceUniqueIdentifier}|{buoysAt43:0.0}|{attemptNum}|43OFF|36MPH";
-            using (var sha = SHA256.Create())
-            {
-                byte[] h = sha.ComputeHash(Encoding.UTF8.GetBytes(payload));
-                return $"SV43-{h[0]:X2}{h[1]:X2}{h[2]:X2}{h[3]:X2}";
-            }
+            var b = new byte[5];
+            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(b);
+            var c = new char[8];
+            ulong v = ((ulong)b[0] << 32) | ((ulong)b[1] << 24) | ((ulong)b[2] << 16) | ((ulong)b[3] << 8) | b[4];
+            for (int i = 0; i < 8; i++) c[i] = ENTRY_REF_ALPHABET[(int)((v >> (35 - 5 * i)) & 31)];
+            return "ER-" + new string(c, 0, 4) + "-" + new string(c, 4, 4);
         }
+#endif
     }
 }

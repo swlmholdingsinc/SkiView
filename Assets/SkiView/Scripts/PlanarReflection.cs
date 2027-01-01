@@ -28,6 +28,13 @@ namespace SkiView
                  "The shader already auto-flips when the water draws straight to the back buffer on top-left-origin APIs. Untested on a device.")]
         public bool forceFlipY = false;
         Camera reflCam; RenderTexture rt;
+        /// <summary>r12 (Scott 8:39 PM Dec 10): set by LakeDetail. false = the reflection render skips terrain trees/foliage
+        /// (Terrain.drawTreesAndFoliage is switched off around the reflection camera's render request only and restored at once,
+        /// so the main camera is unaffected). Render-only; no sim or scoring input.</summary>
+        public static bool ReflectTrees = true;
+        /// <summary>r12 Dev perf A/B: -reflect 0 turns the planar reflection camera off entirely (LakeDetail parses it, Dev builds only).</summary>
+        public static bool ForceOff;
+        static Terrain[] treeHideBuf = new Terrain[8]; static bool[] treeHideWas = new bool[8];
         static readonly int ID_Tex = Shader.PropertyToID("_PlanarReflectionTex"), ID_On = Shader.PropertyToID("_PlanarReflectionOn"), ID_Flip = Shader.PropertyToID("_PlanarReflectionFlipY");
 
         void OnDisable()
@@ -98,7 +105,18 @@ namespace SkiView
             UpdatePose();
             if (reflCam == null || rt == null) return;
             var req = new UniversalRenderPipeline.SingleCameraRequest { destination = rt };
-            if (RenderPipeline.SupportsRenderRequest(reflCam, req)) RenderPipeline.SubmitRenderRequest(reflCam, req);
+            if (RenderPipeline.SupportsRenderRequest(reflCam, req))
+            {
+                int nHide = 0;
+                if (!ReflectTrees)
+                {
+                    var ts = Terrain.activeTerrains;
+                    if (ts.Length > treeHideBuf.Length) { treeHideBuf = new Terrain[ts.Length]; treeHideWas = new bool[ts.Length]; }
+                    for (int i = 0; i < ts.Length; i++) { if (ts[i] == null) continue; treeHideBuf[nHide] = ts[i]; treeHideWas[nHide] = ts[i].drawTreesAndFoliage; ts[i].drawTreesAndFoliage = false; nHide++; }
+                }
+                try { RenderPipeline.SubmitRenderRequest(reflCam, req); }
+                finally { for (int i = 0; i < nHide; i++) { if (treeHideBuf[i] != null) treeHideBuf[i].drawTreesAndFoliage = treeHideWas[i]; treeHideBuf[i] = null; } }
+            }
             Shader.SetGlobalTexture(ID_Tex, rt); Shader.SetGlobalFloat(ID_On, 1f); Shader.SetGlobalFloat(ID_Flip, forceFlipY ? 1f : 0f);
         }
 
@@ -106,7 +124,7 @@ namespace SkiView
         {
             // play mode: once per frame after the game camera has moved (execution order 1000), outside the render loop
             if (!Application.isPlaying) return;
-            if (!SkiViewQuality.Reflections) { Shader.SetGlobalFloat(ID_On, 0f); return; }   // T6: water-reflections switch (persisted)
+            if (!SkiViewQuality.Reflections || ForceOff) { Shader.SetGlobalFloat(ID_On, 0f); return; }   // T6 switch; r12 Dev -reflect 0   // T6: water-reflections switch (persisted)
             // r6 / PR #2: half-rate planar on Low/Med only (High keeps full-rate HDR). WebGL High keeps DefaultHDR via Ensure().
             if (SkiViewQuality.Current != SkiViewQuality.Preset.High && (Time.frameCount & 1) == 1) return;
             RenderNow();

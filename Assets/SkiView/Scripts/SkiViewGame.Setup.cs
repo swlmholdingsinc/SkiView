@@ -273,7 +273,7 @@ namespace SkiView
                     if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
                     if (SprayPart211(r)) continue;   // 210: jump skis carry their own SkiSpray on the ski root
                     string rn = r.name.ToLowerInvariant();
-                    if (rn.Contains("boot") || rn.Contains("bind") || rn.Contains("strap")) continue;
+                    if (rn.Contains("boot") || rn.Contains("bind") || rn.Contains("strap") || rn.Contains("fin")) continue;
                     var mats = r.materials;
                     var coat = Resources.Load<Material>("Materials125/ClearCoatSki125");
                     for (int i = 0; i < mats.Length; i++)

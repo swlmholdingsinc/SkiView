@@ -3,7 +3,27 @@ guid: 85d2c36774b74b385ae13a857918e0b2
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_villa_tower_glass
+    second: {fileID: 2100000, guid: 0c773791562d39446b684331dea5a69f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_villa_tower_rooftile
+    second: {fileID: 2100000, guid: 312503ccafd1909478284d7af4156fd3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_villa_tower_stucco
+    second: {fileID: 2100000, guid: 7945fdd899250114cab5f425e37f34ee, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_villa_tower_trim
+    second: {fileID: 2100000, guid: 2634a1c95dd386a4298ac859a79feebc, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

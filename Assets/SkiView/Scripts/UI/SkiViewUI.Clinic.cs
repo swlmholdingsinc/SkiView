@@ -24,7 +24,7 @@ namespace SkiView.UI
             if (clinicListTitle != null) clinicListTitle.text = mode;
             var listPlate = El("sv-plate sv-plate--card", El("sv-body", listSafe)); El("sv-strip", listPlate);
             Lb("LESSONS", "t-micro", listPlate);
-            Lb("Pick a lesson. Stance is playable now — unlock the rest by completing the ladder.", "t-caption", listPlate).style.whiteSpace = WhiteSpace.Normal;
+            Lb("Pick a lesson to practice one skill at a time, or work straight up the slalom ladder.", "t-caption", listPlate).style.whiteSpace = WhiteSpace.Normal;
             clinicListBody = El(null, listPlate);
             clinicListBody.style.marginTop = 12;
 
@@ -38,15 +38,14 @@ namespace SkiView.UI
             clinicCueBody = El(null, planPlate); clinicCueBody.style.marginTop = 16; clinicCueBody.style.marginBottom = 16;
             clinicStartBtn = Btn("START PASS", "sv-btn sv-btn--primary", planPlate, StartClinicPass, "play");
             clinicStartBtn.SetEnabled(false);
-            Lb("PENDING_WADE_APPROVAL", "t-micro", planPlate).style.unityFontStyleAndWeight = FontStyle.Bold;
 
             clinicResults = El("sv-screen sv-menu", root, "clinic-results"); menus.Add(clinicResults);
             El("sv-scrim-full", clinicResults);
             var rSafe = El("sv-safe", clinicResults);
             var rPlate = El("sv-plate sv-plate--card sv-results19", rSafe); El("sv-strip", rPlate);
             clinicResultsTitle = Lb("CLINIC RESULT", "t-h2", rPlate);
-            clinicPending = Lb("PENDING_WADE_APPROVAL", "t-micro", rPlate);
-            clinicPending.style.color = new StyleColor(new Color(0.85f, 0.7f, 0.2f));
+            clinicPending = Lb("SLALOM CLINIC", "t-micro", rPlate);   // W3-01: internal approval tag removed; label kept hidden for any references
+            clinicPending.style.display = DisplayStyle.None;
             Lb("DATA", "t-micro", rPlate);
             clinicData = Lb("", "t-caption", rPlate); clinicData.style.whiteSpace = WhiteSpace.Normal;
             Lb("NOTES", "t-micro", rPlate);

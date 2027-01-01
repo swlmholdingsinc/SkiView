@@ -3,7 +3,22 @@ guid: c59217fbf0edc39aea35e6e3d208ad99
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_pueblo_glass
+    second: {fileID: 2100000, guid: 6e68921bb2aaacf489081dae8e6a298c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_pueblo_stucco
+    second: {fileID: 2100000, guid: 89bf9baad9318d54b957037f3bbb128b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_desert_pueblo_trim
+    second: {fileID: 2100000, guid: f5825a86b67eec74c93dda7daef02bcd, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

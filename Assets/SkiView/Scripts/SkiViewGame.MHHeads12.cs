@@ -26,6 +26,9 @@ namespace SkiView
         [System.NonSerialized] readonly float[] mh12HResolved = new float[3];
         [System.NonSerialized] int mh12RootFade = int.MinValue;
         [System.NonSerialized] Renderer[][] mh12GrpR; [System.NonSerialized] bool mh12Bypass;
+#if UNITY_WEBGL
+        [System.NonSerialized] static bool mh12WebGlExcludedLogged;   // one "mhheads12 WEBGL excluded" line per player
+#endif
         [System.NonSerialized] readonly GameObject[] mh12Root = new GameObject[SkiMhHeadCore.AthleteCount];
         [System.NonSerialized] readonly Renderer[][][] mh12Lods = new Renderer[SkiMhHeadCore.AthleteCount][][];   // [athlete][sourceLOD][]
         [System.NonSerialized] readonly byte[] mh12Reason = new byte[SkiMhHeadCore.AthleteCount];
@@ -55,6 +58,9 @@ namespace SkiView
             int v; if (int.TryParse(System.Environment.GetEnvironmentVariable("SKIVIEW_MHHEAD_FORCELOD"), out v) && v >= 0 && v <= 2) mh12DiagPin = v;   // diag pin, dev only
 #endif
             Debug.Log("[SkiView] mhheads12 build=" + (SkiMhHeadCore.BuildForcesLegacy ? "LEGACY(define)" : "native") + " mhhead=" + mh12Explicit + " killMask=" + mh12Kill + " diagPin=" + mh12DiagPin);
+#if UNITY_WEBGL
+            if (!mh12WebGlExcludedLogged) { mh12WebGlExcludedLogged = true; Debug.Log("[SkiView] mhheads12 WEBGL excluded"); }
+#endif
         }
 
         byte Mh12Policy(int a)
@@ -90,11 +96,12 @@ namespace SkiView
         }
         void Mh12BindLog(string display, string body, int athlete, byte reason)
         {
-            Debug.Log("[SkiView] " + SkiMhHeadCore.BindLogLine(display, body, athlete, reason));
+            Mh12BindLog(display, body, athlete, reason, false, null);
         }
 
         /// <summary>Call at the END of SetAthlete(idx) (after the hair / vest loop, which disables any non-live "hair" renderer).
-        /// Binds by body key, not display name. Always logs one line; never returns silently.</summary>
+        /// Binds by athlete NAME (Holly 1:41 AM CT, LEGACY-HEAD-MAP.md): HANNAH BROOKS -> LINNET, SOFIA -> KESTREL. Always logs one line; never returns silently.
+        /// A V5_F body alone is not a unique key (both READY heads declare it).</summary>
         public void MhHeads12OnAthlete(int idx) { MhHeads12OnAthleteCore(idx); Mh12BodyWetApply(idx); }   // r2: head + body wet pair, body synced AFTER the head bind (SkiViewGame.MHLook12.cs)
         void MhHeads12OnAthleteCore(int idx)
         {
@@ -102,17 +109,46 @@ namespace SkiView
             mh12Preset = Mh12LivePreset; mh12Jump = jumpMode;
             string display = Mh12DisplayName(idx);
             string body = Mh12BodyKey(idx);
-            if (SkiMhHeadCore.BuildForcesLegacy) { Mh12BindLog(display, body, -1, SkiMhHeadCore.BuildLegacy); return; }
-            int a = SkiMhHeadCore.AthleteOfBody(body);
-            if (a < 0) { Mh12BindLog(display, body, -1, 0); return; }   // reason text is "not in map"
+            if (SkiMhHeadCore.BuildForcesLegacy)
+            {
+#if UNITY_WEBGL
+                if (!mh12WebGlExcludedLogged) { mh12WebGlExcludedLogged = true; Debug.Log("[SkiView] mhheads12 WEBGL excluded"); }
+#endif
+                Mh12BindLog(display, body, -1, SkiMhHeadCore.BuildLegacy); return;
+            }
+            bool prov, conflict; string src;
+            int lineup = RosterBodyBound ? SkiMhHeadCore.LineupRoster : SkiMhHeadCore.LineupCurrent;
+            bool female = idx >= 0 && idx < Athletes.Length && Athletes[idx].female;
+            int a = SkiMhHeadCore.ResolveBind(display, body, lineup, idx, female, Mh12BindEnv(), out prov, out src, out conflict);   // r4d: name table, then unique body, then PROVISIONAL V5_F fallback
+            if (conflict) { Debug.LogError("[SkiView] " + SkiMhHeadCore.EnvConflictLine(display)); Mh12BindLog(display, body, -1, 0, false, "env-conflict"); return; }
+            if (a < 0) { Mh12BindLog(display, body, -1, 0, prov, src); return; }   // reason text is "not in map" (or PROVISIONAL with no slot)
             byte why = Mh12Policy(a);
             if (why == SkiMhHeadCore.OK && rig != null && rig.animator != null) why = Mh12Ensure(a, rig.animator.transform);
             mh12Reason[a] = why;
-            if (why != SkiMhHeadCore.OK) { Mh12BindLog(display, body, a, why); return; }
+            if (why != SkiMhHeadCore.OK) { Mh12BindLog(display, body, a, why, prov, src); return; }
+            string disagree; if (SkiMhHeadCore.BindManifestDisagree(display, a, mh12Man[a], out disagree)) Debug.LogError("[SkiView] " + SkiMhHeadCore.BindConflictLine(display, a, disagree));   // table wins
             Mh12Show(a);
+            Mh12TexCheck(a, mh12Man[a], SkiMhHeadCore.NeedsTex1k(SkiR12Defaults.Platform));   // r4c mhtex: live sharedMaterials after SHOW, including Eye._UseEyeTex
             why = Mh12Face125Check(a);
-            if (why != SkiMhHeadCore.OK) { mh12Reason[a] = why; Mh12HideCurrent(); Mh12BindLog(display, body, a, why); return; }
-            Mh12BindLog(display, body, a, SkiMhHeadCore.OK);
+            if (why != SkiMhHeadCore.OK) { mh12Reason[a] = why; Mh12HideCurrent(); Mh12BindLog(display, body, a, why, prov, src); return; }
+            Mh12BindLog(display, body, a, SkiMhHeadCore.OK, prov, src);
+        }
+        /// <summary>SKIVIEW_MHHEAD_LINNET=&lt;display&gt; and SKIVIEW_MHHEAD_HANNAH_BROOKS=LINNET style overrides. Skips SKIVIEW_MHHEAD, _OFF, _FORCELOD.</summary>
+        static string Mh12BindEnv()
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < SkiMhHeadCore.AthleteCount; i++) Mh12BindEnvOne(sb, SkiMhHeadCore.BindEnvPrefix + SkiMhHeadCore.AthleteKey[i]);
+            for (int i = 0; i < SkiMhHeadCore.BindName.Length; i++) Mh12BindEnvOne(sb, SkiMhHeadCore.BindEnvPrefix + SkiMhHeadCore.NormalizeBindName(SkiMhHeadCore.BindName[i]));
+            return sb.Length == 0 ? null : sb.ToString();
+        }
+        static void Mh12BindEnvOne(System.Text.StringBuilder sb, string key)
+        {
+            string v = System.Environment.GetEnvironmentVariable(key); if (string.IsNullOrEmpty(v)) return;
+            if (sb.Length > 0) sb.Append(';'); sb.Append(key).Append('=').Append(v);
+        }
+        void Mh12BindLog(string display, string body, int athlete, byte reason, bool provisional, string source)
+        {
+            Debug.Log("[SkiView] " + SkiMhHeadCore.BindLogLine(display, body, athlete, reason, provisional, source));
         }
 
         /// <summary>Spawn once per athlete (allocates; rebuild only). OK or the reason it stays legacy.</summary>
@@ -128,6 +164,7 @@ namespace SkiView
             string detail; int plat = SkiR12Defaults.Platform;
             byte why = SkiMhHeadCore.ValidateManifest(man, a, plat, out detail);
             if (why != SkiMhHeadCore.OK) { Mh12MissLog(a, ta != null, ta == null ? "materials.json missing" : SkiMhHeadCore.ReasonName[why], ta == null ? "Resources/" + MH12_RES + folder + "/materials (TextAsset)" : detail); return why; }   // r4c: READY head = MANIFEST ERROR (LogError) + visible legacy; no handoff = one quiet line
+            if (SkiMhHeadCore.ManifestAthleteFolderMismatch(man, a)) Debug.LogError("[SkiView] mhheads12 MANIFEST ERROR folder=" + folder + " athlete='" + man.athlete + "' (athlete must be the folder key; display name belongs in display_name)");
             var bones = new Dictionary<string, Transform>();
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (!bones.ContainsKey(t.name)) bones[t.name] = t;
             bool tex1k = SkiMhHeadCore.NeedsTex1k(plat);
@@ -199,10 +236,11 @@ namespace SkiView
             }
             if (r.floats != null) for (int i = 0; i < r.floats.Length; i++) if (m.HasProperty(r.floats[i].prop)) m.SetFloat(r.floats[i].prop, r.floats[i].value);
             if (r.vectors != null) for (int i = 0; i < r.vectors.Length; i++) { var v = r.vectors[i]; if (m.HasProperty(v.prop)) m.SetVector(v.prop, new Vector4(v.x, v.y, v.z, v.w)); }
-            if (SkiMhLook12.KindOf(slot) == SkiMhLook12.Kind.Skin) Mh12LookSkin(m);   // r2: pair-gated _N6 (real wet mask R + WET4E, never smoothness) or forced legacy; always runs (Holly's manifest ships _N6Wet=1)
+            if (SkiMhLook12.KindOf(slot) == SkiMhLook12.Kind.Skin) { Mh12LookSkin(m); SkiMhLook3.SkinR34(m); }   // r3.4: head skin _BaseColor white like the body (SKIVIEW_MHLOOK34=0 = off). r2: pair-gated _N6 (real wet mask R + WET4E, never smoothness) or forced legacy; always runs (Holly's manifest ships _N6Wet=1)
             else if (!Env6nOff("SKIVIEW_MHLOOK12")) m = SkiMhLook3.Apply(m, slot, !Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer, 2000);   // r2: slot render state, eye UV scale + sclera
             // Diego: r12 legacy fallback only when the r2/r3 look path is off (SKIVIEW_MHLOOK12=0).
             else if (m.HasProperty("_AlphaClip") && m.GetFloat("_AlphaClip") > 0.5f) { m.EnableKeyword("_ALPHATEST_ON"); m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest; }
+            Mh12PonySwayMat(m, slot, man);   // r12-ponysway: AFTER Look3.Apply (and Diego's legacy alpha-test fallback), on the final instance. Arms _PonySway on Hair_Cards and sets _PonyWeightSrc (manifest float wins; else LINNET/KESTREL default 1, everyone else 0).
             return m;
         }
 
@@ -236,6 +274,7 @@ namespace SkiView
             Mh12ApplyRootLods(true);
             Mh12CorneaSplit(a);   // r2: cornea twin for the EyeCatch (SkiViewGame.MHCatch12.cs)
             Mh12Register(a, true);
+            Mh12PonySwayBind(a);   // r12-ponysway: find the Head bone once (bind time)
             Debug.Log("[SkiView] mhheads12 " + SkiMhHeadCore.AthleteKey[a] + " SHOW floor=LOD" + mh12Floor + " hide=" + mh12HideN + " (root LODGroup 0.99/0.30/0.01, fade None)");
             SkiMhLook3.LogOnce(SkiMhHeadCore.AthleteKey[a]);   // r3: one `[SkiView] mheyes` proof line (iris / brow textures, keywords, queues)
         }
@@ -249,6 +288,7 @@ namespace SkiView
             if (mh12Root[a] != null) mh12Root[a].SetActive(false);
             for (int i = 0; i < mh12HideN; i++) if (mh12Hide[i] != null) mh12Hide[i].enabled = true;
             mh12HideN = 0;
+            Mh12PonySwayUnbind();   // r12-ponysway: zero the globals, drop the Head ref
             Mh12Register(a, false);
             if (mh12Forced != int.MinValue && rig != null && rig.animator != null) { var lg = rig.animator.GetComponent<LODGroup>(); if (lg != null) { Mh12RestoreLodGroup(lg); if (camMode != CamMode.FaceCloseUp) lg.ForceLOD(-1); } }
             mh12Forced = int.MinValue;
@@ -304,7 +344,6 @@ namespace SkiView
             {
                 if (mh12RootFade == int.MinValue) mh12RootFade = (int)lg.fadeMode;
                 SkiMhHeadCore.ResolveLodH(SkiR12Defaults.Platform, pre, mh12H0, mh12H1, mh12H2, mh12HResolved);   // boot / rebuild only (SetLODs allocates)
-                lg.fadeMode = (LODFadeMode)SkiMhHeadCore.FadeModeOf(SkiR12Defaults.Platform, pre);
             }
             else if (mh12RootFade != int.MinValue) lg.fadeMode = (LODFadeMode)mh12RootFade;
             var nl = new LOD[3];
@@ -316,6 +355,7 @@ namespace SkiView
                 float h = on ? mh12HResolved[k] : (mh12RootH != null ? mh12RootH[k] : lods[k].screenRelativeTransitionHeight);
                 nl[k] = new LOD(h, L.ToArray());
             }
+            if (on) lg.fadeMode = (LODFadeMode)Mh12FadeMode(nl, SkiR12Defaults.Platform, pre);   // per-shader gated cross-fade on the final group contents (bind / rebuild only)
             lg.SetLODs(nl); lg.RecalculateBounds();
             mh12GrpR = new Renderer[][] { nl[0].renderers, nl[1].renderers, nl[2].renderers };   // rebuild only; used by the maxLOD bypass (zero-alloc per frame)
             if (!on) { Mh12RestoreLodGroup(lg); mh12GrpR = null; }
@@ -354,6 +394,7 @@ namespace SkiView
             if (mh12Shown < 0) return;
             Mh12CatchUpdate();   // r2: EyeCatch on at the face cam / hero close chase
             for (int i = 0; i < mh12HideN; i++) { var r = mh12Hide[i]; if (r != null && r.enabled) r.enabled = false; }   // SetHair125 / the OSPREY restore re-enable them
+            Mh12PonySwayTick();   // r12-ponysway: LINNET card ponytail (one spring, skier only, 0 B)
             if (mhShown211 != mh12Osprey) Mh12ApplyRootLods(true);                                                     // OSPREY restore rewrote the root sets (event, not polling)
             if (camMode != mh12Cam) { mh12Cam = camMode; mh12Forced = int.MinValue; }
             // Face cam: UpdateFaceCamera (Athletes.cs:320) does ForceLOD(Max(0, maximumLODLevel)) AFTER our previous hook site,
@@ -425,6 +466,57 @@ namespace SkiView
             Mh12BindCrewOne(SkiMhHeadCore.A_DRIVER, crewBodyDriver12, 0);
             Mh12BindCrewOne(SkiMhHeadCore.A_SPOTTER, crewBodySpotter12, 1);
         }
+        // Per-shader cross-fade gate. Runs at bind / rebuild only (never per frame). Caches the shader verdicts by shader instance in a small fixed table.
+        [System.NonSerialized] Shader[] mh12FadeSh; [System.NonSerialized] bool[] mh12FadeOk; [System.NonSerialized] int mh12FadeShN;
+        [System.NonSerialized] readonly List<Material> mh12FadeM = new List<Material>(8);
+        static bool Mh12ShaderDeclaresLodFade(Shader s)
+        {
+            if (s == null) return false;
+            var kws = s.keywordSpace.keywords;   // bind / rebuild only; verdict cached per shader instance
+            if (kws == null) return false;
+            for (int i = 0; i < kws.Length; i++) if (kws[i].name == "LOD_FADE_CROSSFADE") return true;
+            return false;
+        }
+        bool Mh12ShaderDeclares(Shader s)
+        {
+            if (s == null) return false;
+            if (mh12FadeSh == null) { mh12FadeSh = new Shader[16]; mh12FadeOk = new bool[16]; }
+            for (int i = 0; i < mh12FadeShN; i++) if (mh12FadeSh[i] == s) return mh12FadeOk[i];
+            bool ok = Mh12ShaderDeclaresLodFade(s);
+            if (mh12FadeShN < mh12FadeSh.Length) { mh12FadeSh[mh12FadeShN] = s; mh12FadeOk[mh12FadeShN] = ok; mh12FadeShN++; }
+            return ok;
+        }
+        bool Mh12AllDeclare(Renderer[] rs, ref int checkedN)
+        {
+            if (rs == null) return true;
+            bool all = true;
+            for (int i = 0; i < rs.Length; i++)
+            {
+                var r = rs[i]; if (r == null) continue;
+                r.GetSharedMaterials(mh12FadeM);
+                for (int j = 0; j < mh12FadeM.Count; j++)
+                {
+                    var m = mh12FadeM[j]; if (m == null) continue;
+                    checkedN++;
+                    if (!Mh12ShaderDeclares(m.shader)) all = false;
+                }
+            }
+            mh12FadeM.Clear();
+            return all;
+        }
+        int Mh12FadeMode(LOD[] lods, int platform, int preset)
+        {
+            int n = 0; bool all = true;
+            if (lods != null) for (int k = 0; k < lods.Length; k++) all &= Mh12AllDeclare(lods[k].renderers, ref n);
+            return Mh12FadeLog(platform, preset, all && n > 0, n);
+        }
+                int Mh12FadeLog(int platform, int preset, bool all, int n)
+        {
+            int mode = SkiMhHeadCore.FadeModeForShaders(platform, preset, all);
+            Debug.Log("[SkiView] mhheads12 lodfade shaders=" + n + " allDeclare=" + (all ? "1" : "0") + " want=" + (SkiMhHeadCore.FadeWanted(platform, preset) == SkiMhHeadCore.FadeCross ? "CrossFade" : "None") + " mode=" + (mode == SkiMhHeadCore.FadeCross ? "CrossFade" : "None"));
+            return mode;
+        }
+
         void Mh12BindCrewOne(int a, SkinnedMeshRenderer body, int slot)
         {
             byte why = Mh12Policy(a);
@@ -438,7 +530,7 @@ namespace SkiView
             var nl = new LOD[3]; var hh = new float[3];
             SkiMhHeadCore.ResolveLodH(SkiR12Defaults.Platform, Mh12LivePreset, mh12H0, mh12H1, mh12H2, hh);
             for (int k = 0; k < 3; k++) { var L = new List<Renderer>(mh12Lods[a][k]); if (k < 2) L.Add(body); nl[k] = new LOD(hh[k], L.ToArray()); }
-            lg.fadeMode = (LODFadeMode)SkiMhHeadCore.FadeModeOf(SkiR12Defaults.Platform, Mh12LivePreset); lg.SetLODs(nl); lg.RecalculateBounds(); mh12CrewLg[slot] = lg;
+            lg.fadeMode = (LODFadeMode)Mh12FadeMode(nl, SkiR12Defaults.Platform, Mh12LivePreset); lg.SetLODs(nl); lg.RecalculateBounds(); mh12CrewLg[slot] = lg;
             body.enabled = true;   // Crew12.cs:10 "The placeholder renderer is OFF by default; a crew head bind turns it on"
             Debug.Log("[SkiView] mhheads12 " + SkiMhHeadCore.AthleteKey[a] + " crew head bound under " + body.name + " floor=LOD" + floor + " (own LODGroup 0.99/0.30/0.01, auto; wet / tier applier do not scan the boat)");
         }

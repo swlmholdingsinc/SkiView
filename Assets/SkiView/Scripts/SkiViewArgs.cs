@@ -46,9 +46,58 @@ namespace SkiView
                         string k = a[i].Substring(1).ToLowerInvariant(); if (k == "batchmode" || k == "executemethod" || k == "projectpath" || k == "logfile") continue;
                         if (i + 1 < a.Length && !a[i + 1].StartsWith("-")) { if (!map.ContainsKey(k)) map[k] = a[i + 1]; i++; }
                     }
+#if UNITY_ANDROID && !UNITY_EDITOR && DEVELOPMENT_BUILD
+                AddAndroidIntentExtras(map);   // CP1 (Dev APK only): intent extras -> same map as PC "-key value" pairs; command line wins
+#endif
                 return map;
             }
         }
+#if UNITY_ANDROID && !UNITY_EDITOR && DEVELOPMENT_BUILD
+        /// <summary>CP1 (Karthik-approved, Dev APK only): read launch intent extras into the arg map.
+        /// `--es sv "-quality low -at wake -cam close"` (PC-style pairs) and/or one extra per key (`--es quality low --es ftsec 8`).
+        /// Keys are lowercased with leading '-' removed; existing keys (command line) are never overwritten. Arg-only; no sim/render change.</summary>
+        static void AddAndroidIntentExtras(Dictionary<string, string> m)
+        {
+            int n = 0;
+            try
+            {
+                using (var up = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var act = up.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var intent = act != null ? act.Call<AndroidJavaObject>("getIntent") : null)
+                using (var ex = intent != null ? intent.Call<AndroidJavaObject>("getExtras") : null)
+                {
+                    if (ex == null) { Debug.Log("[SkiView] CP1 intent extras: none"); return; }
+                    using (var keys = ex.Call<AndroidJavaObject>("keySet"))
+                    using (var it = keys.Call<AndroidJavaObject>("iterator"))
+                    {
+                        while (it.Call<bool>("hasNext"))
+                        {
+                            string raw; using (var ko = it.Call<AndroidJavaObject>("next")) raw = ko != null ? ko.Call<string>("toString") : null;
+                            if (string.IsNullOrEmpty(raw)) continue;
+                            string v; using (var vo = ex.Call<AndroidJavaObject>("get", raw)) v = vo != null ? vo.Call<string>("toString") : "1";
+                            string k = raw.TrimStart('-').ToLowerInvariant();
+                            if (k == "sv" || k == "unity")
+                            {
+                                var p = (v ?? "").Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
+                                for (int i = 0; i < p.Length; i++)
+                                    if (p[i].StartsWith("-") && p[i].Length > 1)
+                                    {
+                                        string pk = p[i].Substring(1).ToLowerInvariant(), pv = "1";
+                                        if (i + 1 < p.Length && !p[i + 1].StartsWith("-")) { pv = p[i + 1]; i++; }
+                                        if (!m.ContainsKey(pk)) { m[pk] = pv; n++; }
+                                    }
+                                continue;
+                            }
+                            if (!m.ContainsKey(k)) { m[k] = v; n++; }
+                        }
+                    }
+                }
+            }
+            catch (System.Exception e) { Debug.LogWarning("[SkiView] CP1 intent extras failed: " + e.Message); }
+            var l = new List<string>(); foreach (var kv in m) l.Add(kv.Key + "=" + kv.Value);
+            Debug.Log("[SkiView] CP1 intent extras added=" + n + " args: " + string.Join(" ", l));
+        }
+#endif
         static string UnEsc(string s) { try { return System.Uri.UnescapeDataString(s.Replace('+', ' ')); } catch { return s; } }
         public static string Get(string key, string def = null) => Map.TryGetValue(key, out var v) ? v : def;
         public static bool Has(string key) => Map.ContainsKey(key);

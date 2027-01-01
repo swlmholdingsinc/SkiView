@@ -3,7 +3,17 @@ guid: e74c9956baef4fadaa2d2a93909601fa
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_dock_pergola_lift_deck
+    second: {fileID: 2100000, guid: 5c77234df1c5d804292228187bf9c053, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_dock_pergola_lift_piling
+    second: {fileID: 2100000, guid: 48a6f81ad076bfb45836014d517399a0, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

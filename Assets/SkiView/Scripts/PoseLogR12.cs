@@ -14,11 +14,13 @@ namespace SkiView
     public sealed class PoseLogR12 : MonoBehaviour
     {
         static readonly CultureInfo IC = CultureInfo.InvariantCulture;
-        const string COLS = "tReal,clkValid,dt_s,sim_step,rope_off,pass_id,balls_passed,score,sim_lateral,sim_omega,mode,jphase,jT,handle_hand,handle_elbow_incl_deg,hip_incl_deg,knee_incl_L_deg,knee_incl_R_deg,knee_front_incl_deg,knee_incl_deg,hips_y_m,knee_y_L_m,knee_y_R_m,free_palm_to_hip_m,lean_body_deg,lean_body_cam_deg,trunk_hips_neck_pitch_deg,ski_roll_deg,rig_carve,rig_reach,cam_sway,absorb,dip,approach_blend_on,approach_knee_incl_deg,sim_message,fallPresent,frame,interp_alpha,cam,athlete,lat_body_lean_deg,handle_h_vs_hip_m,free_hand_rise_m,release_side,torso_cap_hit,chest_vs_boat_deg,tau,jumpCrouch,jumpPitch,jumpHandleIn,torso_len_m,handle_up_m,handle_fwd_m,release_L,release_R,torso_world_deg,torso_render_deg";
+        const string COLS = "tReal,clkValid,dt_s,sim_step,rope_off,pass_id,balls_passed,score,sim_lateral,sim_omega,mode,jphase,jT,handle_hand,handle_elbow_incl_deg,hip_incl_deg,knee_incl_L_deg,knee_incl_R_deg,knee_front_incl_deg,knee_incl_deg,hips_y_m,knee_y_L_m,knee_y_R_m,free_palm_to_hip_m,lean_body_deg,lean_body_cam_deg,trunk_hips_neck_pitch_deg,ski_roll_deg,rig_carve,rig_reach,cam_sway,absorb,dip,approach_blend_on,approach_knee_incl_deg,sim_message,fallPresent,frame,interp_alpha,cam,athlete,lat_body_lean_deg,handle_h_vs_hip_m,free_hand_rise_m,release_side,torso_cap_hit,chest_vs_boat_deg,tau,jumpCrouch,jumpPitch,jumpHandleIn,torso_len_m,handle_up_m,handle_fwd_m,release_L,release_R,torso_world_deg,torso_render_deg,head_tilt_world_deg,head_vs_trunk_deg,gaze_vs_travel_deg,shoulder_tilt_vs_body_deg,edge_onset_flag,front_foot,fullpass_on,fp_trel_centre,fp_sex,fp_lean_off,fp_lean_w,fp_lean_lo,fp_lean_hi,fp_lean_side,fp_knee_off,fp_ball_tau,fp_twist_l,fp_foot_err_m,fp_reach_shift_m";   // v5 (dev12): 8 telemetry columns appended   // v4 (FULLPASS-R12 draft): 9 columns appended
         string path; float maxSec = 240f, tailSec = 2f;
         StreamWriter w; readonly StringBuilder pending = new StringBuilder(1 << 16);
         volatile string treeMd5; string asmMd5 = "?", exeDir;
         SkiViewGame g; long rows; float wall0 = -1f, endAt = -1f; bool sawPass, sawLanding, done, headerOut; float rideT0 = -1f;
+        // v4: travel from the rendered ski position delta; edge-change onset after each ball (first frame |ski roll| is 3 deg below its post-ball peak)
+        Vector3 v4PrevSki; float v4PrevT = float.NaN; Vector3 v4Travel; int v4Balls = -1; float v4RollPeak; bool v4OnsetArmed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -66,7 +68,7 @@ namespace SkiView
             int r12 = SkiR12Defaults.Resolve(SkiR12Defaults.MOTION2);
             string steer = g.autopilot ? "autopilot(SkierSim.AutoSteer) md5=n/a" : "manual";
             var sb = new StringBuilder();
-            sb.Append("# poselog=PoseLogR12 v3 (Diego, dev-only)\n");
+            sb.Append("# poselog=PoseLogR12 v4 (Diego, dev-only; v4 = v3 + head/gaze/shoulder/onset/front_foot/fullpass columns)\n");
             sb.Append("# tree_md5=").Append(treeMd5).Append('\n');
             sb.Append("# assembly_md5=").Append(asmMd5).Append('\n');
             sb.Append("# r12defaults=").Append(SkiR12Defaults.Master ? 1 : 0).Append('\n');
@@ -170,6 +172,25 @@ namespace SkiView
             float absorbV = float.NaN;
             if (mode == SkiViewGame.Mode.Jump && jp == SkiViewGame.JPhase.Landing) absorbV = SkiViewGame.W3.JumpPose ? SkiView.Wave3.W3Jump.Absorb(g.JumpT) : SkiView.Wave3.W3Jump.AbsorbLegacy(g.JumpT);
             bool jm = mode == SkiViewGame.Mode.Jump;
+            // ---- v4 columns (public state only; read-only) ----
+            float headTilt = float.NaN, headVsTrunk = float.NaN, gaze = float.NaN, shTilt = float.NaN; int onset = 0;
+            Transform headT = an.GetBoneTransform(HumanBodyBones.Head);
+            if (headT) { Vector3 hu = headT.up; float hs = Mathf.Atan2(Vector3.Dot(hu, rightH), hu.y) * Mathf.Rad2Deg; headTilt = Mathf.Abs(hs); if (!float.IsNaN(latLean)) headVsTrunk = latLean - hs; }   // frontal-plane tilt from world vertical; + head_vs_trunk = head more upright than the trunk line
+            if (skiT)
+            {
+                if (!float.IsNaN(v4PrevT) && tReal > v4PrevT + 1e-4f) { Vector3 dv = (skiT.position - v4PrevSki) / (tReal - v4PrevT); dv.y = 0f; if (dv.sqrMagnitude > 1f) v4Travel = dv.normalized; }
+                v4PrevSki = skiT.position; v4PrevT = tReal;
+                if (headT && v4Travel.sqrMagnitude > 0.5f) { Vector3 hf = headT.forward; hf.y = 0f; if (hf.sqrMagnitude > 1e-6f) gaze = Vector3.SignedAngle(v4Travel, hf.normalized, Vector3.up); }
+            }
+            if (lUA && rUA && !float.IsNaN(latLean)) { Vector3 sl = rUA.position - lUA.position; float s = Mathf.Atan2(Vector3.Dot(sl, Vector3.up), Vector3.Dot(sl, rightH)) * Mathf.Rad2Deg; shTilt = s + latLean; }   // 0 = shoulder line perpendicular to the body line (frontal plane)
+            if (mode == SkiViewGame.Mode.Pass && !float.IsNaN(roll))
+            {
+                int b = sim.roundedBalls;
+                if (b != v4Balls) { if (v4Balls >= 0 && b > v4Balls) { v4OnsetArmed = true; v4RollPeak = Mathf.Abs(roll); } v4Balls = b; }
+                if (v4OnsetArmed) { float ar = Mathf.Abs(roll); if (ar > v4RollPeak) v4RollPeak = ar; else if (ar < v4RollPeak - 3f) { onset = 1; v4OnsetArmed = false; } }
+            }
+            string frontFoot = (skiT && lF && rF) ? (leftFront ? "L" : "R") : "";
+            float fpTc = g.rig.FullPassTRelCentre;
             var sb = new StringBuilder(400);
             sb.Append(F(tReal, "0.000000")).Append(',').Append(Time.timeScale > 0f ? 1 : 0).Append(',').Append(F(Time.deltaTime, "0.000000")).Append(',')
               .Append(SkiViewEvents.StepIndex.ToString(IC)).Append(',').Append(RopeOff()).Append(',').Append(g.passes.ToString(IC)).Append(',')
@@ -185,7 +206,11 @@ namespace SkiView
               .Append(Time.frameCount.ToString(IC)).Append(',').Append(F(a, "0.0000")).Append(',').Append(g.CamLabel.Replace("CAM: ", "").Replace(',', ' ')).Append(',').Append(g.AthleteIdx.ToString(IC)).Append(',')
               .Append(F(latLean, "0.00")).Append(',').Append(F(hH, "0.0000")).Append(',').Append(F(rise, "0.0000")).Append(',').Append(relSide).Append(',').Append(capHit.ToString(IC)).Append(',').Append(F(chestBoat, "0.00")).Append(',')
               .Append(jm ? F(g.JumpRampTau, "0.0000") : "").Append(',').Append(jm ? F(g.rig.jumpCrouch, "0.0000") : "").Append(',').Append(jm ? F(g.rig.jumpPitchDeg, "0.00") : "").Append(',').Append(jm ? F(g.rig.jumpHandleIn, "0.0000") : "").Append(',')
-              .Append(F(torsoLen, "0.0000")).Append(',').Append(F(hUp, "0.0000")).Append(',').Append(F(hFwd, "0.0000")).Append(',').Append(F(relL, "0.0000")).Append(',').Append(F(relR, "0.0000")).Append(',').Append(F(tw, "0.00")).Append(',').Append(F(torsoRend, "0.00")).Append('\n');
+              .Append(F(torsoLen, "0.0000")).Append(',').Append(F(hUp, "0.0000")).Append(',').Append(F(hFwd, "0.0000")).Append(',').Append(F(relL, "0.0000")).Append(',').Append(F(relR, "0.0000")).Append(',').Append(F(tw, "0.00")).Append(',').Append(F(torsoRend, "0.00")).Append(',')
+              .Append(F(headTilt, "0.00")).Append(',').Append(F(headVsTrunk, "0.00")).Append(',').Append(F(gaze, "0.00")).Append(',').Append(F(shTilt, "0.00")).Append(',')
+              .Append(onset.ToString(IC)).Append(',').Append(frontFoot).Append(',').Append(SkierRig.fullPassR12 && SkierRig.a2b3R12 ? 1 : 0).Append(',').Append(F(fpTc, "0.000")).Append(',').Append(SkierRig.fullPassR12 && SkierRig.a2b3R12 ? (g.rig.FullPassFemale ? "F" : "M") : (g.AthleteIdx >= 0 && g.AthleteIdx < SkiViewGame.Athletes.Length && SkiViewGame.Athletes[g.AthleteIdx].female ? "F" : "M")).Append(',')
+              .Append(F(g.rig.FullPassLeanOff, "0.00")).Append(',').Append(F(g.rig.FullPassLeanW, "0.000")).Append(',').Append(F(g.rig.FullPassLeanLo, "0.0")).Append(',').Append(F(g.rig.FullPassLeanHi, "0.0")).Append(',').Append(F(g.rig.FullPassLeanSide, "0")).Append(',')
+              .Append(F(g.rig.FullPassKneeOff, "0.0000")).Append(',').Append(F(g.rig.FullPassBallTau, "0.000")).Append(',').Append(F(g.rig.FullPassTwistL, "0.0")).Append(',').Append(F(Mathf.Max(g.rig.FootErrF, g.rig.FootErrR), "0.0000")).Append(',').Append(F(g.rig.FullPassReachShift, "0.0000")).Append('\n');
             if (headerOut) w.Write(sb); else pending.Append(sb);
             rows++;
             if (endAt > 0f && Time.unscaledTime >= endAt) Close("pass-end");

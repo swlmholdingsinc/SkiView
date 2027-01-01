@@ -818,7 +818,9 @@ public static partial class SkiViewBuilder
         boat.name = "Boat_SWLM_SkiView";
         boat.transform.localPosition = Vector3.zero; boat.transform.localRotation = Quaternion.identity; boat.transform.localScale = Vector3.one;
         // URP Lit materials per slot (the FBX importer only carries the base map and tint)
-        var glass = BoatMat("M_Glass", "Glass", Color.white, false, false);
+        var glass = BoatMat("M_Glass", "GlassTint2k", Color.white, false, false);   // w2m2: Nora 2k glass tint
+        var hair = BoatMat("M_CrewHairCards_w2", "CrewHairCards_w2", Color.white, false, false);   // w2m2: Holly crew hair cards, cutout
+        hair.SetFloat("_AlphaClip", 1f); hair.SetFloat("_Cutoff", 0.35f); hair.EnableKeyword("_ALPHATEST_ON"); hair.SetFloat("_Cull", 0f); hair.renderQueue = 2450; EditorUtility.SetDirty(hair);
         // code-audit: curved marine windshield - dielectric, near-mirror gloss, specular kept at full strength through the alpha
         glass.SetFloat("_Metallic", 0f); glass.SetFloat("_Smoothness", 0.95f); glass.SetFloat("_SpecularHighlights", 1f); glass.SetFloat("_EnvironmentReflections", 1f);
         glass.DisableKeyword("_SPECULARHIGHLIGHTS_OFF"); glass.DisableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
@@ -829,16 +831,20 @@ public static partial class SkiViewBuilder
         var livery = BoatMat("M_Livery", "Livery", Color.white, false, false);
         livery.SetFloat("_AlphaClip", 1f); livery.SetFloat("_Cutoff", 0.4f); livery.EnableKeyword("_ALPHATEST_ON"); livery.renderQueue = (int)RenderQueue.AlphaTest;
         var mats = new Dictionary<string, Material> {
-            { "M_Gelcoat_Deck", BoatMat("M_Gelcoat_Deck", "Gelcoat", Color.white) }, { "M_Gelcoat_Band", BoatMat("M_Gelcoat_Band", "Gelcoat", Color.white) },
-            { "M_Gelcoat_Accent", BoatMat("M_Gelcoat_Accent", "Gelcoat", Color.white) }, { "M_Liner", BoatMat("M_Liner", "Gelcoat", Hex("#C3C8CC", Color.gray)) },
-            { "M_Carpet", BoatMat("M_Carpet", "Carpet", Color.white) }, { "M_Vinyl", BoatMat("M_Vinyl", "Vinyl", Hex("#F0F0EE", Color.white)) },
-            { "M_Dash", BoatMat("M_Dash", "Dash", Color.white) }, { "M_Chrome", BoatMat("M_Chrome", "Chrome", Color.white, false) },
+            // w2m2 (Nora boat 2k + Holly crew): ORDER MATTERS (StartsWith): M_CrewHead_w2 / M_CrewHairCards_w2 before M_Crew
+            { "M_Gelcoat_Stripe", BoatMat("M_Gelcoat_Stripe", "Gelcoat2k", Hex("#B9C0C9", Color.gray)) },
+            { "M_Gelcoat_Deck", BoatMat("M_Gelcoat_Deck", "Gelcoat2k", Color.white) }, { "M_Gelcoat_Band", BoatMat("M_Gelcoat_Band", "Gelcoat2k", Color.white) },
+            { "M_Gelcoat_Accent", BoatMat("M_Gelcoat_Accent", "Gelcoat2k", Color.white) }, { "M_Liner", BoatMat("M_Liner", "Gelcoat2k", Hex("#C3C8CC", Color.gray)) },
+            { "M_Carpet", BoatMat("M_Carpet", "Carpet", Color.white) }, { "M_Vinyl", BoatMat("M_Vinyl", "Vinyl2k", Hex("#F0F0EE", Color.white)) },
+            { "M_Dash", BoatMat("M_Dash", "Dash2k", Color.white) }, { "M_Chrome", BoatMat("M_Chrome", "Chrome2k", Color.white, false) },
+            { "M_SeaDek", BoatMat("M_SeaDek", "SeaDek2k", Color.white) },
             { "M_Glass", glass }, { "M_Trim", BoatMat("M_Trim", "Trim", Color.white) }, { "M_Teak", BoatMat("M_Teak", "Teak", Color.white) }, { "M_Livery", livery },
-            // r4: driver figure slots (no dedicated maps yet — solid URP Lit so they are not pink)
-            // code-audit: driver slots use their own maps (SkiBoat_r5 T_Driver_*) or a clean white base - never the dark T_Trim rubber
+            { "M_CrewHead_w2", BoatMat("M_CrewHead_w2", "CrewHead_w2", Color.white) }, { "M_CrewHairCards_w2", hair },
+            { "M_Crew", BoatMat("M_Crew", "Crew", Color.white) },
             { "M_Driver_Clothes", DriverMat("M_Driver_Clothes", "Driver_Clothes", Hex("#1E2A44", Color.blue), 0.25f) },
             { "M_Driver_Skin", DriverMat("M_Driver_Skin", "Driver_Skin", Hex("#D29979", Color.white), 0.38f) },
             { "M_Driver_SWLM", DriverMat("M_Driver_SWLM", "Driver_SWLM", Color.white, 0.28f) } };
+        foreach (var kvm in mats) if (!kvm.Key.StartsWith("M_Driver") && kvm.Value.HasProperty("_BumpScale")) { kvm.Value.SetFloat("_BumpScale", 1f); EditorUtility.SetDirty(kvm.Value); }   // w2m2
         int swapped = 0;
         foreach (var r in boat.GetComponentsInChildren<MeshRenderer>(true))
         {

@@ -3,7 +3,27 @@ guid: 121f6181b0a30b03ca469cd287144e09
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_ranch_marrowind_glass
+    second: {fileID: 2100000, guid: 797e31b21dd4c28499ae5bfdd0a42571, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_ranch_marrowind_rooftile
+    second: {fileID: 2100000, guid: ee867693222aae8448e7ad4a075cf7c2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_ranch_marrowind_stucco
+    second: {fileID: 2100000, guid: 1fe64a8b08a94dd4aa2fc6b1681b5bdb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_ranch_marrowind_trim
+    second: {fileID: 2100000, guid: e76dc9c52a3b5984dba738cf3f4d9689, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

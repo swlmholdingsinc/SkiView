@@ -3,7 +3,17 @@ guid: e3d5d797b3cd9accc895218cfe001dc2
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_tour_tent_metal
+    second: {fileID: 2100000, guid: 5a693f4787a5f9740bdaa80a6da74f4c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_tour_tent_trim
+    second: {fileID: 2100000, guid: 6637784964088c549b48d5a905997db5, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

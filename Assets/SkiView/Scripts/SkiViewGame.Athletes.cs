@@ -182,7 +182,7 @@ namespace SkiView
             if (rig == null) return;
             if (RosterAssetsExist()) BindRosterAssets(idx);
             else RosterBodyBound = false;
-            EnsureHair125(); EnsureGear125();
+            EnsureHair125(); FGearSync10(); EnsureGear125();   /* dev10: respawn gear when M/F slalom set must change */
             if (!RosterBodyBound) BindSkierV5_211(idx, Athletes[idx].female); else UnbindSkierV5_211();   // 211m1-wire
             if (!RosterHeadOn) EnsureFace125(); else HideLegacyHeadOverlay();
             var at = Athletes[idx];
@@ -245,7 +245,7 @@ namespace SkiView
                     var ms = r.materials;
                     bool skipTint6i = false && VestTintSkipOn6i && idx == 2 && ms.Length > 0 && ms[0] != null && ms[0].name.StartsWith("M_125_Vest");   /* 6d2j: tint skip DROPPED (tintable base, every athlete tinted). 6d2i (Karthik 18:46): OSPREY hero (athlete C) keeps the 6h white-tinted vest maps; other athletes keep vestA */
                     if (skipTint6i) Debug.Log($"[SkiView] vesttintskip OSPREY (athlete {idx}) {r.name}: slot 0 {ms[0].name} keeps white tint, 6d2i");
-                    if (!skipTint6i && ms.Length > 0 && ms[0] != null && ms[0].HasProperty("_BaseColor")) ms[0].SetColor("_BaseColor", at.vestA);
+                    if (!skipTint6i && ms.Length > 0 && ms[0] != null && ms[0].HasProperty("_BaseColor")) ms[0].SetColor("_BaseColor", ms[0].name.StartsWith("M_125_Vest_F") ? FVestColor10(at.name, at.vestA) : at.vestA);   /* dev10: F vest KESTREL #008080 / LINNET #4A346E (Justin) */
                     if (ms.Length > 1 && ms[1] != null && ms[1].HasProperty("_BaseColor")) ms[1].SetColor("_BaseColor", at.vestB);
                     r.materials = ms;
                 }
@@ -326,6 +326,9 @@ namespace SkiView
             cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(lookTarget - pos, Vector3.up));
             cam.fieldOfView = 30f;
             cam.nearClipPlane = 0.05f;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Diag11CamPost("face");   // dev11: -nearclip override + near / cam-to-LeftArm log (Cams.cs)
+#endif
             camBlend = 1f;
             if (rig != null && rig.animator != null)
             {

@@ -3,7 +3,22 @@ guid: 94799cb7e663d31cd8454cf3d58525f2
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_longdock_gazebo_deck
+    second: {fileID: 2100000, guid: 90deaa17c3760dc4aa01e7bf06bad27f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_longdock_gazebo_piling
+    second: {fileID: 2100000, guid: a6b6ced20e1fc1543bcaae4581dd0a1c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_longdock_gazebo_rooftile
+    second: {fileID: 2100000, guid: 8fd41758d44e4e54ea644af59c26f253, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

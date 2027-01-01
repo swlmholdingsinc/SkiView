@@ -1,0 +1,9 @@
+# OSPREY211 asset GUIDs found in box copies under /workspace/skiview-qa (guid  asset). Partial: assets with no .meta on the box are covered by name tokens.
+253150268b27e5e4784fe726daa724f3  T_SkiView_V3skier_Skin_Normal_OSPREY6d2n_2k.png
+4a5d61b653134bc3a83bf34b49ee60d8  T_OSPREY_Skin_Normal_2k.png
+6e21d5e7e167457a9b597277d9ce8027  T_OSPREY_Skin_BaseColor_2k.png
+796cd63197e0fd043af04a28dd19b10e  T_SkiView_V3skier_Skin_MaskMS_OSPREY6d2n_2k.png
+c434a8f6814b4b8dbb03fd527c418ec2  T_OSPREY_Skin_MaskMS_2k.png
+d7c30bea10ed435481f9a97e3e0c0961  T_OSPREY_HairCap_BaseColor_1k.png
+e4183cf87fcd4388803a549d7de41ff2  T_OSPREY_Eyes_BaseColor_1k.png
+fdf5fa1c0c4202a408f1c9409d4b55a3  T_SkiView_V3skier_Skin_BaseColor_OSPREY6d2n_2k.png

@@ -68,6 +68,7 @@ namespace SkiView.Accounts
         // ------------------------------------------------------------------ HTTP
         public IEnumerator Send(string method, string path, string body, bool auth, Action<long, string> done, bool retried = false)
         {
+            if (SvLbLegal.On) { if (auth && SvAgeGate.NeedsRecord(method, path, Time.realtimeSinceStartup)) yield return SvAgeRecord.Co(this); string blockedJson; if (!SvNetGuard.Allow(method, path, body, auth, out blockedJson)) { SvAgeRecord.OnRefused(blockedJson); done?.Invoke(0, blockedJson); yield break; } }   // SKIVIEW_LB_LEGAL v2
             if (auth)
             {
                 bool ok = false; yield return EnsureAccess(r => ok = r);
@@ -103,6 +104,7 @@ namespace SkiView.Accounts
 
         void ApplySession(SvSessionResp s, string provider)
         {
+            if (SvLbLegal.On && provider != null) SvAgeGate.MarkServerRecorded(false);   // SKIVIEW_LB_LEGAL v2
             access = s.accessToken; refresh = s.refreshToken;
             accessExpiry = Time.realtimeSinceStartup + Mathf.Max(60, s.expiresIn - 60);
             PlayerPrefs.SetString(RT_PREF, refresh);
@@ -116,6 +118,7 @@ namespace SkiView.Accounts
         /// and the "device key attested" flag (the server dropped the device key with the account).</summary>
         void ClearLocal(bool accountDeleted)
         {
+            if (SvLbLegal.On) SvAgeGate.MarkServerRecorded(false);   // SKIVIEW_LB_LEGAL v2
             access = null; refresh = null;
             PlayerPrefs.DeleteKey(RT_PREF); PlayerPrefs.DeleteKey(HANDLE_PREF); PlayerPrefs.DeleteKey(PROV_PREF); PlayerPrefs.DeleteKey(PKCE_PREF);
             if (accountDeleted)
@@ -139,6 +142,7 @@ namespace SkiView.Accounts
         public void SignInApple()
         {
             if (Busy) return;
+            if (SvLbLegal.On && !SvAgeGate.Confirmed) { SvAgeGate.Request(SignInApple); return; }   // SKIVIEW_LB_LEGAL
             if (!SvAccountsConfig.SignInSupported) { Notice?.Invoke("SIGN-IN WORKS IN THE IOS, ANDROID, WEB AND PC BUILDS"); return; }
 #if UNITY_IOS && !UNITY_EDITOR
             StartCoroutine(AppleNativeFlow());
@@ -149,6 +153,7 @@ namespace SkiView.Accounts
         public void SignInGoogle()
         {
             if (Busy) return;
+            if (SvLbLegal.On && !SvAgeGate.Confirmed) { SvAgeGate.Request(SignInGoogle); return; }   // SKIVIEW_LB_LEGAL
             if (!SvAccountsConfig.SignInSupported) { Notice?.Invoke("SIGN-IN WORKS IN THE IOS, ANDROID, WEB AND PC BUILDS"); return; }
             StartBrowserFlow("google");
         }
@@ -164,7 +169,7 @@ namespace SkiView.Accounts
             string verifier = RandomB64Url(48), cs = RandomB64Url(12);
             string cc = B64Url(Sha256(verifier));
             PlayerPrefs.SetString(PKCE_PREF, provider + "|" + verifier + "|" + cs); PlayerPrefs.Save();
-            string url = SvAccountsConfig.ApiBase + "/auth/" + provider + "/start?platform=" + SvAccountsConfig.Platform + "&cc=" + cc + "&cs=" + cs;
+            string url = SvAccountsConfig.ApiBase + "/auth/" + provider + "/start?platform=" + SvAccountsConfig.Platform + "&cc=" + cc + "&cs=" + cs + SvLbLegal.AuthParams;
             Busy = true; Changed?.Invoke();
 #if UNITY_IOS && !UNITY_EDITOR
             SvIos_WebAuthStart(url, SvAccountsConfig.AppScheme);
@@ -367,7 +372,7 @@ namespace SkiView.Accounts
         IEnumerator AppleNativeFinish(SvAppleNativeResult r, string nonce)
         {
             long code = 0; string text = null;
-            yield return Send("POST", "/auth/apple/native", JsonUtility.ToJson(new SvAppleNativeReq { idToken = r.idToken, code = r.code, nonce = nonce }), false, (c, t) => { code = c; text = t; });
+            yield return Send("POST", "/auth/apple/native", SvLbLegal.On ? JsonUtility.ToJson(new SvAppleNativeReqLb { idToken = r.idToken, code = r.code, nonce = nonce, age13 = true }) : JsonUtility.ToJson(new SvAppleNativeReq { idToken = r.idToken, code = r.code, nonce = nonce }), false, (c, t) => { code = c; text = t; });
             Busy = false;
             if (code != 200) { Changed?.Invoke(); Notice?.Invoke("SIGN-IN DIDN'T COMPLETE"); yield break; }
             var s = JsonUtility.FromJson<SvSessionResp>(text);
@@ -396,6 +401,7 @@ namespace SkiView.Accounts
         }
         IEnumerator SetHandleCo(string handle, Action<bool, string> done)
         {
+            if (SvLbLegal.On) { var nv = SvNameFilter.Check(handle); if (nv != SvNameFilter.Verdict.Ok && nv != SvNameFilter.Verdict.Protected) { done?.Invoke(false, SvNameFilter.Message(nv)); yield break; } }   // SKIVIEW_LB_LEGAL
             long code = 0; string text = null;
             yield return Send("PUT", "/me", JsonUtility.ToJson(new SvHandleReq { handle = handle }), true, (c, t) => { code = c; text = t; });
             if (code == 200) { PlayerPrefs.SetString(HANDLE_PREF, handle.Trim()); PlayerPrefs.Save(); Changed?.Invoke(); done?.Invoke(true, null); yield break; }
@@ -637,12 +643,12 @@ namespace SkiView.Accounts
             if (code == 200)
             {
                 PlayerPrefs.SetString(LB_CACHE_PREF + ev, text); PlayerPrefs.Save();
-                done?.Invoke(JsonUtility.FromJson<SvLbResp>(text), true);
+                done?.Invoke(SvLbLegal.Sanitize(JsonUtility.FromJson<SvLbResp>(text)), true);
             }
             else
             {
                 string cached = PlayerPrefs.GetString(LB_CACHE_PREF + ev, "");
-                done?.Invoke(string.IsNullOrEmpty(cached) ? null : JsonUtility.FromJson<SvLbResp>(cached), false);
+                done?.Invoke(string.IsNullOrEmpty(cached) ? null : SvLbLegal.Sanitize(JsonUtility.FromJson<SvLbResp>(cached)), false);
             }
         }
 

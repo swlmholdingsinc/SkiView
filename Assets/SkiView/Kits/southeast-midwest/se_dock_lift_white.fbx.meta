@@ -3,7 +3,17 @@ guid: 90c39d8d404faa479b5163fb7f05c74a
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_dock_lift_white_deck
+    second: {fileID: 2100000, guid: 27359a18c8311d442801b76faa71d178, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_dock_lift_white_piling
+    second: {fileID: 2100000, guid: 7c7681092964b51459da6536e924a982, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

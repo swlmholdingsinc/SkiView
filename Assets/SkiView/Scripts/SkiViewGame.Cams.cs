@@ -105,7 +105,7 @@ namespace SkiView
 
         public void SetCamera(CamMode m)
         {
-            camMode = m;
+            camMode = m; napeCamSide = 0;
             // pass 18 (kit §8): the CAM button changes the view for the current run only; runs start in Settings > Default camera
         }
 
@@ -263,6 +263,9 @@ namespace SkiView
             }
         }
 
+        int napeCamSide;   // dev5 (Dev/Editor only; set from -cam nape|naper|napel): +1 rear-right 3/4, -1 rear-left 3/4, 0 off. Cleared by SetCamera.
+        // Close rear 3/4 nape camera (r3.4/dev6, Holly: nape card edges + neck transition): ~1.2 m from the head, head-and-shoulders framing; bypasses the 3.5 m keep-out below, Dev/Editor only (napeCamSide is only set in Dev/Editor).
+        const float NAPE_BACK = 0.95f, NAPE_SIDE = 0.55f, NAPE_H = 1.78f, NAPE_LOOK_H = 1.62f, NAPE_FOV = 34f;
         void UpdateCloseChaseCamera(bool snap)
         {
             Vector3 f = Flat(boatFwd);
@@ -299,21 +302,110 @@ namespace SkiView
                 if (!fallen) want += Vector3.Cross(Vector3.up, cf) * M2Lat * 0.15f;
                 want.y = Mathf.Max(want.y, WaterY(want) + 0.6f);
                 look = skierPos + Vector3.up * (fallen ? 0.4f : 1.15f) + cf * (fallen ? 1f : 7f);
+                if (napeCamSide != 0 && !fallen)
+                {
+                    want = skierPos - cf * NAPE_BACK + Vector3.Cross(Vector3.up, cf) * (NAPE_SIDE * napeCamSide) + Vector3.up * NAPE_H;
+                    want.y = Mathf.Max(want.y, WaterY(want) + 0.6f);
+                    look = skierPos + Vector3.up * NAPE_LOOK_H + cf * 0.3f;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                    Diag11Nape(cf, ref want, ref look);   // dev11: anchor on mixamorig:Head every frame (head + ponytail centred through buoy turns)
+#endif
+                }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                else if (!fallen) Diag11Shorts(cf, ref want, ref look);   // dev11: -cam shorts|shortsr (fullbody|fullbodyr), no-op otherwise
+#endif
             }
             // P1a: aim point smoothed ~0.07 s (the lateral shift above stays on the 0.14 s position damp only)
             if (hard || ccLook == Vector3.zero) { ccLook = look; ccLookVel = Vector3.zero; }
             else ccLook = Vector3.SmoothDamp(ccLook, look, ref ccLookVel, CC_TURN_SMOOTH, Mathf.Infinity, dt);
             look = ccLook;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (diag11Pin && !fallen && !IsPostPassCam) { look = diag11Look; hard = true; }   // dev11 diag cams: no aim / follow lag, the subject stays centred
+#endif
             Vector3 cur = hard ? want : Vector3.SmoothDamp(cam.transform.position, want, ref ccVel, JtCam211(!SkiFeatureFlags.W1CamFeel ? 0.14f : ReducedMotion ? 0.18f : 0.08f), Mathf.Infinity, dt);   // jumptrick-211; Wave 1 follow 0.08 s (store 0.14 s)
             // keep out of the skier: at least 3.5 m from the body centre
             Vector3 body = skierPos + Vector3.up * 1.0f, off = cur - body;
-            if (off.magnitude < 3.5f) cur = body + (off.sqrMagnitude > 1e-4f ? off.normalized : -cf) * 3.5f;
+            if (off.magnitude < 3.5f && !((napeCamSide != 0 || Diag11CloseCam) && !fallen)) cur = body + (off.sqrMagnitude > 1e-4f ? off.normalized : -cf) * 3.5f;
             cur.y = Mathf.Max(cur.y, WaterY(cur) + 0.6f);
             if (IsPostPassCam) ClampPostPassCam(ref cur, look);
             cam.transform.position = cur;
             cam.transform.rotation = Quaternion.LookRotation(look - cur, Vector3.up);
-            cam.fieldOfView = ccFov + DynamicFovBonus(dt, hard, 5.5f); cam.nearClipPlane = 0.15f;
+            cam.fieldOfView = napeCamSide != 0 && !fallen && !IsPostPassCam ? NAPE_FOV : ccFov + DynamicFovBonus(dt, hard, 5.5f); cam.nearClipPlane = 0.15f;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (!fallen && !IsPostPassCam && shortsCamSide11 != 0) cam.fieldOfView = SHORTS_FOV11;
+            Diag11CamPost(napeCamSide != 0 ? "nape" : shortsCamSide11 != 0 ? "shorts" : "close");
+#endif
         }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // dev11 (Justin PASS captures, Dev/Editor only; Release compiles none of this and Diag11CloseCam is a const false):
+        //  -nearclip <m> | SKIVIEW_NEARCLIP=<m>: override cam.nearClipPlane on the face / close / nape / shorts cams (Nora armslice near-clip proof)
+        //  and log near + camera-to-mixamorig:LeftArm distance and view depth of LeftArm / LeftForeArm / LeftHand every 30 frames.
+        //  -cam shorts|fullbody (front 3/4) / shortsr|fullbodyr (rear 3/4): 2.2 m from mixamorig:Hips, aimed at pelvis / thighs.
+        //  -cam nape|napel: position and aim anchored on mixamorig:Head every frame, no smoothing lag.
+        const float SHORTS_DIST11 = 2.2f, SHORTS_H11 = 0.10f, SHORTS_FOV11 = 42f;
+        int diag11Read, diag11LogN, shortsCamSide11; float diag11Near = -1f; bool diag11Pin; Vector3 diag11Look;
+        Transform diag11Head, diag11Hips, diag11LArm, diag11LFore, diag11LHand; Animator diag11Anim;
+        bool Diag11CloseCam => shortsCamSide11 != 0;
+        void Diag11Read()
+        {
+            if (diag11Read != 0) return; diag11Read = 1;
+            string n = SkiViewArgs.Get("nearclip"); if (string.IsNullOrEmpty(n)) n = System.Environment.GetEnvironmentVariable("SKIVIEW_NEARCLIP");
+            if (!string.IsNullOrEmpty(n) && float.TryParse(n, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) && v >= 0.005f && v <= 1f) diag11Near = v;
+            string c = SkiViewArgs.Get("cam"); c = c == null ? "" : c.Trim().ToLowerInvariant();
+            shortsCamSide11 = c == "shorts" || c == "fullbody" ? 1 : c == "shortsr" || c == "fullbodyr" ? -1 : 0;
+            Debug.Log("[SkiView] diagcam11 cam=" + (c.Length > 0 ? c : "-") + " nearclip_override=" + (diag11Near > 0f ? diag11Near.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) : "off") + " shorts=" + shortsCamSide11);
+        }
+        Transform Diag11Bone(ref Transform t, string name)
+        {
+            var a = rig != null ? rig.animator : null;
+            if (a != diag11Anim) { diag11Anim = a; diag11Head = diag11Hips = diag11LArm = diag11LFore = diag11LHand = null; }   // athlete swap respawns the rig
+            if (t == null && a != null) foreach (var x in a.GetComponentsInChildren<Transform>(true)) if (x.name == name) { t = x; break; }
+            return t;
+        }
+        void Diag11Nape(Vector3 cf, ref Vector3 want, ref Vector3 look)
+        {
+            Diag11Read(); diag11Pin = false;
+            var h = Diag11Bone(ref diag11Head, "mixamorig:Head"); if (h == null) return;
+            Vector3 hp = h.position;
+            want = hp - cf * NAPE_BACK + Vector3.Cross(Vector3.up, cf) * (NAPE_SIDE * napeCamSide) + Vector3.up * (NAPE_H - NAPE_LOOK_H);
+            want.y = Mathf.Max(want.y, WaterY(want) + 0.6f);
+            look = hp - Vector3.up * 0.04f; diag11Look = look; diag11Pin = true;
+        }
+        void Diag11Shorts(Vector3 cf, ref Vector3 want, ref Vector3 look)
+        {
+            Diag11Read(); diag11Pin = false; if (shortsCamSide11 == 0) return;
+            var hips = Diag11Bone(ref diag11Hips, "mixamorig:Hips");
+            Vector3 hp = hips != null ? hips.position : skierPos + Vector3.up * 0.95f;
+            Vector3 right = Vector3.Cross(Vector3.up, cf);
+            Vector3 dir = (cf * shortsCamSide11 + right).normalized;   // +1 front-right 3/4, -1 rear-right 3/4
+            want = hp + dir * SHORTS_DIST11 + Vector3.up * SHORTS_H11;
+            want.y = Mathf.Max(want.y, WaterY(want) + 0.35f);
+            look = hp - Vector3.up * 0.12f; diag11Look = look; diag11Pin = true;   // pelvis / upper thighs
+        }
+        void Diag11CamPost(string shot)
+        {
+            Diag11Read();
+            if (shot == "close") diag11Pin = false;
+            if (diag11Near > 0f) cam.nearClipPlane = diag11Near;
+            if (diag11LogN == 299 || diag11LogN == 1199)   // dev11 lowaa probe: which camera does Camera.main return after LAKE READY, and does it carry URP data?
+            {
+                var m = Camera.main; int tagged = 0; foreach (var c in Camera.allCameras) if (c.CompareTag("MainCamera")) tagged++;
+                Debug.Log("[SkiView] diagcam11 lowaaprobe f=" + Time.frameCount + " Camera.main=" + (m != null ? m.name + " id=" + m.GetInstanceID() + " urp=" + (m.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() != null) + " depth=" + m.depth : "null")
+                    + " gameCam=" + cam.name + " tag=" + cam.tag + " id=" + cam.GetInstanceID() + " urp=" + (cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() != null)
+                    + " aa=" + (cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() is var u && u != null ? u.antialiasing + "/" + u.antialiasingQuality : "na") + " taggedEnabled=" + tagged + " allCameras=" + Camera.allCamerasCount);
+            }
+            if (++diag11LogN % 30 != 0) return;
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            Vector3 cp = cam.transform.position, cfw = cam.transform.forward;
+            var la = Diag11Bone(ref diag11LArm, "mixamorig:LeftArm"); var lf = Diag11Bone(ref diag11LFore, "mixamorig:LeftForeArm"); var lh = Diag11Bone(ref diag11LHand, "mixamorig:LeftHand");
+            string D(Transform t) => t == null ? "na" : Vector3.Distance(cp, t.position).ToString("0.000", ci);
+            string Z(Transform t) => t == null ? "na" : Vector3.Dot(t.position - cp, cfw).ToString("0.000", ci);
+            Debug.Log("[SkiView] diagcam11 shot=" + shot + " f=" + Time.frameCount + " near=" + cam.nearClipPlane.ToString("0.000", ci) + " fov=" + cam.fieldOfView.ToString("0.0", ci)
+                + " camToLeftArm_m=" + D(la) + " depth_LeftArm=" + Z(la) + " depth_LeftForeArm=" + Z(lf) + " depth_LeftHand=" + Z(lh) + " override=" + (diag11Near > 0f ? "on" : "off"));
+        }
+#else
+        const bool Diag11CloseCam = false;
+#endif
         bool fpBareArms207;
         /// <summary>207 (Scott, since Oct 29: board shorts, a vest and gloves only, bare wet skin, no shirt look under the vest).
         /// The baked first-person rig still carried a dark rash-guard sleeve and rolled hem on each upper arm. Re-skin the sleeve

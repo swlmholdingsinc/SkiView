@@ -28,6 +28,12 @@ namespace SkiView.UI
             { "Downloaded lakes play offline.", "Downloaded lakes play offline." },
             { "Controls are always in Pause > Controls.", "Controls are always in Pause > Controls." },
             { "Camera motion too much? Settings > Graphics > Camera motion > Reduced.", "Camera motion too much? Settings > Graphics > Camera motion > Reduced." },
+#if SKIVIEW_TRICK_ONBOARDING
+            { TrickTips.Touch(0), TrickTips.Desktop(0) },
+            { TrickTips.Touch(1), TrickTips.Desktop(1) },
+            { TrickTips.Touch(2), TrickTips.Desktop(2) },
+            { TrickTips.Touch(3), TrickTips.Desktop(3) },
+#endif
         };
 
         void Start()
@@ -105,6 +111,9 @@ namespace SkiView.UI
                     if (bag.Count == 0) for (int i = 0; i < TIPS.GetLength(0); i++) bag.Add(i);
                     int k = bag[Random.Range(0, bag.Count)]; bag.Remove(k);
                     if ((k == 5 || k == 7) && !lc.jump) continue;
+#if SKIVIEW_TRICK_ONBOARDING
+                    if (!TrickTips.Allowed(k, SkiViewUI.TrickTutOn)) continue;   // W3-03: ?tricktut=0 drops the 4 Tricks tips
+#endif
                     tipIdx = k; break;
                 }
                 if (tipIdx >= 0) tip.text = "TIP  ·  " + TIPS[tipIdx, Application.isMobilePlatform ? 0 : 1];

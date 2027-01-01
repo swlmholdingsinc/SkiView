@@ -61,27 +61,184 @@ namespace SkiView
             return -1;
         }
 
-        // Body-key bind (Justin 12:12 AM CT). Display names change across CurrentAthletes vs RosterAthletes; the body does not.
-        // Holly LINNET/README.md: "replaces SkierV5_F_r5c_211's Face125 head". materials.json names no body field (LinnetBodyUnspecifiedInManifest):
-        // LINNET is mapped to the V5_F female in BOTH lineups, and to the roster body id LINNET, and flagged for Holly.
-        // CurrentAthletes: both females (HANNAH BROOKS idx 1, SOFIA LIND idx 3) share SkierV5_F_r5c_211, so both resolve to LINNET until KESTREL has its own body.
-        // RosterAthletes: RosterIds LINNET (idx 1) resolves to LINNET; KESTREL/OSPREY/HARRIER are not in this table (OSPREY keeps 6d2i).
-        // Static table, bind-time only (SetAthlete / crew), no per-frame lookup.
+        // Bind is by athlete NAME (Holly 1:41 AM CT, holly/r12-mh-roster/LEGACY-HEAD-MAP.md), not by the body key.
+        // Both READY heads (LINNET, KESTREL) declare body SkierV5_F_r5c_211: a body-key map cannot tell them apart and must not silently send both people to one head.
+        // REAL table: HANNAH BROOKS -> LINNET (matches Diego's r4a log), SOFIA / SOFIA LIND -> KESTREL. Roster display names LINNET / KESTREL -> the same head.
+        // V5_F is therefore NOT in AthleteOfBody. Unique roster body ids (LINNET, KESTREL, RosterBody_*) stay in that table as a secondary key.
+        // Lineup-order fallback (1st V5_F -> LINNET, 2nd -> KESTREL, 3rd+ -> none) is ONLY for an unknown V5_F display name and is logged PROVISIONAL.
+        // SKIVIEW_MHHEAD_<ATHLETE>=<display> or SKIVIEW_MHHEAD_<DISPLAY_TOKEN>=<ATHLETE> overrides the table (bind-time only).
+        // Holly 1:40: "AthleteKey/HandoffFolder for this slot is n". The slot has been KESTREL since r1 (AthleteKey / HandoffFolder / check_handoff / KillToken); no rename was needed.
+        // Static tables, bind-time only (SetAthlete / crew), no per-frame lookup.
         public const string BodyV5F = "SkierV5_F_r5c_211", BodyV5M = "SkierV5_M_r5b_211";
         public const string BodyV5FRes = "SkierV5/INTERNAL_ONLY_skierBase_F_r5c_v5";
         public const string BodyRosterLinnet = "LINNET", BodyRosterLinnetGo = "RosterBody_LINNET";
-        public const bool LinnetBodyUnspecifiedInManifest = true;   // flag for Holly: add a body field to materials.json
+        public const string BodyRosterKestrel = "KESTREL", BodyRosterKestrelGo = "RosterBody_KESTREL";
+        public const bool LinnetBodyUnspecifiedInManifest = false;   // both READY manifests now carry body (same V5_F key) and top-level _N6Wet: 1
+        public const bool SharedBodyV5F = true;   // flag for Justin / Holly: two heads, one body key; bind is by name
         public const int LineupCurrent = 0, LineupRoster = 1;
         static readonly string[] BodyKey = {
-            "SkierV5_F_r5c_211", "SkierV5/INTERNAL_ONLY_skierBase_F_r5c_v5", "INTERNAL_ONLY_skierBase_F_r5c_v5",
-            "LINNET", "RosterBody_LINNET"
+            "LINNET", "RosterBody_LINNET",
+            "KESTREL", "RosterBody_KESTREL"
         };
-        static readonly byte[] BodyAthlete = { 0, 0, 0, 0, 0 };   // all LINNET (A_LINNET)
+        static readonly byte[] BodyAthlete = { 0, 0, 1, 1 };   // unique roster ids only; V5_F is ambiguous
         public static int AthleteOfBody(string bodyKey)
         {
             if (string.IsNullOrEmpty(bodyKey)) return -1;
             for (int i = 0; i < BodyKey.Length; i++) if (bodyKey == BodyKey[i]) return BodyAthlete[i];
             return -1;
+        }
+        public static bool BodyIsV5F(string bodyKey)
+        {
+            return bodyKey == BodyV5F || bodyKey == BodyV5FRes || bodyKey == "INTERNAL_ONLY_skierBase_F_r5c_v5";
+        }
+        // REAL name table (Holly 1:41 AM CT). Tokens are compared after NormalizeBindName (upper, spaces -> _).
+        public static readonly string[] BindName = { "HANNAH BROOKS", "SOFIA LIND", "SOFIA", "LINNET", "KESTREL" };
+        public static readonly byte[] BindAthlete = { 0, 1, 1, 0, 1 };   // LINNET, KESTREL, KESTREL, LINNET, KESTREL
+        public const string BindEnvPrefix = "SKIVIEW_MHHEAD_";   // not SKIVIEW_MHHEAD / _OFF / _FORCELOD
+        public static string NormalizeBindName(string n)
+        {
+            if (string.IsNullOrEmpty(n)) return "";
+            var c = n.Trim().ToUpperInvariant().ToCharArray();
+            for (int i = 0; i < c.Length; i++) if (c[i] == ' ' || c[i] == '-' || c[i] == '.') c[i] = '_';
+            return new string(c);
+        }
+        public static int AthleteOfDisplay(string display)
+        {
+            if (string.IsNullOrEmpty(display)) return -1;
+            string t = NormalizeBindName(display);
+            for (int i = 0; i < BindName.Length; i++) if (NormalizeBindName(BindName[i]) == t) return BindAthlete[i];
+            return -1;
+        }
+        public static bool SameBindName(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return false;
+            if (NormalizeBindName(a) == NormalizeBindName(b)) return true;
+            int ia = AthleteOfDisplay(a), ib = AthleteOfDisplay(b);
+            return ia >= 0 && ia == ib && AthleteOfKey(a) < 0 && AthleteOfKey(b) < 0;   // aliases of the same person (SOFIA / SOFIA LIND), not LINNET vs HANNAH BROOKS (same head, different people)
+        }
+        /// <summary>CurrentAthletes sexed slots: M F M F. RosterAthletes: F F M M (KESTREL, LINNET, OSPREY, HARRIER).</summary>
+        static readonly bool[] CurrentIsFemale = { false, true, false, true };
+        static readonly bool[] RosterIsFemale = { true, true, false, false };
+        public static int FemaleOrdinal(int lineup, int idx)
+        {
+            var f = lineup == LineupRoster ? RosterIsFemale : CurrentIsFemale;
+            if (idx < 0 || idx >= f.Length || !f[idx]) return -1;
+            int n = 0; for (int i = 0; i < idx; i++) if (f[i]) n++;
+            return n;
+        }
+        public static int FallbackV5F(int ordinal) { return ordinal == 0 ? A_LINNET : (ordinal == 1 ? A_KESTREL : -1); }
+        public static int AthleteOfKey(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return -1;
+            for (int i = 0; i < AthleteCount; i++) if (string.Equals(key, AthleteKey[i], StringComparison.Ordinal)) return i;
+            return -1;
+        }
+        /// <summary>Parse a bind-env spec (glue concatenates SKIVIEW_MHHEAD_&lt;KEY&gt;=&lt;val&gt; pairs with ';'). Returns the head for this display, or -1.
+        /// conflict = two heads named this display, or one env entry names this display and another assigns them a different head. Never silently binds both heads to one athlete.</summary>
+        public static int AthleteOfEnv(string display, string envSpec, out bool conflict)
+        {
+            conflict = false; if (string.IsNullOrEmpty(display) || string.IsNullOrEmpty(envSpec)) return -1;
+            int found = -1;
+            int start = 0;
+            while (start < envSpec.Length)
+            {
+                int sep = envSpec.IndexOf(';', start); if (sep < 0) sep = envSpec.Length;
+                int eq = envSpec.IndexOf('=', start);
+                if (eq > start && eq < sep)
+                {
+                    string lhs = envSpec.Substring(start, eq - start).Trim();
+                    string rhs = envSpec.Substring(eq + 1, sep - eq - 1).Trim();
+                    if (lhs.StartsWith(BindEnvPrefix, StringComparison.Ordinal)) lhs = lhs.Substring(BindEnvPrefix.Length);
+                    int lhsHead = AthleteOfKey(lhs); if (lhsHead < 0) lhsHead = AthleteOfDisplay(lhs);
+                    int rhsHead = AthleteOfKey(rhs); if (rhsHead < 0) { for (int i = 0; i < AthleteCount; i++) if (NormalizeBindName(AthleteKey[i]) == NormalizeBindName(rhs)) { rhsHead = i; break; } }
+                    bool namesUs = SameBindName(rhs, display) || NormalizeBindName(rhs) == NormalizeBindName(display);
+                    bool lhsIsUs = NormalizeBindName(lhs) == NormalizeBindName(display) || SameBindName(lhs, display);
+                    int hit = -1;
+                    if (lhsHead >= 0 && namesUs) hit = lhsHead;                 // SKIVIEW_MHHEAD_LINNET=HANNAH BROOKS
+                    else if (rhsHead >= 0 && lhsIsUs) hit = rhsHead;            // SKIVIEW_MHHEAD_HANNAH_BROOKS=LINNET
+                    if (hit >= 0)
+                    {
+                        if (found >= 0 && found != hit) { conflict = true; return -1; }
+                        found = hit;
+                    }
+                }
+                start = sep + 1;
+            }
+            return found;
+        }
+        /// <summary>Resolve which MH head a lineup slot binds. envSpec may be null. femaleOrdinal &lt; 0 means derive from lineup+idx.
+        /// source is name / env / body / fallback / env-conflict / none. provisional is true only for the lineup-order fallback.</summary>
+        public static int ResolveBind(string display, string body, int lineup, int idx, bool female, string envSpec, int femaleOrdinal, out bool provisional, out string source, out bool conflict)
+        {
+            provisional = false; conflict = false; source = "none";
+            int envA = AthleteOfEnv(display, envSpec, out conflict);
+            if (conflict) { source = "env-conflict"; return -1; }
+            if (envA >= 0) { source = "env"; return envA; }
+            int nameA = AthleteOfDisplay(display);
+            if (nameA >= 0) { source = "name"; return nameA; }
+            int bodyA = AthleteOfBody(body);
+            if (bodyA >= 0) { source = "body"; return bodyA; }
+            if (BodyIsV5F(body) || (female && string.IsNullOrEmpty(body)))
+            {
+                int ord = femaleOrdinal >= 0 ? femaleOrdinal : FemaleOrdinal(lineup, idx);
+                provisional = true; source = "fallback";
+                return FallbackV5F(ord);
+            }
+            return -1;
+        }
+        public static int ResolveBind(string display, string body, int lineup, int idx, bool female, string envSpec, out bool provisional, out string source, out bool conflict)
+        {
+            return ResolveBind(display, body, lineup, idx, female, envSpec, -1, out provisional, out source, out conflict);
+        }
+        /// <summary>The display name a manifest declares this head is for (Holly: a `bind` field, or `athlete` when it is a display name rather than the roster key). Null = no declaration (today's athlete=LINNET/KESTREL is the head id, not a bind).</summary>
+        public static string ManifestDeclaredDisplay(Manifest m)
+        {
+            if (m == null) return null;
+            if (!string.IsNullOrEmpty(m.display_name)) return m.display_name;   // r4: display_name is the athlete match; `athlete` is the folder key
+            if (!string.IsNullOrEmpty(m.bind)) return m.bind;
+            if (!string.IsNullOrEmpty(m.athlete) && AthleteOfKey(m.athlete) < 0) return m.athlete;
+            return null;
+        }
+        /// <summary>True if the manifest's declared bind disagrees with the (display, athlete) we resolved. Table / env wins; the caller logs loudly. Agree (or no declaration) = false.</summary>
+        /// <summary>True if manifest display_name and bind are both set and name different heads / people.</summary>
+        public static bool ManifestDisplayBindConflict(Manifest m)
+        {
+            if (m == null || string.IsNullOrEmpty(m.display_name) || string.IsNullOrEmpty(m.bind)) return false;
+            if (SameBindName(m.display_name, m.bind)) return false;
+            int a = AthleteOfDisplay(m.display_name), b = AthleteOfDisplay(m.bind);
+            return !(a >= 0 && a == b);
+        }
+
+        /// <summary>True if manifest `athlete` is not the folder key it was loaded from (check_handoff:79, ValidateManifest). Caller logs loudly.</summary>
+        public static bool ManifestAthleteFolderMismatch(Manifest m, int athlete)
+        {
+            if (m == null || athlete < 0 || athlete >= AthleteCount) return false;
+            return !string.Equals(m.athlete, HandoffFolder[athlete], StringComparison.Ordinal);
+        }
+
+        public static bool BindManifestDisagree(string display, int athlete, Manifest m, out string detail)
+        {
+            detail = null;
+            if (ManifestDisplayBindConflict(m)) { detail = "manifest display_name='" + m.display_name + "' and bind='" + m.bind + "' disagree (display_name used, table wins)"; return true; }
+            string dec = ManifestDeclaredDisplay(m); if (dec == null) return false;
+            int decHead = AthleteOfKey(dec); if (decHead < 0) decHead = AthleteOfDisplay(dec);
+            if (decHead >= 0 && decHead == athlete && (SameBindName(dec, display) || AthleteOfKey(dec) == athlete)) return false;   // named this head, or named this person who maps to it
+            if (SameBindName(dec, display) && (decHead < 0 || decHead == athlete)) return false;
+            string want = athlete >= 0 && athlete < AthleteCount ? AthleteKey[athlete] : "LEGACY";
+            detail = "manifest bind='" + dec + "' disagrees with " + (display ?? "?") + " -> " + want + " (table wins)";
+            return true;
+        }
+        public static string BindConflictLine(string display, int athlete, string detail)
+        {
+            return "mhheads12 " + (display ?? "?") + " BIND ERROR " + (detail ?? "conflict") + (athlete >= 0 && athlete < AthleteCount ? " (bound " + AthleteKey[athlete] + ")" : "");
+        }
+        public static string EnvConflictLine(string display)
+        {
+            return "mhheads12 " + (display ?? "?") + " BIND ERROR env assigns more than one head to this athlete (no bind; never both heads on one athlete)";
+        }
+        public static string DeclaredN6Line(string key, int declared)
+        {
+            return "mhheads12 " + (key ?? "?") + " declared _N6Wet=" + declared + " (pair-gated on a real wet mask + WET4E behind R12DEFAULTS; not an opt-in)";
         }
         /// <summary>Body id for a lineup slot. Current = V5 sexed body; Roster = RosterIds (KESTREL, LINNET, OSPREY, HARRIER).</summary>
         public static string BodyKeyOfLineup(int lineup, int idx, bool female)
@@ -96,9 +253,16 @@ namespace SkiView
         /// <summary>Stable bind log (one line per athlete at bind, never silent). reason is "not in map" when the body is unmapped.</summary>
         public static string BindLogLine(string displayName, string bodyKey, int athlete, byte reason)
         {
+            return BindLogLine(displayName, bodyKey, athlete, reason, false, null);
+        }
+        public static string BindLogLine(string displayName, string bodyKey, int athlete, byte reason, bool provisional, string source)
+        {
             string dest = (athlete >= 0 && athlete < AthleteCount && reason == OK) ? AthleteKey[athlete] : "LEGACY";
-            string why = athlete < 0 ? "not in map" : ReasonName[reason];
-            return "mhheads12 " + (displayName ?? "?") + " body=" + (bodyKey ?? "") + " -> " + dest + " reason=" + why;
+            string why = athlete < 0 ? (source == "env-conflict" ? "env-conflict" : "not in map") : ReasonName[reason];
+            string line = "mhheads12 " + (displayName ?? "?") + " body=" + (bodyKey ?? "") + " -> " + dest + " reason=" + why;
+            if (!string.IsNullOrEmpty(source) && source != "none") line += " source=" + source;
+            if (provisional) line += " PROVISIONAL (V5_F lineup-order fallback, flagged for Justin / Holly)";
+            return line;
         }
         /// <summary>One-time forced-shot log (Mateo 12:13). Greppable; req != eff is INVALID. shot is face or chase.</summary>
         public static string ForceLodLogLine(string athlete, string shot, string tier, int req, int eff, int maxLod)
@@ -298,7 +462,7 @@ namespace SkiView
         [Serializable] public sealed class Tex { public string prop; public string path; }
         [Serializable] public sealed class Num { public string prop; public float value; }
         [Serializable] public sealed class Vec { public string prop; public float x, y, z, w; }
-        [Serializable] public sealed class Render { public string surface; public int queue; public string[] keywords_on; public string[] keywords_off; }   // Holly r3 "render_state" (documentation block, mirrors SkiMhLook12.Post): surface text ("Transparent" / "Opaque alpha-test ..."), queue, keywords_on / keywords_off; queue 0 = not declared (summary prints "none"); other keys (blend, zwrite, src ...) ignored by JsonUtility
+        [Serializable] public sealed class Render { public string surface; public int queue; public string[] keywords_on; public string[] keywords_off; public string alpha_to_mask; }   // Holly r3 render_state. alpha_to_mask is informational only (Hair A2C request, desktop only); r4d does not set _AlphaToMask / alpha-to-coverage
         [Serializable] public sealed class Role { public string role; public string[] materials; public string shader; public string proto; public Tex[] textures; public Tex[] textures_1k; public Num[] floats; public Vec[] vectors; public Render render_state; }   // r4c: optional per-role render state (Holly r3 key "render_state"). Absent = null / queue 0 = "not declared"; JsonUtility ignores unknown keys
         [Serializable] public sealed class Manifest
         {
@@ -306,6 +470,11 @@ namespace SkiView
             public int[] lod_tris; public int[] neck_ring_distinct; public int[] neck_ring_ids0, neck_ring_ids1, neck_ring_ids2; public Role[] roles;
             public bool legacy_ponytail125;   // LINNET r2: false — ponytail is cards inside MH_*_Hair_LOD0/1/2; Mh12CollectHide still turns ponytail125 off
             public string ponytail;
+            public string body;             // documentation; LINNET and KESTREL both declare SkierV5_F_r5c_211 — not a unique bind key
+            public int _N6Wet;              // documentation (Holly top-level _N6Wet: 1). NEVER an opt-in: _N6 still runs only via Mh12PairOn.
+            public string mask_ms_R;        // documentation only
+            public string bind;             // optional (Holly: next drop). Display name this head is for. Wins over the table only when they agree; a disagreement is logged and the table wins.
+            public string display_name;     // Holly LINNET r4: lineup display name ("HANNAH BROOKS"). Used for athlete matching. `athlete` stays the head / folder key.
         }
 
         /// <summary>A material name that must never be registered for a new head: empty, Face125, the OSPREY / body / legacy-hair names the tier applier and
@@ -328,11 +497,18 @@ namespace SkiView
         public static bool PropHeld(string prop) { if (prop == null) return true; for (int i = 0; i < HeldProps.Length; i++) if (prop == HeldProps[i]) return true; return false; }
 
         /// <summary>Static manifest check (boot / rebuild only; may allocate the detail string). OK or the first failing reason.</summary>
+        public static bool ManifestAthleteOk(Manifest m, int athlete)
+        {
+            if (m == null || athlete < 0 || athlete >= AthleteCount) return false;
+            if (string.Equals(m.athlete, AthleteKey[athlete], StringComparison.Ordinal)) return true;
+            return AthleteOfDisplay(m.athlete) == athlete;   // next drop may put the display name in `athlete`
+        }
+
         public static byte ValidateManifest(Manifest m, int athlete, int platform, out string detail)
         {
             detail = null;
             if (m == null) { detail = "no materials.json"; return ManifestMissing; }
-            if (athlete < 0 || athlete >= AthleteCount || !string.Equals(m.athlete, AthleteKey[athlete], StringComparison.Ordinal)) { detail = "athlete '" + m.athlete + "'"; return ManifestMissing; }
+            if (athlete < 0 || athlete >= AthleteCount || !ManifestAthleteOk(m, athlete)) { detail = "athlete '" + m.athlete + "'"; return ManifestMissing; }
             if (string.IsNullOrEmpty(m.prefab)) { detail = "prefab"; return PrefabMissing; }
             if (!NameMatchesPrefab(athlete, m.prefab, false)) { detail = "prefab '" + m.prefab + "' (want " + PrefabHead(athlete) + ")"; return NameInvalid; }
             if (!string.IsNullOrEmpty(m.hair_prefab) && !NameMatchesPrefab(athlete, m.hair_prefab, true)) { detail = "hair_prefab '" + m.hair_prefab + "' (want " + PrefabHair(athlete) + ")"; return NameInvalid; }
@@ -479,6 +655,13 @@ namespace SkiView
         public static int FadeWanted(int platform, int preset) { return platform < Android || platform > WebGL || preset < Low || preset > High ? FadeNone : FadeWant[platform * 3 + preset]; }
         public static int FadeModeOf(int platform, int preset) { return LodCrossFadeSupported ? FadeWanted(platform, preset) : FadeNone; }
 
+        // Phone-L LOD1->LOD2 cross-fade, gated per shader (Thu Dec 10 2026). The MH head and hair renderers share the skier ROOT LODGroup with the
+        // body, so fadeMode is one setting for all of them. CrossFade is used only when EVERY shader on those renderers declares LOD_FADE_CROSSFADE
+        // (keywordSpace, read once at bind / rebuild and cached). A renderer whose shader lacks the variant ignores unity_LODFade and draws both
+        // LODs fully during the transition (z-fight), so one missing shader keeps the whole group at None. Holly's shaders are not edited.
+        /// <summary>Pure decision: wanted mode for the tier, only if the URP cross-fade is on and every bound shader declares the keyword.</summary>
+        public static int FadeModeForShaders(int platform, int preset, bool allDeclare) { return UrpMobileLodCrossFadeEnabled && allDeclare ? FadeWanted(platform, preset) : FadeNone; }
+
         public const int Cam_Other = 0, Cam_CloseChase = 1, Cam_CloseChaseHero = 2, Cam_Face = 3;
         /// <summary>Close-chase ForceLOD level per tier. Justin 12:07 AM CT interim: Phone-M and Phone-L = 1 until a device measures LOD0; every other cell stays 0. Face cam is fixed at 0 and is not in this table.
         /// If Mateo's Phone-M/L close-chase frame time is over budget, flip the Phone-M/L cells to 1 (or set SKIVIEW_MHLOD_CHASE / mhlod_chase);
@@ -603,9 +786,9 @@ namespace SkiView
         }
         // ---- r4c (Justin 12:53 AM CT, parent 12:56): loud manifest failure + one boot summary per head. NO material / opacity / keyword / sorting fix lives here. ----
         /// <summary>A handoff Holly DELIVERED (check_handoff READY) for this athlete. A missing / invalid / half-bound manifest for one of these is a MANIFEST ERROR and a
-        /// visible legacy fallback; an athlete with no handoff (crew, KESTREL, HARRIER today) gets one quiet line. Flip a cell when a handoff lands (one-line change).
+        /// visible legacy fallback; an athlete with no handoff (HARRIER, crew today) gets one quiet line. Flip a cell when a handoff lands (one-line change).
         /// A materials.json that exists on disk counts as delivered even if this cell says false.</summary>
-        public static readonly bool[] HandoffReady = { true /* LINNET r2, materials.json md5 20921fdb */, false, false, false, false };
+        public static readonly bool[] HandoffReady = { true /* LINNET, READY */, true /* KESTREL, READY 1:30 AM CST */, false, false, false };
         public static bool IsReady(int a, bool manifestFileExists) { return manifestFileExists || (a >= 0 && a < AthleteCount && HandoffReady[a]); }
         public static string ErrorLine(string key, string what, string detail)
         {
@@ -674,9 +857,43 @@ namespace SkiView
         public static string SummaryRole(string role, string mat, int texBound, int texDeclared, string shader, int surface, int queue, bool[] on, Render d)
         {
             string decl = d == null || d.queue <= 0 ? "none" : (RenderMismatch(d, surface, queue, on) ? "MISMATCH(want " + (d.surface ?? "?") + " q=" + d.queue + ")" : "match");
-            return role + "=" + mat + " tex=" + texBound + "/" + texDeclared + " shader=" + (shader ?? "?") + " surf=" + (surface < 0 ? "-" : surface.ToString()) + " q=" + queue + " kw=" + KeywordFlags(on) + " decl=" + decl;
+            string line = role + "=" + mat + " tex=" + texBound + "/" + texDeclared + " shader=" + (shader ?? "?") + " surf=" + (surface < 0 ? "-" : surface.ToString()) + " q=" + queue + " kw=" + KeywordFlags(on) + " decl=" + decl;
+            if (d != null && !string.IsNullOrEmpty(d.alpha_to_mask)) line += " a2c=" + d.alpha_to_mask;   // informational only; never applied
+            return line;
         }
         /// <summary>One boot summary line per head: mhheads12 LINNET summary roles=8/8 <entries joined by " | ">.</summary>
         public static string SummaryLine(string key, int rolesBound, int rolesDeclared, string joined) { return "mhheads12 " + key + " summary roles=" + rolesBound + "/" + rolesDeclared + " " + joined; }
+
+        public const string UseEyeTexProp = "_UseEyeTex";
+        /// <summary>r4c mhtex layer (Diego r12r4c pixels): one line per missing required slot, greppable. Counts toward NOT READY. Does not drop the head.</summary>
+        public static string TexMissingLine(string role, string prop) { return "mhtex MISSING " + (role ?? "?") + "." + (prop ?? "?"); }
+        public static string TexSummaryLine(string key, int missing, int checkedN)
+        {
+            return "mhtex " + (key ?? "?") + " missing=" + missing + "/" + checkedN + (missing == 0 ? " OK" : " NOT READY");
+        }
+        /// <summary>True when the Eye material will sample _EyeTex (shader: if (_UseEyeTex &gt; 0.5)). A bound atlas with the flag off draws the grey procedural iris (EyeParams _IrisColor 0.87).</summary>
+        public static bool UseEyeTexOn(float useEyeTex) { return useEyeTex > 0.5f; }
+        /// <summary>Walk one live material: append TexMissingLine entries for each declared texture that is unbound, and for Eye._UseEyeTex when the flag is off. missing / checked incremented. No allocation besides the list the caller owns (bind-time).</summary>
+        public static void CheckLiveMat(string role, string[] texProps, int texN, bool[] texPresent, bool isEye, bool hasUseEyeProp, float useEyeTex, string[] outLines, ref int outN, ref int missing, ref int checkedN)
+        {
+            if (texProps != null) for (int i = 0; i < texN && i < texProps.Length; i++)
+            {
+                if (string.IsNullOrEmpty(texProps[i])) continue;
+                checkedN++;
+                if (texPresent == null || i >= texPresent.Length || !texPresent[i])
+                {
+                    missing++; if (outLines != null && outN < outLines.Length) outLines[outN++] = TexMissingLine(role, texProps[i]);
+                }
+            }
+            if (isEye)
+            {
+                checkedN++;
+                if (!hasUseEyeProp || !UseEyeTexOn(useEyeTex))
+                {
+                    missing++; if (outLines != null && outN < outLines.Length) outLines[outN++] = TexMissingLine(role, UseEyeTexProp);
+                }
+            }
+        }
+
     }
 }

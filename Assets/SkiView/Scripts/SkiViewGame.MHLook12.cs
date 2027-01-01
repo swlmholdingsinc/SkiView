@@ -76,6 +76,9 @@ namespace SkiView
                         {
                             c = new Material(m) { name = m.name };                                  // name kept: WetnessDriver.BodyM matches the exact runtime name
                             if (c.HasProperty("_MetallicGlossMap")) c.SetTexture("_MetallicGlossMap", mh12WetMask);   // MaskMS with the painted R wet film
+                            // r3.1: the inherited V5 body has _CavityFromR 1 (cavAO pack: R = cavity). WET12 and OSPREY6d2n are _N6 layout (R = wet film, B = cavity).
+                            // On the live shader this property does not exist (HasProperty false, no-op; cavity is _N6CavSel = B after Skin6nOptIn). If an older shader still has it, 0 turns the R-cavity term off (occlusion 1), it does not read B.
+                            if (c.HasProperty("_CavityFromR") && SkiMhWet12Core.MaskNameIsN6Layout(mh12WetMask != null ? mh12WetMask.name : null)) c.SetFloat("_CavityFromR", 0f);
                             Skin6nOptIn(c, false);
                             if (c.HasProperty("_Wetness")) c.SetFloat("_Wetness", 0f);
                             mh12BodyClone[m] = c;

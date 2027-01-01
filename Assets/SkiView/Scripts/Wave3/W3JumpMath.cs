@@ -64,7 +64,11 @@ namespace SkiView.Wave3
         public const float FlightVHalfDeg = 15f;       // [DESIGN TARGET] K5 V 30-40 deg total; Lance lambda ~30 deg (live: 7 deg)
         public const float FlightCrouchLip = 0.93f;    // [MAIN-ONLY LIVE main Jump.cs:414] flight start (store flight crouch = PoseTbl FlightPose, Jump.cs:716-717)
         public const float FlightCrouchBird = 0.90f;   // spec 3.3 "hold jumpCrouch high (0.90-0.93) through K4-K5" (live: 0.74)
-        public const float K7ContactCrouch = 0.86f;    // spec 3.2 "at jT = 0 start from 0.86 (nearly straight, K7), not pre-crouched"
+        /// <summary>JUMP-V12 K7 conversion fix (Raymond v1.2, Diego Q5): spec 3.2 "0.86 (nearly straight)" is a crouch, and crouch 0.86 is a 118.6 deg
+        /// knee, not nearly straight. The contact value is now stated as a knee and converted like SkierPoses.CrouchForKnee (same formula; this
+        /// asmdef cannot reference SkierPoses). Degrees stay PLACEHOLDER (no K7/K8/K9 footage).</summary>
+        public const float K7ContactKneeDeg = 118.63f;   // [PLACEHOLDER] = old crouch 0.86
+        public static readonly float K7ContactCrouch = Mathf.Sin(Mathf.Clamp(K7ContactKneeDeg, 70f, 175f) * 0.5f * Mathf.Deg2Rad);   // = SkierPoses.CrouchForKnee(118.63) = 0.86000
 
         /// <summary>Flight crouch: K4 lip 0.93 -> K5 bird 0.90 with posture jPost, then K6 descent opens to the K7 contact value
         /// (land 0..1 = live Jump.cs:413 descent weight). No pre-crouch before touchdown (spec K6).</summary>

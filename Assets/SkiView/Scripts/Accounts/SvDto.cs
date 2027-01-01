@@ -33,14 +33,19 @@ namespace SkiView.Accounts
     [Serializable] public class SvSubmitReq { public string ticket; public SvResult result; public string log; public SvFlags flags; public string seed; public SvIntegrityBody integrity; }
     [Serializable] public class SvSubmitResp { public string verdict; public string reason; public string display; public bool newBest; public int rank; public string review; public string integrity; public string integrityReason; }
 
-    [Serializable] public class SvLbRow { public int rank; public string handle; public string display; public string lake; public long achievedAt; public string review; public bool me; }
+    [Serializable] public class SvLbRow { public int rank; public string handle; public string display; public string lake; public long achievedAt; public string review; public bool me;
+        // SKIVIEW_LB_LEGAL v2: opaque server player id (Report / Block target it, never the name); vf = operator verified this name. Response-only fields, never sent; inert with the flag off.
+        public string pid; public bool vf;
+    }
     [Serializable] public class SvLbResp { public string @event; public SvLbRow[] rows; public SvLbRow me; public long generatedAt; }
 
     [Serializable] public class SvIntegrityChallenge { public string challenge; public int expiresIn; }
     [Serializable] public class SvIntegrityAttestReq { public string keyId; public string attestation; public string challenge; }
     [Serializable] public class SvIntegrityBody { public string typ; public string keyId; public string attestation; public string assertion; public string challenge; public string token; public string nonce; }
+#if SKIVIEW_PRIZE
     [Serializable] public class SvClaimReq { public string ticket; public SvIntegrityBody integrity; }
     [Serializable] public class SvClaimResp { public string claim; public string status; public string replay; public string display; public string review; public string error; }
+#endif
 
     /// <summary>sol-211: POST /report body (privacy-209 report.js). Guests allowed (no auth).</summary>
     [Serializable] public class SvReportReq { public string @event; public string handle; public string reason; public string comment; }

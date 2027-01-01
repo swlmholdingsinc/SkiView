@@ -100,6 +100,16 @@ Material:
     - _N6WetViewUp: 8
     - _PoreScale: 180
     - _PoreStrength: 0.22
+    - _R1BandWet: 0.75
+    - _R1BodyWetScale: 0.15
+    - _R1MicroScale: 620
+    - _R1MicroStr: 0.1
+    - _R1On: 0
+    - _R1RoughDry: 0.56
+    - _R1SpecGain: 0.7
+    - _R1TermGain: 0.22
+    - _R1WetFadeM: 0.3
+    - _R1WetTopM: 0.42
     - _SSSStrength: 1
     - _Smoothness: 0.45
     - _Thickness: 0.2
@@ -114,5 +124,6 @@ Material:
     - _N6ScatterTint: {r: 1, g: 0.45, b: 0.31999996, a: 1}
     - _N6ThickSel: {r: 0, g: 1, b: 0, a: 0}
     - _N6WetSel: {r: 0, g: 0, b: 0, a: 1}
+    - _R1Wrap: {r: 0, g: 0.14, b: 0.22, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

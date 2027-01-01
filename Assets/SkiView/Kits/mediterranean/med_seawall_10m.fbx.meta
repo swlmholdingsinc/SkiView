@@ -3,7 +3,17 @@ guid: cb534df3f20350e878dcb88ef2eb6da5
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_seawall_10m_stone
+    second: {fileID: 2100000, guid: abefe1fb274ff154db49c0985a355814, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_med_seawall_10m_trim
+    second: {fileID: 2100000, guid: 2a65f844f972f68439666bdc314e2b1f, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

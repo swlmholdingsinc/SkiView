@@ -1,0 +1,4 @@
+# SKI VIEW accounts API base URL: https, no trailing slash, one line.
+# PLACEHOLDER. Scott/Spencer must name the production hostname (Spencer section 3.7 item 2) before the leaderboard flag ships.
+# While this is the placeholder the game makes no account request at all.
+https://skiview-accounts.invalid

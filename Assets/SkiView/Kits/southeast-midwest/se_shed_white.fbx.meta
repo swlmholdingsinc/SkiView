@@ -3,7 +3,17 @@ guid: 833bd5ac535e352be9181c765b3514c1
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_shed_white_glass
+    second: {fileID: 2100000, guid: 97b3c17c44d26164b830ea0bbfd11ecd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_se_shed_white_siding
+    second: {fileID: 2100000, guid: d82986eda4414db40b48b374b634770a, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

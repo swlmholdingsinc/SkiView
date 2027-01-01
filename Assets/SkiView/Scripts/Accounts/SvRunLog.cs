@@ -51,7 +51,7 @@ namespace SkiView.Accounts
             b.Add(0x02); U16(Tick & 0xFFFF); b.Add(code); U16((short)Math.Max(short.MinValue, Math.Min(short.MaxValue, arg)));
         }
 
-        /// <summary>r6b22: record the server-issued 16-byte run seed (32 hex chars) so a prize replay can bind the log to its ticket.</summary>
+        /// <summary>r6b22: record the server-issued 16-byte run seed (32 hex chars) so a server replay can bind the log to its ticket.</summary>
         public void WriteSeed(string hex)
         {
             if (string.IsNullOrEmpty(hex) || hex.Length != 32) return;

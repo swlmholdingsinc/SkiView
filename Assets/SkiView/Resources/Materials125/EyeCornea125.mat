@@ -42,8 +42,12 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _CorneaEnvIn: 0
+    - _EyeTexDecode: 0
+    - _IrisHard: 0
     - _IrisRadius: 0.27
     - _IrisUVScale: 1.38
+    - _LimbalDark: 0.55
     - _LimbalWidth: 0.03
     - _Parallax: 0.045
     - _PupilRadius: 0.09

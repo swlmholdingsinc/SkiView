@@ -3,7 +3,27 @@ guid: d359948e734cdfb55bb6bac253884c45
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_brick_ranch_glass
+    second: {fileID: 2100000, guid: 07e75fc27315ebb448626986fe7c54b5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_brick_ranch_roofshingle
+    second: {fileID: 2100000, guid: eaa5825da80324b46b8228443e6e8a2b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_brick_ranch_stone
+    second: {fileID: 2100000, guid: 848bc415330eba2469be7bc9bce7f74e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: kit_gulf_brick_ranch_trim
+    second: {fileID: 2100000, guid: 6b2b8f3f411b9974f89a8f31ee7d01ef, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

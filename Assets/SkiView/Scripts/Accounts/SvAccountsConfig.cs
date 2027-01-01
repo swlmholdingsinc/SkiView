@@ -6,12 +6,20 @@ namespace SkiView.Accounts
     public static class SvAccountsConfig
     {
         /// <summary>Dev backend (Cloudflare Worker skiview-accounts-dev). Swap for the production URL before any public build.</summary>
+#if SKIVIEW_LB_LEGAL   // SKIVIEW_LB_LEGAL hook: base URL comes from Resources/SvAccountsHost.txt; no dev host in the code
+        public static string ApiBase => SvLbHost.ApiBase;
+#else
         public const string ApiBase = "https://skiview-accounts-dev.scott-d74.workers.dev";
+#endif
         /// <summary>Custom URL scheme the backend redirects to after a browser sign-in (iOS ASWebAuthenticationSession, Android deep link).</summary>
         public const string AppScheme = "com.swlm.cutline";
         /// <summary>sol-211: web account-deletion page (Google Play), served by the accounts Worker since Nov 13, 2026. Derived from
         /// ApiBase so it moves to the production host with it.</summary>
+#if SKIVIEW_LB_LEGAL   // SKIVIEW_LB_LEGAL v2: ApiBase is read from config when the flag is on, so this cannot be a const
+        public static string AccountDeleteUrl => ApiBase + "/account/delete";
+#else
         public const string AccountDeleteUrl = ApiBase + "/account/delete";
+#endif
         /// <summary>sol-211 compliance: leaderboard report endpoint (privacy-209 report.js contract). Used only when ReportServerLive is true.</summary>
         public const string ReportPath = "/report";
         public static string ReportUrl => ApiBase + ReportPath;
@@ -23,8 +31,11 @@ namespace SkiView.Accounts
         public const string PrivacyContactEmail = "Scott@SWLMHoldingsInc.com";
         /// <summary>Master switch for the sign-in screen, leaderboards and score submission.</summary>
         public const bool Enabled = true;
-        /// <summary>r6b22: the $2,500 / free-ski prize stays off until counsel clears it. Claims are never auto-approved.</summary>
+#if SKIVIEW_PRIZE
+        /// <summary>r6b22: the $2,500 / free-ski prize stays off until counsel clears it. Claims are never auto-approved.
+        /// Dec 10 ruling: compiled out of every build that does not define SKIVIEW_PRIZE (the Play build never does).</summary>
         public const bool PrizeEnabled = false;
+#endif
         public const int RequestTimeoutS = 15;
 
         public static string Platform

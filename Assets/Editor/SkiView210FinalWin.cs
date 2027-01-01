@@ -212,7 +212,11 @@ public static class SkiView210FinalWin
             var sb = new System.Text.StringBuilder();
             void L(string s) { sb.AppendLine(s); Debug.Log("[Verify210] " + s); File.WriteAllText(logp, sb.ToString()); }
 
+#if SKIVIEW_PRIZE
             L("PrizeEnabled=" + SkiView.Accounts.SvAccountsConfig.PrizeEnabled);
+#else
+            L("PrizeEnabled=compiled-out (SKIVIEW_PRIZE undefined)");
+#endif
             L("CamCycle[0]=" + SkiView.SkiViewGame.CamCycle[0] + " defaultClamp=" + SkiView.SkiViewGame.ClampPlayerCam(0));
             L("CloseChase is default=" + (SkiView.SkiViewGame.CamCycle[0] == SkiView.SkiViewGame.CamMode.CloseChase));
 

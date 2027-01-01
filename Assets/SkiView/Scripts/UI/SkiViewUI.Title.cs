@@ -105,7 +105,11 @@ namespace SkiView.UI
             var beatBtn = title.Q<Button>("sec-beat");
             if (beatBtn != null)
             {
+#if SKIVIEW_PRIZE
                 beatBtn.text = SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? "CHALLENGE · WIN A SKI" : "CHALLENGE";
+#else
+                beatBtn.text = "CHALLENGE";
+#endif
                 beatBtn.RemoveFromClassList("sv-btn--disabled");
                 beatBtn.SetEnabled(true);
                 beatBtn.clicked += () => { titleReturn = true; OpenChallengeModal(); };
@@ -139,6 +143,9 @@ namespace SkiView.UI
             skierTitleBtn.style.paddingLeft = 14; skierTitleBtn.style.paddingRight = 14;
             title.Add(skierTitleBtn);
             BuildTitleRoster();
+#if SKIVIEW_HUD_V2
+            BuildTitleV2(tr);   // title v2 (SkiViewUI.HudV2.cs): rail + bar from the same buttons
+#endif
             if (!SkipTitle() && !skipTitleOnce) root.schedule.Execute(OpenTitle).StartingIn(50);
             skipTitleOnce = false;
             string titleCap = SkiViewArgs.Get("titlecap");
