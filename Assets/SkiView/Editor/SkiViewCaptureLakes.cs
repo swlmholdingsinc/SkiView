@@ -691,7 +691,7 @@ public static partial class SkiViewCapture
         Vector3 start = p;
         for (int i = 0; i < 18; i++)
         {
-            if (!Physics.CheckSphere(p, 0.7f, ~0, QueryTriggerInteraction.Ignore)) break;
+            if (!Physics.CheckSphere(p, 0.7f, ~0, QueryTriggerInteraction.Ignore) && !CamInsideShoreSolid(p)) break;
             Vector3 step = aim - p; step.y = 0f;
             if (step.sqrMagnitude < 0.01f) break;
             p += step.normalized * 2.4f;
@@ -700,5 +700,24 @@ public static partial class SkiViewCapture
         if ((p - start).sqrMagnitude > 0.01f)
             Debug.Log($"[SkiView] shore cam moved {Vector3.Distance(start, p):0.0} m out of geometry");
         return p;
+    }
+
+    static bool CamInsideShoreSolid(Vector3 p)
+    {
+        var rends = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+        for (int i = 0; i < rends.Length; i++)
+        {
+            var r = rends[i];
+            if (r == null || !r.enabled || r is ParticleSystemRenderer || r is SkinnedMeshRenderer) continue;
+            string n = r.name;
+            if (n.IndexOf("Water", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            if (n.IndexOf("Terrain", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            Bounds b = r.bounds;
+            if (b.size.x > 60f && b.size.z > 60f) continue;
+            if (b.size.y < 1.2f) continue;
+            b.Expand(0.45f);
+            if (b.Contains(p)) return true;
+        }
+        return false;
     }
 }

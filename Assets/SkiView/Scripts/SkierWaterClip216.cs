@@ -1,0 +1,86 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SkiView
+{
+    /// <summary>
+    /// During the deep-water sit, the end-of-pass sink, and the vest float, URP Lit gear draws over the lake
+    /// and the skier reads as sitting on the surface. Swap those gear materials onto a waterline clip shader
+    /// while the cover is active, then put the original materials back.
+    /// </summary>
+    public static class SkierWaterClip216
+    {
+        static readonly Dictionary<Renderer, Material[]> saved = new Dictionary<Renderer, Material[]>();
+        static Shader clipShader;
+        static bool on;
+
+        public static void Sync(Transform skier, bool wantOn)
+        {
+            Shader.SetGlobalFloat("_SVWaterClipY", 0.015f);
+            if (skier == null) return;
+            if (wantOn == on && (!wantOn || saved.Count > 0)) return;
+            if (!wantOn) { Restore(); return; }
+            if (clipShader == null) clipShader = Shader.Find("SkiView/SkierWaterClipLit");
+            if (clipShader == null)
+            {
+                var proto = Resources.Load<Material>("SkierWaterClipLit");
+                if (proto != null) clipShader = proto.shader;
+            }
+            if (clipShader == null)
+            {
+                Debug.LogWarning("[SkiView] waterclip shader SkiView/SkierWaterClipLit missing");
+                return;
+            }
+            var rends = skier.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rends.Length; i++)
+            {
+                var r = rends[i];
+                if (r == null || r is ParticleSystemRenderer) continue;
+                string n = r.name;
+                if (n.IndexOf("Ski", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (n.IndexOf("Spray", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (n.IndexOf("Rope", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                var src = r.sharedMaterials;
+                bool any = false;
+                for (int m = 0; m < src.Length; m++)
+                {
+                    if (src[m] == null || src[m].shader == null) continue;
+                    string sn = src[m].shader.name;
+                    if (sn == "Universal Render Pipeline/Lit" || sn == "Universal Render Pipeline/Simple Lit") any = true;
+                }
+                if (!any) continue;
+                saved[r] = src;
+                var dst = new Material[src.Length];
+                for (int m = 0; m < src.Length; m++)
+                {
+                    var s = src[m];
+                    if (s == null || s.shader == null || (s.shader.name != "Universal Render Pipeline/Lit" && s.shader.name != "Universal Render Pipeline/Simple Lit"))
+                    {
+                        dst[m] = s;
+                        continue;
+                    }
+                    var c = new Material(clipShader) { name = s.name + " (waterclip)", hideFlags = HideFlags.HideAndDontSave };
+                    if (s.HasProperty("_BaseMap") && c.HasProperty("_BaseMap")) c.SetTexture("_BaseMap", s.GetTexture("_BaseMap"));
+                    else if (s.HasProperty("_MainTex") && c.HasProperty("_BaseMap")) c.SetTexture("_BaseMap", s.GetTexture("_MainTex"));
+                    if (s.HasProperty("_BaseColor") && c.HasProperty("_BaseColor")) c.SetColor("_BaseColor", s.GetColor("_BaseColor"));
+                    else if (s.HasProperty("_Color") && c.HasProperty("_BaseColor")) c.SetColor("_BaseColor", s.GetColor("_Color"));
+                    if (s.HasProperty("_BumpMap") && c.HasProperty("_BumpMap")) c.SetTexture("_BumpMap", s.GetTexture("_BumpMap"));
+                    if (s.HasProperty("_Smoothness") && c.HasProperty("_Smoothness")) c.SetFloat("_Smoothness", s.GetFloat("_Smoothness"));
+                    dst[m] = c;
+                }
+                r.sharedMaterials = dst;
+            }
+            on = true;
+        }
+
+        static void Restore()
+        {
+            foreach (var kv in saved)
+            {
+                if (kv.Key != null) kv.Key.sharedMaterials = kv.Value;
+            }
+            saved.Clear();
+            on = false;
+        }
+    }
+}

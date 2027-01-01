@@ -15,6 +15,8 @@
 #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
 
 #include "SkiView/Gear125Wet.hlsl"   // SWLM-original wet/dry math (G125ApplyWet), moved out in v1.3
+float4 _SVSkierCover;
+float _SVWaterClipY;
 
 void G125WetLitFragment(
     Varyings input
@@ -37,6 +39,7 @@ void G125WetLitFragment(
     ApplyPerPixelDisplacement(viewDirTS, input.uv);
 #endif
 
+    if (_SVSkierCover.w > 0.05 && input.positionWS.y < 0.02) discard;
     SurfaceData surfaceData;
     InitializeStandardLitSurfaceData(input.uv, surfaceData);
     UNITY_BRANCH                                   // = [branch]; uniform per draw (material CBUFFER), no divergence

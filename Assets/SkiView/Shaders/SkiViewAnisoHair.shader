@@ -71,6 +71,8 @@ Shader "SkiView/AnisoHair"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
+            float4 _SVSkierCover;
+            float _SVWaterClipY;
 
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST; float4 _BaseColor; float _Shift, _Shift2, _SpecExp1, _SpecExp2, _SpecIntensity, _Wetness, _AlphaClip, _Cutoff; float _UseVertexColor, _AmbFloor, _AlphaToMask, _StrandAlongV, _HairWetDarken, _HairWetSpecExpGain, _PonySway, _PonyWeightSrc;
@@ -98,6 +100,7 @@ Shader "SkiView/AnisoHair"
                 #ifdef LOD_FADE_CROSSFADE
                 LODFadeCrossFade(i.cs);   // first: dither out before any clip/lighting work
                 #endif
+                if (_SVSkierCover.w > 0.05 && i.ws.y < 0.02) discard;
                 float4 albedoTex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 float outA = 1.0;
                 if (_AlphaToMask > 0.5) { float aw = max(fwidth(albedoTex.a), 1e-4); outA = saturate((albedoTex.a - _Cutoff) / aw + 0.5); clip(albedoTex.a - 0.02); }   // 6d2n A2C: sharpened coverage (MSAA targets only)

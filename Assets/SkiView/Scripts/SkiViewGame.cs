@@ -1094,7 +1094,7 @@ namespace SkiView
                     float edge = Mathf.Clamp01(Vector3.Angle(su, Vector3.up) / 55f); SprayEdge = edge;
                     spray.turnBoost = rig != null ? 1f + 1.6f * rig.TurnW : 1f;
                     spray.passLook125 = mode == Mode.Pass && !jumpMode && !trickMode;   // COLIN-TW1: sheet apex cap for the slalom pass only
-                    spray.Drive(skierVel.magnitude, edge, Mathf.Clamp01(Mathf.Abs(sim.omega) / 1.6f), away, face, sdt, mode != Mode.Fallen && WaterDepth < 0.4f && (!trickMode || !TrickAirborne));
+                    spray.Drive(skierVel.magnitude, edge, Mathf.Clamp01(Mathf.Abs(sim.omega) / 1.6f), away, face, sdt, mode != Mode.Fallen && !WaterPose && WaterDepth < 0.4f && (!trickMode || !TrickAirborne));
                     // #125 TURNWALL: the buoy-turn spray wall, timed on the ball (rig.ballTau) at every ball of every rope (Scott, Nov 10, 5:14 AM)
                     bool wallOn125 = mode == Mode.Pass && !jumpMode && !trickMode && WaterDepth < 0.4f && sim != null && rig != null && !float.IsNaN(rig.ballTau);
                     int wallBall125 = sim != null ? (rig != null && !float.IsNaN(rig.ballTau) && rig.ballTau >= 0f ? sim.nextBuoy : sim.nextBuoy - 1) : -1;
@@ -1211,9 +1211,11 @@ namespace SkiView
             Shader.SetGlobalFloat(ID_WakeLambda, uWake > 0.5f ? (2f * Mathf.PI * uWake * uWake / 9.81f) : 0f);   // λ=2πU²/g, MIT OCW 2.20 L21 §6.8; shader prefers _WakePts.y
             Shader.SetGlobalFloat(ID_WakeAmp, trickMode ? WakeAmpToday : WakeAmpToday * WakeAmpSkiScale);
             // Close the water over a chest-deep sit and a vest float. Radius 0 leaves the riding shots unchanged.
-            float coverR = (mode == Mode.DeepStart || mode == Mode.Sink || (mode == Mode.Fallen && actionT >= 1.15f)) ? 1.9f : 0f;
+            float coverR = (mode == Mode.DeepStart || mode == Mode.Sink || (mode == Mode.Fallen && actionT >= 1.15f)) ? 1.45f : 0f;
             Vector3 coverAt = skier != null ? skier.position : skierPos;
             Shader.SetGlobalVector("_SVSkierCover", new Vector4(coverAt.x, coverAt.y, coverAt.z, coverR));
+            Shader.SetGlobalFloat("_SVWaterClipY", 0.02f);
+            SkierWaterClip216.Sync(skier, coverR > 0.05f);
 
             if (cam != null && cameraFollow) { UpdateCamera(snapCamera); FirstPersonRig(); }
             // COLIN-OCC210: spray view corridor from the player camera to the skier (high chase / close chase, slalom pass only)
@@ -1257,14 +1259,14 @@ namespace SkiView
             SeatSkiOnWater(ski);
             // Stance IK stands the pelvis back up over the ski. Lower the hips only, so the ski stays on the water,
             // then bend the knees until the boots are back in the bindings. A chest-deep sit keeps the head clear.
-            if (WaterPose && dd > 0.12f && rig != null && rig.animator != null)
+            if (WaterPose && rig != null && rig.animator != null)
             {
                 Transform hips = rig.animator.GetBoneTransform(HumanBodyBones.Hips);
                 Transform chest = rig.animator.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
                 Transform head = rig.animator.GetBoneTransform(HumanBodyBones.Head);
                 if (hips != null && chest != null)
                 {
-                    float wantChest = Mathf.Lerp(0.48f, 0.06f, Mathf.Clamp01(dd));
+                    float wantChest = Mathf.Lerp(0.48f, 0.04f, Mathf.Clamp01(dd));
                     float drop = chest.position.y - wantChest;
                     if (drop > 0.02f) hips.position += Vector3.down * Mathf.Min(drop, 1.15f);
                 }
@@ -1305,7 +1307,7 @@ namespace SkiView
             else if (rig != null && rig.HeadY < 0.28f) skier.position += Vector3.up * (0.28f - rig.HeadY);
         }
 
-        static float wantChestSafe(float dd) => Mathf.Lerp(0.48f, 0.06f, Mathf.Clamp01(dd));
+        static float wantChestSafe(float dd) => Mathf.Lerp(0.48f, 0.04f, Mathf.Clamp01(dd));
 
         static float SkiBottomY(Transform skiT)
         {
@@ -1382,15 +1384,15 @@ namespace SkiView
             head = anim.GetBoneTransform(HumanBodyBones.Head);
             hips = anim.GetBoneTransform(HumanBodyBones.Hips);
             chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
-            if (hips != null && hips.position.y > -0.04f) skier.position += Vector3.down * (hips.position.y + 0.08f);
-            if (hips != null && hips.position.y < -0.18f) skier.position += Vector3.up * (-0.10f - hips.position.y);
+            if (hips != null && hips.position.y > -0.12f) skier.position += Vector3.down * (hips.position.y + 0.16f);
+            if (hips != null && hips.position.y < -0.26f) skier.position += Vector3.up * (-0.16f - hips.position.y);
             head = anim.GetBoneTransform(HumanBodyBones.Head);
-            if (head != null && head.position.y < 0.10f) skier.position += Vector3.up * (0.10f - head.position.y);
+            if (head != null && head.position.y < 0.20f) skier.position += Vector3.up * (0.20f - head.position.y);
             chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
             hips = anim.GetBoneTransform(HumanBodyBones.Hips);
-            // If the chest is still high, sink again, but never push the face under.
-            if (chest != null && chest.position.y > 0.10f && head != null && head.position.y > 0.14f)
-                skier.position += Vector3.down * Mathf.Min(chest.position.y - 0.04f, head.position.y - 0.12f);
+            // Sink until the waterline crosses the vest, and keep the face clear.
+            if (chest != null && chest.position.y > 0.05f && head != null && head.position.y > 0.22f)
+                skier.position += Vector3.down * Mathf.Min(chest.position.y - 0.02f, head.position.y - 0.20f);
         }
 
         /// <summary>Edit-mode captures pose the rig, then render immediately. Skinned meshes otherwise keep the previous fall pose.</summary>
