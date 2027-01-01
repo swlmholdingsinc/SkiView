@@ -345,6 +345,7 @@ namespace SkiView
             }
         }
 
+        const float TrickBuoyY = 0.05f;   // 34 cm tall ball: 12 cm below the waterline, 22 cm above (0.14 left it resting on the surface)
         void PlaceTrickBuoys(int dir)
         {
             EnsureTrickBuoys();
@@ -353,8 +354,8 @@ namespace SkiView
             Vector3 right = Vector3.Cross(Vector3.up, cf);
             // -115 m along course direction (13 m ahead of -128 m start so boat & skier cross right between them!)
             Vector3 center = -cf * 115f;
-            if (trickBuoyL != null) { trickBuoyL.transform.position = center - right * 11f + Vector3.up * 0.14f; trickBuoyL.SetActive(true); }
-            if (trickBuoyR != null) { trickBuoyR.transform.position = center + right * 11f + Vector3.up * 0.14f; trickBuoyR.SetActive(true); }
+            if (trickBuoyL != null) { trickBuoyL.transform.position = center - right * 11f + Vector3.up * TrickBuoyY; trickBuoyL.SetActive(true); }
+            if (trickBuoyR != null) { trickBuoyR.transform.position = center + right * 11f + Vector3.up * TrickBuoyY; trickBuoyR.SetActive(true); }
         }
 
         void EnsureTrickBuoys()
