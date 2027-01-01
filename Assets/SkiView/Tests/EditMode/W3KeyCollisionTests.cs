@@ -48,6 +48,8 @@ namespace SkiView.Wave3.Tests
                 new Bind("Escape", "ToggleMenu"),
                 new Bind("Tab", "EndTutorial"),
                 new Bind("F3", "FpsOverlay"),
+                new Bind("F6", "AudioDevFire1"),            // SkiAudio.cs DevFire(1), Dec 15 baseline
+                new Bind("F7", "AudioDevFire2"),            // SkiAudio.cs DevFire(2), Dec 15 baseline
                 new Bind("F8", "DebugSideCam211"),          // 6d2n SideCam211 (called from SkiViewGame.cs; file may land with 6d2n6)
                 new Bind("F9", "FrameDump211"),
                 new Bind("B", "CycleCurrentModeSki", menu: false),

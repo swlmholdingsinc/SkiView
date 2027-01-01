@@ -14,6 +14,15 @@ public static partial class SkiViewCapture
     public static void P15Test() { SkiViewBuilder.BuildAll(); LakeShotsAll(); BoatShots(); }
     public static void P15TestRamp() { SkiViewBuilder.BuildAll(); LakeShotsAll(); BoatShots(); RampShots(); JumpShots(); }
     public static void LakeShotsAll() { foreach (var id in SkiViewBuilder.LAKES) if (File.Exists(SkiViewBuilder.LakeScenePath(id))) LakeShots(id); }
+    /// <summary>Home Ski View lake plus the twelve venue lakes.</summary>
+    public static void LakeShotsAll13()
+    {
+        Run();
+        LakeShotsAll();
+        JumpShots();
+        RampShots();
+        LakePerfAll();
+    }
     /// <summary>Pass 17 test: scenes + lake shots + cameras + per-tier perf stats (no player builds).</summary>
     public static void P17Test() { SkiViewBuilder.BuildAll(); LakeShotsAll(); CameraShots(); LakePerfAll(); }
     public static void P19Home() { SkiViewBuilder.ConfigureProject(); SkiViewBuilderUI.Setup(); SkiViewBuilderAudio.Setup(); SkiViewBuilder.BuildScene(); CameraShots(); }
@@ -215,14 +224,14 @@ public static partial class SkiViewCapture
         Shot(cam, game, pre + "shore_east_lawn", () =>
         {
             cam.fieldOfView = 55f; Vector3 p = Wp(-30f, 50f);   // v2 shore: ESE edge ~30 m off the line here
-            p.y = Ground(p) + 1.7f; cam.transform.position = p;
+            p.y = Ground(p) + 1.7f; p = ClearShoreCam(p, Wp(10f, -60f)); cam.transform.position = p;
             Vector3 t = Wp(10f, -60f); t.y = 7f; cam.transform.LookAt(t);
         });
         // from the WNW strip down the lake toward the fairway and the moorage
         Shot(cam, game, pre + "shore_west_strip", () =>
         {
             cam.fieldOfView = 58f; Vector3 p = Wp(20f, -47f);   // v2 shore: WNW edge ~38 m off the line
-            p.y = Ground(p) + 1.7f; cam.transform.position = p;
+            p.y = Ground(p) + 1.7f; p = ClearShoreCam(p, Wp(150f, 40f)); cam.transform.position = p;
             Vector3 t = Wp(150f, 40f); t.y = 3f; cam.transform.LookAt(t);
         });
         var moor = GameObject.Find("Bldg_moorage"); var house = GameObject.Find("Bldg_farmhouse"); var barn = GameObject.Find("Bldg_barn");
@@ -674,5 +683,22 @@ public static partial class SkiViewCapture
             }
         Debug.Log($"[SkiView] building cam moved {Vector3.Distance(p0, best):0} m to clear trees ({bh} trees left on the sight line)");
         return best;
+    }
+
+    /// <summary>Shore stills sit at eye height. If that point is inside a building, step toward the lake until the lens is clear.</summary>
+    static Vector3 ClearShoreCam(Vector3 p, Vector3 aim)
+    {
+        Vector3 start = p;
+        for (int i = 0; i < 18; i++)
+        {
+            if (!Physics.CheckSphere(p, 0.7f, ~0, QueryTriggerInteraction.Ignore)) break;
+            Vector3 step = aim - p; step.y = 0f;
+            if (step.sqrMagnitude < 0.01f) break;
+            p += step.normalized * 2.4f;
+            p.y = Mathf.Max(p.y, 1.6f);
+        }
+        if ((p - start).sqrMagnitude > 0.01f)
+            Debug.Log($"[SkiView] shore cam moved {Vector3.Distance(start, p):0.0} m out of geometry");
+        return p;
     }
 }

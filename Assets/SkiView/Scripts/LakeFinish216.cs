@@ -11,7 +11,7 @@ namespace SkiView
     public static class LakeFinish216
     {
         public const float MaxDepthM = 1.83f;
-        const float TreeSetbackY = 0.55f;
+        const float TreeSetbackY = 1.55f;
 
         public static void Apply(SkiViewGame game)
         {
@@ -28,11 +28,14 @@ namespace SkiView
                 RaiseBed(terrain);
                 SetBackTrees(terrain);
                 PlantIslandTrees(terrain, game);
+                PlantShoreBelt(terrain);
+                terrain.drawTreesAndFoliage = true;
             }
 
             SoftenBanks();
             SoftenShoreLip();
             HideRetainingWalls();
+            SetBackMeshTrees(game);
             VaryHouses();
             SoftenWarmGrade(game != null ? game.lakeId : null);
             ShowLakeBed(game != null ? game.lakeId : null);
@@ -134,6 +137,46 @@ namespace SkiView
             if (planted > 0) Debug.Log($"[SkiView] lake finish islands: planted {planted} trees");
         }
 
+        /// <summary>Barren banks (Floodlight Arena, Glacier Mirror) get a set-back tree line when the terrain has a prototype.</summary>
+        static void PlantShoreBelt(Terrain terrain)
+        {
+            var td = terrain.terrainData;
+            if (td.treePrototypes == null || td.treePrototypes.Length == 0) return;
+            if (td.treeInstances != null && td.treeInstances.Length >= 80) return;
+            int proto = 0;
+            for (int i = 0; i < td.treePrototypes.Length; i++)
+                if (td.treePrototypes[i].prefab != null) { proto = i; break; }
+            var list = new List<TreeInstance>(td.treeInstances ?? System.Array.Empty<TreeInstance>());
+            Vector3 pos = terrain.transform.position;
+            Vector3 size = td.size;
+            int planted = 0;
+            for (int i = 0; i < 48; i++)
+            {
+                float u = (i + 0.5f) / 48f;
+                float ang = u * Mathf.PI * 2f;
+                float rad = 0.42f;
+                float wx = pos.x + size.x * (0.5f + Mathf.Cos(ang) * rad);
+                float wz = pos.z + size.z * (0.5f + Mathf.Sin(ang) * rad);
+                float wy = terrain.SampleHeight(new Vector3(wx, 0f, wz)) + pos.y;
+                if (wy < TreeSetbackY + 0.4f) continue;
+                list.Add(new TreeInstance
+                {
+                    position = new Vector3((wx - pos.x) / size.x, (wy - pos.y) / size.y, (wz - pos.z) / size.z),
+                    widthScale = 0.9f + 0.15f * (i % 3),
+                    heightScale = 0.95f + 0.12f * ((i + 1) % 3),
+                    color = Color.white,
+                    lightmapColor = Color.white,
+                    prototypeIndex = proto
+                });
+                planted++;
+            }
+            if (planted > 0)
+            {
+                td.treeInstances = list.ToArray();
+                Debug.Log($"[SkiView] lake finish shore belt: planted {planted} trees");
+            }
+        }
+
         static void SoftenBanks()
         {
             foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
@@ -154,7 +197,7 @@ namespace SkiView
                     {
                         Color c = m.GetColor("_BaseColor");
                         Color lawn = rock ? new Color(0.30f, 0.40f, 0.20f) : new Color(0.34f, 0.40f, 0.22f);
-                        m.SetColor("_BaseColor", Color.Lerp(c, lawn, 0.55f));
+                        m.SetColor("_BaseColor", Color.Lerp(c, lawn, 0.72f));
                     }
                     if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.06f);
                     changed = true;
@@ -177,8 +220,8 @@ namespace SkiView
             int n = 0;
             for (int i = 0; i < verts.Length; i++)
             {
-                if (verts[i].y < 0.16f || verts[i].y > 0.55f) continue;
-                verts[i].y = Mathf.Lerp(verts[i].y, 0.10f, 0.72f);
+                if (verts[i].y < 0.12f || verts[i].y > 1.55f) continue;
+                verts[i].y = Mathf.Lerp(verts[i].y, 0.08f, 0.82f);
                 n++;
             }
             if (n == 0) return;
@@ -234,17 +277,56 @@ namespace SkiView
             }
         }
 
+        /// <summary>Mesh trees (not terrain instances) that stand in the water or on the wet lip get hidden. Island trees stay.</summary>
+        static void SetBackMeshTrees(SkiViewGame game)
+        {
+            var terrain = Terrain.activeTerrain;
+            int hidden = 0;
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            {
+                if (t == null || t.parent == null) continue;
+                string n = t.name;
+                if (n.IndexOf("tree", System.StringComparison.OrdinalIgnoreCase) < 0
+                    && n.IndexOf("palm", System.StringComparison.OrdinalIgnoreCase) < 0
+                    && n.IndexOf("oak", System.StringComparison.OrdinalIgnoreCase) < 0
+                    && n.IndexOf("pinetree", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (t.GetComponent<Renderer>() == null && t.GetComponent<LODGroup>() == null) continue;
+                Vector3 p = t.position;
+                float ground = terrain != null ? terrain.SampleHeight(p) + terrain.transform.position.y : p.y;
+                if (ground >= TreeSetbackY) continue;
+                if (game != null && OnTurnIsland(game, p)) continue;
+                t.gameObject.SetActive(false);
+                hidden++;
+            }
+            if (hidden > 0) Debug.Log($"[SkiView] lake finish mesh trees: hid {hidden} at the water");
+        }
+
+        static bool OnTurnIsland(SkiViewGame game, Vector3 p)
+        {
+            game.EnsureIslandCentresPublic();
+            var c = game.islandCentres;
+            if (c == null) return false;
+            for (int i = 0; i + 1 < c.Length; i += 2)
+            {
+                float dx = p.x - c[i], dz = p.z - c[i + 1];
+                if (dx * dx + dz * dz < 22f * 22f) return true;
+            }
+            return false;
+        }
+
         static void SoftenWarmGrade(string lakeId)
         {
-            if (lakeId != "heronmarsh" && lakeId != "tallpine" && lakeId != "marrowind") return;
+            // A warm key plus a hot sky reads as an orange cast on skin. Ease every lake, and ease the bright lanes harder.
+            float k = lakeId == "heronmarsh" || lakeId == "tallpine" || lakeId == "marrowind" ? 0.55f : 0.28f;
             foreach (var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
             {
                 if (light == null || light.type != LightType.Directional) continue;
                 Color c = light.color;
-                light.color = Color.Lerp(c, new Color(1f, 0.96f, 0.90f), 0.45f);
+                light.color = Color.Lerp(c, new Color(1f, 0.97f, 0.93f), k);
+                if (lakeId == "marrowind" && light.intensity > 1.05f) light.intensity = 1.05f;
             }
-            RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, new Color(0.62f, 0.60f, 0.56f), 0.4f);
-            if (RenderSettings.fog) RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.78f, 0.80f, 0.80f), 0.4f);
+            RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, new Color(0.62f, 0.61f, 0.58f), k);
+            if (RenderSettings.fog) RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.76f, 0.79f, 0.82f), k);
         }
 
         static void ShowLakeBed(string lakeId)

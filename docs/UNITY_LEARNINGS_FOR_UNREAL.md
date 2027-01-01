@@ -3,7 +3,7 @@
 Source tree: live r12 backup (`r12-live-backup`, builds 211/213), Unity 6000.3.26f1, package `com.swlm.cutline`.
 This note lists behaviour the Unity game already tunes tightly. Copy the values, not the layered pose correctives.
 
-The shipped menu has **10 lakes**, not 13: `skiview`, `cedarbend`, `saltwhite`, `villaserena`, `tallpine`, `heronmarsh`, `harrowpond`, `gulfwind`, `saguaro`, `marrowind`. See `Assets/SkiView/Scripts/SkiViewLakeChoice.cs` and `Assets/SkiView/Scripts/UI/SkiViewUI.P19.cs`.
+The Dec 15 menu offers **13 lakes**: `skiview`, `cedarbend`, `saltwhite`, `villaserena`, `tallpine`, `heronmarsh`, `harrowpond`, `gulfwind`, `saguaro`, `marrowind`, `nightfire`, `glaciermirror`, `calderacove`. See `Assets/SkiView/Scripts/SkiViewLakeChoice.cs`.
 
 ## Course geometry
 

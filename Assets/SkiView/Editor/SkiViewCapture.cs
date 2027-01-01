@@ -743,18 +743,43 @@ public static partial class SkiViewCapture
         // camera heights are above the water (the skier root sinks during the fall and the start)
         void Side(string n, Vector3 local, Vector3 look, float fov) => Shot(cam, game, n, () =>
         {
-            var q = Quaternion.LookRotation(Flat(k.forward)); Vector3 w0 = game.SkierPos; w0.y = 0f;
-            cam.fieldOfView = fov; cam.transform.position = w0 + q * local; cam.transform.LookAt(w0 + q * look);
+            // Frame the body, not the root. A supine float lays the head a metre off the root, and skier.forward points at the sky.
+            Vector3 face = Flat(game.BoatFwd);
+            if (face.sqrMagnitude < 0.2f) face = Vector3.forward;
+            var anim = game.rig != null ? game.rig.animator : null;
+            Transform head = anim != null ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+            Transform hips = anim != null ? anim.GetBoneTransform(HumanBodyBones.Hips) : null;
+            Vector3 aim = game.SkierPos;
+            if (head != null && hips != null) aim = (head.position + hips.position) * 0.5f;
+            else if (head != null) aim = head.position;
+            aim.y = Mathf.Max(aim.y, 0.15f);
+            var q = Quaternion.LookRotation(face);
+            cam.fieldOfView = fov;
+            cam.transform.position = aim + q * local;
+            cam.transform.LookAt(aim + q * look);
+            Transform chest = anim != null ? anim.GetBoneTransform(HumanBodyBones.Chest) : null;
+            Transform lFoot = anim != null ? anim.GetBoneTransform(HumanBodyBones.LeftFoot) : null;
+            Transform rFoot = anim != null ? anim.GetBoneTransform(HumanBodyBones.RightFoot) : null;
+            string skin = "-";
+            if (game.skier != null)
+            {
+                var skins = game.skier.GetComponentsInChildren<SkinnedMeshRenderer>(false);
+                for (int i = 0; i < skins.Length; i++)
+                    if (skins[i] != null && skins[i].enabled) { skin = skins[i].name + "@" + skins[i].bounds.center.ToString("F2") + " sz=" + skins[i].bounds.size.ToString("F2"); break; }
+            }
+            string skiP = game.ski != null ? game.ski.position.ToString("F2") : "-";
+            Debug.Log($"[SkiView] posedbg {n} mode={game.mode} t={game.ActionT:0.00} head={(head != null ? head.position.ToString("F2") : "-")} hips={(hips != null ? hips.position.ToString("F2") : "-")} chestFwd={(chest != null ? chest.forward.ToString("F2") : "-")} footL={(lFoot != null ? lFoot.position.y.ToString("F2") : "-")} footR={(rFoot != null ? rFoot.position.y.ToString("F2") : "-")} skierEuler={game.skier.eulerAngles.ToString("F1")} cam={cam.transform.position.ToString("F2")} ski={skiP} skin={skin}");
         });
-        RunTo(SkiViewGame.Mode.Fallen, 0.35f); Side("fall_1_catch", new Vector3(4.5f, 1.3f, 2.0f), new Vector3(0, 0.6f, 0), 42f);
-        RunTo(SkiViewGame.Mode.Fallen, 1.15f); Side("fall_2_into_water", new Vector3(4.5f, 1.3f, 2.0f), new Vector3(0, 0.3f, 0), 42f);
-        RunTo(SkiViewGame.Mode.Fallen, 2.9f); Side("fall_3_treading", new Vector3(3.0f, 1.0f, 2.5f), new Vector3(0, 0.1f, 0), 38f);
-        RunTo(SkiViewGame.Mode.DeepStart, 0.4f); Side("dws_1_in_water", new Vector3(1.4f, 0.8f, 3.4f), new Vector3(0, 0.15f, 0), 40f);
-        RunTo(SkiViewGame.Mode.DeepStart, 1.7f); Side("dws_2_rising", new Vector3(1.8f, 1.1f, 5.0f), new Vector3(0, 0.3f, 0), 38f);
-        RunTo(SkiViewGame.Mode.DeepStart, 2.6f); Side("dws_3_almost_up", new Vector3(2.0f, 1.2f, 5.5f), new Vector3(0, 0.6f, 0), 38f);
+        RunTo(SkiViewGame.Mode.Fallen, 0.35f); Side("fall_1_catch", new Vector3(4.2f, 0.9f, 0.2f), new Vector3(0, 0.05f, 0), 40f);
+        RunTo(SkiViewGame.Mode.Fallen, 1.15f); Side("fall_2_into_water", new Vector3(4.2f, 0.8f, 0.2f), new Vector3(0, 0.0f, 0), 40f);
+        RunTo(SkiViewGame.Mode.Fallen, 2.9f); Side("fall_3_treading", new Vector3(3.6f, 0.7f, 0.4f), new Vector3(0, 0.05f, 0), 36f);
+        Side("fall_3_side", new Vector3(3.8f, 0.55f, 0.0f), new Vector3(0, 0.02f, 0), 34f);
+        RunTo(SkiViewGame.Mode.DeepStart, 0.4f); Side("dws_1_in_water", new Vector3(3.4f, 0.7f, 1.2f), new Vector3(0, 0.0f, 0), 38f);
+        RunTo(SkiViewGame.Mode.DeepStart, 1.7f); Side("dws_2_rising", new Vector3(3.6f, 0.9f, 1.0f), new Vector3(0, 0.05f, 0), 36f);
+        RunTo(SkiViewGame.Mode.DeepStart, 2.6f); Side("dws_3_almost_up", new Vector3(3.8f, 1.0f, 0.6f), new Vector3(0, 0.05f, 0), 36f);
         { int g = 0; while (game.mode == SkiViewGame.Mode.DeepStart && g++ < 600) game.SimulateFor(1f / 60f); }
         for (int i = 0; i < 20; i++) game.SimulateFor(1f / 60f);
-        Side("dws_4_up", new Vector3(2.0f, 1.3f, 5.5f), new Vector3(0, 0.75f, 0), 38f);
+        Side("dws_4_up", new Vector3(3.8f, 1.15f, 0.4f), new Vector3(0, 0.35f, 0), 36f);
         cam.fieldOfView = 52f;
     }
     static Vector3 Flat(Vector3 v) { v.y = 0; return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward; }

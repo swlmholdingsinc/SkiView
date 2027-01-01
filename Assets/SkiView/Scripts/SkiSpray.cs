@@ -227,10 +227,11 @@ namespace SkiView
                 var sr = sheet.GetComponent<ParticleSystemRenderer>();
                 if (sr != null)
                 {
-                    sr.renderMode = ParticleSystemRenderMode.Billboard;
-                    sr.velocityScale = 0f;
-                    sr.lengthScale = 1f;
-                    sr.maxParticleSize = 0.08f;
+                    // Velocity streaks read as droplets leaving the rail. Billboards stacked into a flat white sheet.
+                    sr.renderMode = ParticleSystemRenderMode.Stretch;
+                    sr.velocityScale = 0.06f;
+                    sr.lengthScale = 1.6f;
+                    sr.maxParticleSize = 0.07f;
                 }
             }
             if (rooster != null)
@@ -489,7 +490,9 @@ namespace SkiView
             ssh.rotation = sheetFix ? Vector3.zero : new Vector3(0f, Vector3.SignedAngle(sheetDir, skiFwd, up), 0f);
             ssh.randomDirectionAmount = sheetFix ? 0.18f : 0.065f;   // fan the droplets into a curved curtain off the rail
             var sem = sheet.emission;
-            sem.rateOverTime = 6200f * Mathf.Min(sheetAmt, 2.25f) * SkiViewQuality.Spray;
+            // Slalom keeps a thinner droplet fan; the turn wall carries the carve. Jump/trick keep the denser sheet.
+            float sheetRate = passLook125 ? 2800f : 6200f;
+            sem.rateOverTime = sheetRate * Mathf.Min(sheetAmt, 2.25f) * SkiViewQuality.Spray;
 
             if (mist != null)
             {
@@ -634,13 +637,28 @@ namespace SkiView
             var mat = sheet.GetComponent<ParticleSystemRenderer>().sharedMaterial;
             // dense billboard core: fills as a sheet. Shape, launch and timing stay with DriveTurnWall125 / r4.
             // COLIN-J9: size 0.16-0.24 -> 0.14-0.22 and alpha 1.0 -> WallCoreAlphaJ9 (same cap / rate: phone fill <= 210m3, see J9 README)
-            wall125 = MakeSystem("TurnWall125", transform, mat, wallCap125, 1.0f, 1.02f, new Vector2(0.14f, 0.22f), WallCoreAlphaJ9, 1.30f, streak: false);
+            // Droplet curtain, not a filled sheet: velocity-stretched droplets, noise so the fan curves off the rail.
+            wall125 = MakeSystem("TurnWall125", transform, mat, wallCap125, 1.0f, 1.02f, new Vector2(0.045f, 0.095f), WallCoreAlphaJ9, 1.15f, streak: true);
             WallBox125(wall125);
             WallCoreLifetime125(wall125);
-            { var wm = wall125.main; wm.startRotation = new ParticleSystem.MinMaxCurve(-0.30f, 0.30f); }   // COLIN-J9: keep the sheet streaks near vertical
+            {
+                var wm = wall125.main;
+                wm.startRotation = new ParticleSystem.MinMaxCurve(-0.30f, 0.30f);
+                var noise = wall125.noise;
+                noise.enabled = true;
+                noise.strength = 0.48f;
+                noise.frequency = 0.50f;
+                noise.scrollSpeed = 0.28f;
+                noise.damping = true;
+                noise.octaveCount = 2;
+                var wsh = wall125.shape;
+                wsh.randomDirectionAmount = 0.22f;
+            }
             var r = wall125.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Billboard;
-            r.maxParticleSize = 0.25f;   // COLIN-TW1: unchanged; screen-space clamp, binds only within ~1-3 m of the camera
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = 0.07f;
+            r.lengthScale = 1.8f;
+            r.maxParticleSize = 0.14f;
             if (mat != null)
             {
                 // wall-only instance: do not write the shared Spray_sheet mat or spray_sheet.png.
@@ -651,19 +669,30 @@ namespace SkiView
                 if (coreMat.HasProperty("_AlphaMul")) coreMat.SetFloat("_AlphaMul", 1.0f);
                 if (coreMat.HasProperty("_SoftDist")) coreMat.SetFloat("_SoftDist", 0.22f);   // COLIN-J9: 0.18 -> 0.22 m (far fade 0.15-0.25, <= maxParticleSize)
                 if (coreMat.HasProperty("_ScatterPow")) coreMat.SetFloat("_ScatterPow", 4f); // COLIN-J9: 6 -> 4, wider backlit lobe (sun rim on the thin sheet)
+                // Streaked water tiles, stretched along velocity, so the wall reads as droplets rather than white puffs.
                 var sheetTex = WallSheetTexJ9();
                 var coreTex = sheetTex != null ? sheetTex : WallCoreTex125();
                 if (coreTex != null && coreMat.HasProperty("_BaseMap")) coreMat.SetTexture("_BaseMap", coreTex);
                 if (sheetTex != null && coreMat.HasProperty("_BaseMap")) WallSheetFlipbookJ9(wall125);
-                coreMat = SprayTexGuard.Guarded(coreMat, "wall125-core", true);   // ART-1: wall core = spray_wallsheet flipbook; never a flat square
+                coreMat = SprayTexGuard.Guarded(coreMat, "wall125-core", true);
                 r.sharedMaterial = coreMat;
             }
             // edge droplets: the old streak look, slightly smaller / lower alpha, same box and launch
             // COLIN-J9: thinner, longer droplet streaks: size 0.08-0.16 -> 0.06-0.12, alpha 0.62 -> 0.55, velocityScale 0.06 -> 0.085, lengthScale 1.9 -> 1.6
-            wallEdge125 = MakeSystem("TurnWallEdge125", transform, mat, wallEdgeCap125, 1.0f, 1.02f, new Vector2(0.06f, 0.12f), WallEdgeAlphaJ9, 2.2f, streak: true);
+            wallEdge125 = MakeSystem("TurnWallEdge125", transform, mat, wallEdgeCap125, 1.0f, 1.02f, new Vector2(0.028f, 0.062f), WallEdgeAlphaJ9, 1.45f, streak: true);
             WallBox125(wallEdge125);
-            var re = wallEdge125.GetComponent<ParticleSystemRenderer>(); re.velocityScale = 0.085f; re.lengthScale = 1.6f;
-            re.maxParticleSize = 0.25f;
+            var re = wallEdge125.GetComponent<ParticleSystemRenderer>();
+            re.renderMode = ParticleSystemRenderMode.Stretch;
+            re.velocityScale = 0.085f;
+            re.lengthScale = 1.7f;
+            re.maxParticleSize = 0.12f;
+            {
+                var noise = wallEdge125.noise;
+                noise.enabled = true;
+                noise.strength = 0.36f;
+                noise.frequency = 0.62f;
+                noise.octaveCount = 2;
+            }
             capQ = -1f;
             SprayTexGuard.Audit("wall125-ensure");   // ART-1 audit (-spraytexaudit only)
             if (!wall125.isPlaying) wall125.Play();   // COLIN-TW1: runtime-created system; do not rely on playOnAwake after AddComponent

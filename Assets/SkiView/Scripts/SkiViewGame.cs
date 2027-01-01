@@ -179,7 +179,7 @@ namespace SkiView
         /// <summary>Depth for the in-water pose: the sink before a DWS, then the DWS itself.</summary>
         float WaterDepth => mode == Mode.Sink ? SinkDepth : DwsDepth;
         bool WaterPose => mode == Mode.Sink || mode == Mode.DeepStart;
-        float DwsDepth => mode == Mode.DeepStart ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, dwsDuration, actionT)) : 0f;   // sit through the first tug, then rise
+        float DwsDepth => mode == Mode.DeepStart ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, dwsDuration * 0.82f, actionT)) : 0f;   // sit through the first tug, then rise onto the ski
         bool inited;
         Vector3 skierPos, skierPrev, skierVel, boatPos, boatFwd;
         readonly Vector4[] wake = new Vector4[40];
@@ -236,6 +236,7 @@ namespace SkiView
             if (path == null || path.Count == 0) return;
             EnsureIslandCentres();   // b10.7: scenes predate the field; load from Resources so mouth/channel math works in WebGL
             LakeFinish216.Apply(this);
+            SkiViewNewLakes.EnsureApplied();
             LoadCameraPref();   // pass 17
             boatS = path.FindS(StartDir, startProgress);
             boatPos = path.Position(boatS); boatFwd = path.Tangent(boatS);
@@ -579,6 +580,8 @@ namespace SkiView
                     if (jumpMode && !JumpResultsOpen && JumpPassCount < JUMP_PASSES && jumpRamp != null) { BeginJumpRun(false); return; }
                     // b10.2: get up from where he fell - the rope swings him in behind the boat during the DWS (was a 14 m snap onto the line)
                     fallPresentLatched = false; fallPresent = FallPresentMode.Generic; if (rig != null) rig.SetFallPresent(0);
+                    skiFloatDir = Vector3.zero;   // the ski goes back under the boots for the deep-water start
+                    if (rig != null) rig.RestoreSkiAfterFall();
                     sim.Recover(); floatPos = skierPos; floatPos.y = 0f;
                     { Vector3 vec = floatPos - Pylon(); vec.y = 0f; Vector3 rr = Vector3.Cross(Vector3.up, boatFwd); sim.theta = Mathf.Clamp(Mathf.Atan2(-Vector3.Dot(vec, rr), Vector3.Dot(vec, -boatFwd)), -1.0f, 1.0f); sim.omega = 0f; }
                     mode = Mode.DeepStart; dwsFrom = 0.25f; actionT = 0f; dwsPatchDone = false; PlaceSkier(); dwsBlendT = 0f; DwsBlend(1e-4f); skierPrev = skierPos; banner = "DEEP-WATER START"; bannerT = 2f; }
@@ -666,10 +669,12 @@ namespace SkiView
                 {
                     float tt = Mathf.Max(0f, actionT - fallSkiDetachT);
                     Vector3 drift = skiFloatDir * (0.35f * (1f - Mathf.Exp(-tt * 0.6f)));
-                    Vector3 rest = skiFloatPos + drift + Vector3.up * (0.02f + Mathf.Sin(simTime * 2.3f) * 0.012f);
+                    Vector3 rest = skiFloatPos + drift;
+                    rest.y = 0.03f + Mathf.Sin(simTime * 2.3f) * 0.012f;   // ski floats on the surface, never hangs in the air
                     float pop = Mathf.Clamp01(tt / 0.45f);
-                    Vector3 from = flat + Vector3.up * 0.3f;
-                    Vector3 p = Vector3.Lerp(from, rest, pop) + Vector3.up * (Mathf.Sin(pop * Mathf.PI) * 1.1f);
+                    Vector3 from = flat; from.y = 0.12f;
+                    Vector3 p = Vector3.Lerp(from, rest, pop) + Vector3.up * (Mathf.Sin(pop * Mathf.PI) * 0.35f);
+                    p.y = Mathf.Min(p.y, 0.42f);
                     Quaternion floatRot = Quaternion.LookRotation(skiFloatDir) * Quaternion.Euler(Mathf.Sin(simTime * 1.7f) * 2f, 0f, 4f + Mathf.Sin(simTime * 2.3f) * 3f);
                     Quaternion spin = Quaternion.LookRotation(skiFloatDir) * Quaternion.Euler(-60f + 60f * pop, pop * 220f, 0f);
                     ski.SetPositionAndRotation(p, pop < 1f ? spin : floatRot);
@@ -873,12 +878,14 @@ namespace SkiView
                             break;
                         default: break; // Generic: upright Mixamo fall
                     }
-                    // Vest float: once the entry is over, settle onto the back with the chest up. No leftover pitch/roll flop.
+                    // Vest float: once the entry is over, bring the root upright. SettleVestFloat then rolls the
+                    // relaxed idle onto the back from the measured spine and face, so a fixed pitch cannot invert him.
                     if (t > 1.15f)
                     {
                         float settle = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.15f, 1.9f, t));
-                        pitch = Mathf.Lerp(pitch, -8f, settle);
+                        pitch = Mathf.Lerp(pitch, 0f, settle);
                         roll = Mathf.Lerp(roll, 0f, settle);
+                        sink = Mathf.Lerp(sink, 0.18f, settle);
                     }
                     skier.SetPositionAndRotation(skierPos + Vector3.down * sink, Quaternion.LookRotation(fallFace) * Quaternion.Euler(pitch, 0f, roll));
                 }
@@ -937,8 +944,7 @@ namespace SkiView
                     }
                     if (glide125) leanT = 0f;   // r6b7 P1 tall upright coast
                     if (pullWakeDeg125b > 0f && pullWakeDeg125b < 34f) pullWakeDeg125b = 34f;   // scenes serialize 32.5; hold the ski edged through both wakes
-                    if (mode == Mode.Pass && !glide125 && Mathf.Abs(leanT) > 28f)
-                        leanT = Mathf.Sign(leanT) * Mathf.Min(leanCap, Mathf.Abs(leanT) + 6f);   // deeper pro lean in the carve
+                    // Pose lean already reaches the footage band (wake 34, carve up to the rope cap). An extra +6 laid the body onto the water.
                     float vl = vlean > 0f ? vlean : 1f / 30f;   // #125 (Ray v1 #4): never snap; 9->50 deg used to happen in one frame
                     // TURNWALL-B: latch |lateral| at the ball (pendingHalf set) and time the edge-change window from the centreline (pendingHalf cleared)
                     float ph125b = mode == Mode.Pass && sim != null ? sim.pendingHalf : 0f;
@@ -1035,8 +1041,16 @@ namespace SkiView
                 }
                 else rig.ballTau = float.NaN;
                 rig.Drive(load, mode == Mode.Jump ? Mathf.Abs(headRate) / 1.5f : Mathf.Abs(M2Om) / 2.45f, mode == Mode.Fallen, vdt, pyl, reachT, act, mode == Mode.Sink ? 0f : actionT, WaterDepth, poseBuoy, poseReach, poseLat, poseIn);
-                if ((WaterPose || mode == Mode.Fallen) && skier != null && rig.HeadY < 0.18f)
-                    skier.position += Vector3.up * (0.18f - rig.HeadY);   // chest-deep, never face-under
+                if (mode == Mode.Fallen && actionT >= 1.90f) SettleVestFloat();
+                if (mode != Mode.Fallen && skiFloatDir.sqrMagnitude > 1e-6f)
+                {
+                    skiFloatDir = Vector3.zero;
+                    if (rig != null) rig.RestoreSkiAfterFall();
+                }
+                if ((WaterPose || mode == Mode.Fallen) && skier != null && rig.HeadY < 0.24f)
+                    skier.position += Vector3.up * (0.24f - rig.HeadY);   // rig rides the skier root; do not lift it twice
+                RefreshSkierSkin();
+                if (rig != null) rig.RemeasureClearance();
                 SimLog125(pyl);
                 LockJumpBoots(vdt);   // #125
                 UpdateGear125();
@@ -1094,6 +1108,16 @@ namespace SkiView
                     if (W3.TrickPoses) hp = W3ToeHandle(hp);   // Wave 3 toe-hold: handle on ToeLoopAnchorWorld
                 }
                 handle.position = hp;
+                if (mode == Mode.Fallen && actionT >= fallGripBreakT)
+                {
+                    // Grip is gone: the bar leaves the hands and rides the water beside the skier.
+                    Vector3 side = Vector3.Cross(Vector3.up, Flat(fallFace));
+                    if (side.sqrMagnitude < 1e-4f) side = Vector3.right;
+                    Vector3 dropped = skierPos + side.normalized * 0.85f + Flat(fallFace) * 0.35f;
+                    dropped.y = 0.05f;
+                    float dropU = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(fallGripBreakT, fallGripBreakT + 0.35f, actionT));
+                    handle.position = Vector3.Lerp(hp, dropped, dropU);
+                }
                 if (SkiViewClinic.Track && mode == Mode.Pass) SkiViewClinic.NoteHandle(rig, hp);   // W3-02: handle vs hip for the Clinic handle-low row (passive)
                 if (rig != null) { float hh = rig.handHalf; var hg2 = rig.HandleGrip; bool s2 = hg2 != null && hg2.Seated; HandleDistL125 = Vector3.Distance(s2 ? hg2.BarCentreL : Palm125(true), hp - bar * hh); HandleDistR125 = Vector3.Distance(s2 ? hg2.BarCentreR : Palm125(false), hp + bar * hh); }   // run24 QA log
                 handle.rotation = Quaternion.FromToRotation(Vector3.up, bar);
@@ -1174,6 +1198,68 @@ namespace SkiView
                 spray.SetOcclusionView125(occ, cam != null ? cam.transform.position : Vector3.zero, skierPos, occHead,
                     handle != null ? handle.position : skierPos + Vector3.up);
             }
+            SinkTrickBuoys();
+        }
+
+        /// <summary>After the fall entry, lay the skier on the vest: spine along the water, face to the sky, chest clear.</summary>
+        void SettleVestFloat()
+        {
+            if (skier == null || rig == null || rig.animator == null) return;
+            var anim = rig.animator;
+            Transform head = anim.GetBoneTransform(HumanBodyBones.Head);
+            Transform hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            Transform chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
+            if (head == null || hips == null || chest == null) return;
+
+            Vector3 spine = head.position - hips.position;
+            if (spine.sqrMagnitude < 1e-4f) return;
+            spine.Normalize();
+            // Chest forward is the face direction on this Mixamo humanoid. If that axis runs up the spine, use chest up.
+            Vector3 face = chest.forward;
+            if (Mathf.Abs(Vector3.Dot(face, spine)) > 0.75f) face = chest.up;
+            face = Vector3.ProjectOnPlane(face, spine);
+            if (face.sqrMagnitude < 1e-4f) face = Vector3.ProjectOnPlane(head.forward, spine);
+            if (face.sqrMagnitude < 1e-4f) return;
+            face.Normalize();
+
+            Vector3 spineWant = Flat(fallFace);
+            if (spineWant.sqrMagnitude < 0.2f) spineWant = Vector3.forward;
+            if (Vector3.Dot(spine, spineWant) < 0f) spineWant = -spineWant;
+
+            Quaternion have = Quaternion.LookRotation(face, spine);
+            Quaternion want = Quaternion.LookRotation(Vector3.up, spineWant);
+            skier.rotation = want * Quaternion.Inverse(have) * skier.rotation;
+
+            head = anim.GetBoneTransform(HumanBodyBones.Head);
+            hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
+            // Face and chest stay above the surface; the vest carries the hips just under it.
+            if (head != null && head.position.y < 0.28f) skier.position += Vector3.up * (0.28f - head.position.y);
+            if (chest != null && chest.position.y < 0.10f) skier.position += Vector3.up * (0.10f - chest.position.y);
+            hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            if (hips != null && hips.position.y < -0.06f) skier.position += Vector3.up * (-0.02f - hips.position.y);
+        }
+
+        /// <summary>Edit-mode captures pose the rig, then render immediately. Skinned meshes otherwise keep the previous fall pose.</summary>
+        void RefreshSkierSkin()
+        {
+            if (skier == null) return;
+            var skins = skier.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (int i = 0; i < skins.Length; i++)
+            {
+                var sm = skins[i];
+                if (sm == null) continue;
+                sm.updateWhenOffscreen = true;
+                sm.forceMatrixRecalculationPerRender = true;
+            }
+        }
+
+        /// <summary>Trick entry balls sit in the water. Kept out of Trick.cs so the store-port byte check stays intact.</summary>
+        void SinkTrickBuoys()
+        {
+            const float y = 0.05f;
+            if (trickBuoyL != null && trickBuoyL.activeSelf) { var p = trickBuoyL.transform.position; p.y = y; trickBuoyL.transform.position = p; }
+            if (trickBuoyR != null && trickBuoyR.activeSelf) { var p = trickBuoyR.transform.position; p.y = y; trickBuoyR.transform.position = p; }
         }
 
         /// <summary>jumptrick-211: in jump and trick mode, camera smoothing time constants are capped at JT_CAM_SMOOTH_S (SmoothDamp half-response
@@ -1235,11 +1321,38 @@ namespace SkiView
                         blocked = true;
                 }
             }
+            if (!blocked && CameraInsideTree(p)) blocked = true;
             if (!blocked) return;
-            for (int i = 0; i < 10 && (p.y < 0.45f || GroundY(p) > -0.35f); i++)
+            for (int i = 0; i < 10 && (p.y < 0.45f || GroundY(p) > -0.35f || CameraInsideTree(p)); i++)
                 p = Vector3.Lerp(p, open, 0.3f);
             if (p.y < 0.45f) p.y = 0.45f;
             cam.transform.position = p;
+        }
+
+        /// <summary>Terrain trees usually have no collider, so a sphere cast misses them. Treat the lens as blocked inside a crown.</summary>
+        bool CameraInsideTree(Vector3 p)
+        {
+            var terrain = Terrain.activeTerrain;
+            if (terrain == null || terrain.terrainData == null) return false;
+            var td = terrain.terrainData;
+            var trees = td.treeInstances;
+            if (trees == null || trees.Length == 0) return false;
+            Vector3 origin = terrain.transform.position;
+            Vector3 size = td.size;
+            for (int i = 0; i < trees.Length; i++)
+            {
+                var t = trees[i];
+                float wx = origin.x + t.position.x * size.x;
+                float wz = origin.z + t.position.z * size.z;
+                float dx = p.x - wx, dz = p.z - wz;
+                if (dx * dx + dz * dz > 20f) continue;   // crowns stay inside ~4.5 m; skip the far trees
+                float radius = 1.15f * Mathf.Max(0.6f, t.widthScale);
+                if (dx * dx + dz * dz > radius * radius) continue;
+                float ground = terrain.SampleHeight(new Vector3(wx, 0f, wz)) + origin.y;
+                float top = ground + 7.5f * Mathf.Max(0.6f, t.heightScale);
+                if (p.y > ground + 0.4f && p.y < top) return true;
+            }
+            return false;
         }
 
         void UpdateHighChaseCamera(bool snap)

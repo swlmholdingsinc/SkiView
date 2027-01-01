@@ -74,10 +74,20 @@ namespace SkiView
             c.weatherWins = SkiViewTimeOfDay.ExplicitWeather(SkiViewArgs.Get("weather"), System.Environment.GetEnvironmentVariable("SV_WEATHER"));
         }
 
+        /// <summary>Edit-mode captures never tick LateUpdate. Apply the lake look as soon as the scene is open.</summary>
+        public static void EnsureApplied()
+        {
+            OnScene(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+            if (live == null || live.applied) return;
+            if (live.lake == SkiViewNewLakesTable.Nightfire) live.RemoveTimeOfDay();
+            live.Apply();
+            live.applied = true;
+        }
+
         void LateUpdate()
         {
             frames++;
-            if (frames == 1)
+            if (!applied)
             {
                 if (lake == SkiViewNewLakesTable.Nightfire) RemoveTimeOfDay();
                 Apply(); applied = true;

@@ -87,7 +87,7 @@ namespace SkiView
         Transform hips, spine, chest, lUL, lLL, lF, lT, rUL, rLL, rF, rT, lUA, lLA, lH, rUA, rLA, rH;
         public Vector3 HandL { get; private set; }
         Vector3 armTgtL, armTgtR, armTL, armTR; System.Action solveArms, noArms;   // armT* = hand targets, armTgt* = elbow poles
-        void SolveArmsCached() { if (lUA) lUA.localRotation = clipLUA; if (rUA) rUA.localRotation = clipRUA; if (lLA) lLA.localRotation = clipLLA; if (rLA) rLA.localRotation = clipRLA;   /* run25 PM 2:56: swing from the CLIP pose every solve (clavicle iterates 4x; shortest-arc from the previous result compounded a 110-170 deg left twist) */ TwoBone(lUA, lLA, lH, armTL, CalmPole(0, lUA, armTL, armTgtL), false); TwoBone(rUA, rLA, rH, armTR, CalmPole(1, rUA, armTR, armTgtR), false);   /* PULLCALM-w2dev3: elbow pole continuity */ TwistL = LimitTwist(lUA, lLA, clipLUA, twistLimitDeg); TwistR = LimitTwist(rUA, rLA, clipRUA, twistLimitDeg); }
+        void SolveArmsCached() { if (lUA) lUA.localRotation = clipLUA; if (rUA) rUA.localRotation = clipRUA; if (lLA) lLA.localRotation = clipLLA; if (rLA) rLA.localRotation = clipRLA;   /* run25 PM 2:56: swing from the CLIP pose every solve (clavicle iterates 4x; shortest-arc from the previous result compounded a 110-170 deg left twist) */ Vector3 tL = armTL, tR = armTR; if (pfActive211 && pfKw211 > 0.01f) { if (BarKeep125 < 0) tL = KeptStraight211(true, tL, pfKw211); else if (BarKeep125 > 0) tR = KeptStraight211(false, tR, pfKw211); } TwoBone(lUA, lLA, lH, tL, CalmPole(0, lUA, tL, armTgtL), false); TwoBone(rUA, rLA, rH, tR, CalmPole(1, rUA, tR, armTgtR), false);   /* PULLCALM-w2dev3: elbow pole continuity */ TwistL = LimitTwist(lUA, lLA, clipLUA, twistLimitDeg); TwistR = LimitTwist(rUA, rLA, clipRUA, twistLimitDeg); }
         // run25 PM 2:35 stopgap: twist of the upper arm about its own bone axis relative to the clip pose; excess beyond the limit is removed (deltoid cap lump)
         static float LimitTwist(Transform a, Transform b, Quaternion clip, float lim)
         {
@@ -981,8 +981,14 @@ namespace SkiView
             {
                 EnsureFallSlot();
                 var fc = ActiveFallClip();
-                bool inClip = fc != null && actionT < fc.length - 0.05f;
-                if (inClip) target[5] = 1f; else target[3] = 1f;   // clip 5 fall intro → clip 3 tread (unchanged recovery)
+                // Falling Forward Death ends face-down. After the entry, hold the relaxed idle so the root
+                // can roll the skier onto the vest with the chest and face up.
+                bool vestFloat = actionT >= 1.90f;
+                bool inClip = !vestFloat && fc != null && actionT < fc.length - 0.05f;
+                if (vestFloat) target[0] = 1f;
+                else if (inClip) target[5] = 1f;
+                else target[3] = 1f;
+                if (vestFloat) snapAll = true;   // hold the relaxed idle immediately; a slow blend leaves the face-down fall clip
                 if (inClip) dt = Mathf.Min(dt, 0.05f);   // quick blend into the fall
             }
             TrackEdge(root0, dt);
@@ -1012,13 +1018,28 @@ namespace SkiView
                     float dd = Mathf.Clamp01(depth);
                     for (int i = 0; i < 4; i++) target[i] *= 1f - dd;
                     target[4] = dd;
+                    // Rise with the stand-up, then hand back to the ski stance so the last frames are not a held mid-stride.
+                    if (standUp != null && dd < 0.78f)
+                    {
+                        float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.78f, 0.28f, dd));
+                        float planted = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.22f, 0.02f, dd));
+                        float wStand = rise * (1f - planted);
+                        for (int i = 0; i < NCLIP; i++) if (i != 6) target[i] *= 1f - wStand;
+                        target[6] = wStand;
+                    }
                 }
             }
             if (forceClip >= 0) for (int i = 0; i < NCLIP; i++) target[i] = i == forceClip ? 1f : 0f;
             float k = snapAll ? 1f : (dt <= 0f ? 0f : 1f - Mathf.Exp(-8f * dt));
             float kLean = dropLeans && dt > 0f && !snapAll ? 1f - Mathf.Exp(-18f * dt) : k;
             if (start != null && mix.GetInput(4).IsValid()) mix.GetInput(4).SetTime(Mathf.Min(actionT * 0.8f, start.length - 0.02f));
+            if (standUp != null && mix.GetInput(6).IsValid())
+            {
+                float u = Mathf.Clamp01(Mathf.InverseLerp(0.78f, 0.18f, Mathf.Clamp01(depth)));
+                mix.GetInput(6).SetTime(u * Mathf.Max(0.02f, standUp.length - 0.02f));
+            }
             { var fc = ActiveFallClip(); if (fc != null && mix.GetInput(5).IsValid()) mix.GetInput(5).SetTime(Mathf.Min(actionT, fc.length - 0.02f)); }   // FALLS-211 typed or Mixamo fall
+            if (action == RiderAction.Fall && actionT >= 1.90f && mix.GetInput(0).IsValid()) mix.GetInput(0).SetTime(0.0);
             for (int i = 0; i < NCLIP; i++)
             {
                 float kk = (i == 7 || i == 8) ? kLean : k;
@@ -2069,6 +2090,13 @@ namespace SkiView
             leanSide = snapAll ? leanSideT : dt <= 0f ? leanSide : Mathf.MoveTowards(leanSide, leanSideT, leanSideRate * dt);
         }
 
+        /// <summary>Put the ski back under the boots after a fall left it floating in world space.</summary>
+        public void RestoreSkiAfterFall()
+        {
+            var root = transform.parent != null ? transform.parent : transform;
+            PoseSki(root, 0.35f, 0f);
+        }
+
         /// Ski sits in the water at speed: tail buried, tip up, rolled further onto its edge in a carve.
         /// Pivot = skier origin (ankle midpoint); the boots ride on the ski so the leg IK follows.
         void PoseSki(Transform root, float s, float carve)
@@ -2135,6 +2163,12 @@ namespace SkiView
             if (HeadFollowOn6j) { Vector3 f6l = head.forward; HeadPitchDeg6l = Mathf.Asin(Mathf.Clamp(f6l.y, -1f, 1f)) * Mathf.Rad2Deg; }
             if (spine2 != null) { Vector3 wu = Vector3.up; headTilt6j = Vector3.Angle(head.up, wu); spine2Tilt6j = Vector3.Angle(spine2.up, wu); headVsSpine2_6j = Quaternion.Angle(spine2.rotation, head.rotation); }
             Vector3 hr = head.rotation * Vector3.right; HeadRollDeg = Mathf.Asin(Mathf.Clamp(hr.y, -1f, 1f)) * Mathf.Rad2Deg;
+        }
+
+        public void RemeasureClearance()
+        {
+            var root = transform.parent != null ? transform.parent : transform;
+            MeasureClearance(root);
         }
 
         void MeasureClearance(Transform root)
