@@ -1112,9 +1112,25 @@ namespace SkiView
             if (got > keep) ps.SetParticles(clampBuf, keep);
         }
 
+        static void CompactSprayRegistry()
+        {
+            if (sprayRegistry == null) return;
+            int w = 0;
+            for (int i = 0; i < sprayRegistry.Count; i++)
+            {
+                var ps = sprayRegistry[i];
+                if (ps == null) continue;
+                sprayRegistry[w++] = ps;
+            }
+            if (w == sprayRegistry.Count) return;
+            sprayRegistry.RemoveRange(w, sprayRegistry.Count - w);
+            clampDirty = true;
+        }
+
         static void RefreshClampCache()
         {
             WarmSprayRegistry();
+            CompactSprayRegistry();
             if (!clampDirty && clampPs != null) return;
             int n = sprayRegistry.Count;
             int cap = Mathf.Max(n, 32);

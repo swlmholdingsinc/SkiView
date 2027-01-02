@@ -253,10 +253,14 @@ namespace SkiView
             }
             if (want)
             {
+                SkiViewGcTrace.Begin("SkiView.Cam.Mode.Osprey.Hide");
                 HideMhLegacyRends211(faceMale125, ref mhFaceMaleR211, ref mhFaceMaleOwner211);
                 HideMhLegacyRends211(faceFemale125, ref mhFaceFemaleR211, ref mhFaceFemaleOwner211);
                 HideMhLegacyRends211(hair125, ref mhHairR211, ref mhHairOwner211);
+                SkiViewGcTrace.End("SkiView.Cam.Mode.Osprey.Hide");
+                SkiViewGcTrace.Begin("SkiView.Cam.Mode.Osprey.LodRefresh");
                 if (Time.unscaledTime >= mhLodCheck211) { mhLodCheck211 = Time.unscaledTime + 0.5f; MhApplyRootLods211(rlg); Body6n(true); }   // 6d2n: re-bind if a retarget rebuilt the body mats   // re-apply if a later SetLODs (V5 bind / gear) dropped the MH sets
+                SkiViewGcTrace.End("SkiView.Cam.Mode.Osprey.LodRefresh");
             }
             int f = ForceLod211 >= 0 ? ForceLod211 : want ? ((camMode == CamMode.FaceCloseUp || (camMode == CamMode.CloseChase && HeroCloseChase6n())) ? 0 : -1) : -9;   // 6d2n HEROLOD6N: close chase is hero only when the camera is really close
             if (f != -9 && ForceLod211 < 0 && want && MhLodPrewarm211 && mhPrewarmFrames211 < 6) { f = mhPrewarmFrames211 < 3 ? 0 : 1; mhPrewarmFrames211++; if (mhPrewarmFrames211 == 6) Debug.Log("[SkiView] mhlodprewarm211 done (LOD0 x3, LOD1 x3)"); }   // 6d2n7 QUITCRASH proposal (default ON)
@@ -273,11 +277,17 @@ namespace SkiView
                 if (f != mhForced211) { mhForced211 = f; Debug.Log($"[SkiView] 6d2i root LODGroup ForceLOD({f}) cam={camMode} mh={(want ? 1 : 0)}"); }
             }
             else if (f == -9 && mhForced211 != -2 && rlg != null) { if (camMode != CamMode.FaceCloseUp) rlg.ForceLOD(-1); mhForced211 = -2; }
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Osprey.Catch");
             LashMsaaLog211();
             EyeCatch6n3Update(want);   // 6d2n3
             LashA2CScreen6n();   // 6d2n
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Osprey.Catch");
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Osprey.Skin");
             SkinState6n7Log();   // 6d2n7
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Osprey.Skin");
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Osprey.Budget");
             BudgetLog211();
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Osprey.Budget");
         }
 
         // 6d2l Holly v3c APPLY 2: the face camera's REAL MSAA (allowMSAA + its target's antiAliasing; screen = URP asset msaaSampleCount), logged on each camera-mode change.

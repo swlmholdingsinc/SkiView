@@ -14,7 +14,7 @@ namespace SkiView
     public static class SkiViewGcTrace
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        const int MaxSys = 96;
+        const int MaxSys = 160;
         const int MaxFrames = 600;
         static bool resolved, on, frameOpen, completed, summaryDone;
         static int fromFrame = 300, windowFrames = 120, seenFrames, captured;

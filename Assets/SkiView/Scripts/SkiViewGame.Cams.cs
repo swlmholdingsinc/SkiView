@@ -333,7 +333,9 @@ namespace SkiView
             cam.fieldOfView = napeCamSide != 0 && !fallen && !IsPostPassCam ? NAPE_FOV : ccFov + DynamicFovBonus(dt, hard, 5.5f); cam.nearClipPlane = 0.15f;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if (!fallen && !IsPostPassCam && shortsCamSide11 != 0) cam.fieldOfView = SHORTS_FOV11;
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.View.Diag");
             Diag11CamPost(napeCamSide != 0 ? "nape" : shortsCamSide11 != 0 ? "shorts" : "close");
+            SkiViewGcTrace.End("SkiView.Cam.Mode.View.Diag");
 #endif
         }
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -355,11 +357,17 @@ namespace SkiView
             shortsCamSide11 = c == "shorts" || c == "fullbody" ? 1 : c == "shortsr" || c == "fullbodyr" ? -1 : 0;
             if (DiagLog) Debug.Log("[SkiView] diagcam11 cam=" + (c.Length > 0 ? c : "-") + " nearclip_override=" + (diag11Near > 0f ? diag11Near.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) : "off") + " shorts=" + shortsCamSide11);
         }
+        readonly System.Collections.Generic.List<Transform> diag11BoneBuf = new System.Collections.Generic.List<Transform>(64);
         Transform Diag11Bone(ref Transform t, string name)
         {
             var a = rig != null ? rig.animator : null;
             if (a != diag11Anim) { diag11Anim = a; diag11Head = diag11Hips = diag11LArm = diag11LFore = diag11LHand = null; }   // athlete swap respawns the rig
-            if (t == null && a != null) foreach (var x in a.GetComponentsInChildren<Transform>(true)) if (x.name == name) { t = x; break; }
+            if (t == null && a != null)
+            {
+                diag11BoneBuf.Clear();
+                a.GetComponentsInChildren(true, diag11BoneBuf);
+                for (int i = 0; i < diag11BoneBuf.Count; i++) if (diag11BoneBuf[i] != null && diag11BoneBuf[i].name == name) { t = diag11BoneBuf[i]; break; }
+            }
             return t;
         }
         void Diag11Nape(Vector3 cf, ref Vector3 want, ref Vector3 look)
@@ -382,26 +390,29 @@ namespace SkiView
             want.y = Mathf.Max(want.y, WaterY(want) + 0.35f);
             look = hp - Vector3.up * 0.12f; diag11Look = look; diag11Pin = true;   // pelvis / upper thighs
         }
+        static string Diag11Dist(Transform t, Vector3 cp, System.Globalization.CultureInfo ci) => t == null ? "na" : Vector3.Distance(cp, t.position).ToString("0.000", ci);
+        static string Diag11Depth(Transform t, Vector3 cp, Vector3 cfw, System.Globalization.CultureInfo ci) => t == null ? "na" : Vector3.Dot(t.position - cp, cfw).ToString("0.000", ci);
         void Diag11CamPost(string shot)
         {
             Diag11Read();
             if (shot == "close") diag11Pin = false;
             if (diag11Near > 0f) cam.nearClipPlane = diag11Near;
-            if (diag11LogN == 299 || diag11LogN == 1199)   // dev11 lowaa probe: which camera does Camera.main return after LAKE READY, and does it carry URP data?
+            if (DiagLog && (diag11LogN == 299 || diag11LogN == 1199))   // dev11 lowaa probe: which camera does Camera.main return after LAKE READY, and does it carry URP data?
             {
-                var m = Camera.main; int tagged = 0; foreach (var c in Camera.allCameras) if (c.CompareTag("MainCamera")) tagged++;
-                if (DiagLog) Debug.Log("[SkiView] diagcam11 lowaaprobe f=" + Time.frameCount + " Camera.main=" + (m != null ? m.name + " id=" + m.GetInstanceID() + " urp=" + (m.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() != null) + " depth=" + m.depth : "null")
-                    + " gameCam=" + cam.name + " tag=" + cam.tag + " id=" + cam.GetInstanceID() + " urp=" + (cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() != null)
-                    + " aa=" + (cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() is var u && u != null ? u.antialiasing + "/" + u.antialiasingQuality : "na") + " taggedEnabled=" + tagged + " allCameras=" + Camera.allCamerasCount);
+                var m = Camera.main; int tagged = 0;
+                int camN = Camera.allCamerasCount;
+                for (int i = 0; i < camN; i++) { var c = Camera.allCameras[i]; if (c != null && c.CompareTag("MainCamera")) tagged++; }
+                Debug.Log("[SkiView] diagcam11 lowaaprobe f=" + Time.frameCount + " Camera.main=" + (m != null ? m.name + " id=" + m.GetInstanceID() + " urp=" + (m.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() != null) + " depth=" + m.depth : "null")
+                    + " gameCam=" + cam.name + " id=" + cam.GetInstanceID() + " urp=" + (cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() != null)
+                    + " aa=" + (cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() is var u && u != null ? u.antialiasing + "/" + u.antialiasingQuality : "na") + " taggedEnabled=" + tagged + " allCameras=" + camN);
             }
             if (++diag11LogN % 30 != 0) return;
+            if (!DiagLog) return;
             var ci = System.Globalization.CultureInfo.InvariantCulture;
             Vector3 cp = cam.transform.position, cfw = cam.transform.forward;
             var la = Diag11Bone(ref diag11LArm, "mixamorig:LeftArm"); var lf = Diag11Bone(ref diag11LFore, "mixamorig:LeftForeArm"); var lh = Diag11Bone(ref diag11LHand, "mixamorig:LeftHand");
-            string D(Transform t) => t == null ? "na" : Vector3.Distance(cp, t.position).ToString("0.000", ci);
-            string Z(Transform t) => t == null ? "na" : Vector3.Dot(t.position - cp, cfw).ToString("0.000", ci);
-            if (DiagLog) Debug.Log("[SkiView] diagcam11 shot=" + shot + " f=" + Time.frameCount + " near=" + cam.nearClipPlane.ToString("0.000", ci) + " fov=" + cam.fieldOfView.ToString("0.0", ci)
-                + " camToLeftArm_m=" + D(la) + " depth_LeftArm=" + Z(la) + " depth_LeftForeArm=" + Z(lf) + " depth_LeftHand=" + Z(lh) + " override=" + (diag11Near > 0f ? "on" : "off"));
+            Debug.Log("[SkiView] diagcam11 shot=" + shot + " f=" + Time.frameCount + " near=" + cam.nearClipPlane.ToString("0.000", ci) + " fov=" + cam.fieldOfView.ToString("0.0", ci)
+                + " camToLeftArm_m=" + Diag11Dist(la, cp, ci) + " depth_LeftArm=" + Diag11Depth(la, cp, cfw, ci) + " depth_LeftForeArm=" + Diag11Depth(lf, cp, cfw, ci) + " depth_LeftHand=" + Diag11Depth(lh, cp, cfw, ci) + " override=" + (diag11Near > 0f ? "on" : "off"));
         }
 #else
         const bool Diag11CloseCam = false;

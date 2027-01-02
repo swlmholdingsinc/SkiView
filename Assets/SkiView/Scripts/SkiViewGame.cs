@@ -1263,8 +1263,17 @@ namespace SkiView
             SkiViewGcTrace.End("SkiView.Apply.Cover");
 
             SkiViewGcTrace.Begin("SkiView.Apply.WaterGlobals");
-            if (cam != null && cameraFollow) { SkiViewGcTrace.Begin("SkiView.UpdateCamera"); UpdateCamera(snapCamera); FirstPersonRig(); SkiViewGcTrace.End("SkiView.UpdateCamera"); }
+            if (cam != null && cameraFollow)
+            {
+                SkiViewGcTrace.Begin("SkiView.UpdateCamera");
+                UpdateCamera(snapCamera);
+                SkiViewGcTrace.Begin("SkiView.WG.FirstPerson");
+                FirstPersonRig();
+                SkiViewGcTrace.End("SkiView.WG.FirstPerson");
+                SkiViewGcTrace.End("SkiView.UpdateCamera");
+            }
             // COLIN-OCC210: spray view corridor from the player camera to the skier (high chase / close chase, slalom pass only)
+            SkiViewGcTrace.Begin("SkiView.WG.Occlusion");
             if (spray != null)
             {
                 bool occ = cam != null && cameraFollow && !jcLast && (camMode == CamMode.SkierChase || camMode == CamMode.CloseChase)
@@ -1274,8 +1283,12 @@ namespace SkiView
                 spray.SetOcclusionView125(occ, cam != null ? cam.transform.position : Vector3.zero, skierPos, occHead,
                     handle != null ? handle.position : skierPos + Vector3.up);
             }
+            SkiViewGcTrace.End("SkiView.WG.Occlusion");
+            SkiViewGcTrace.Begin("SkiView.WG.TrickBuoys");
             SinkTrickBuoys();
+            SkiViewGcTrace.End("SkiView.WG.TrickBuoys");
             // A trick entry that is not in the air belongs on the water. A leftover lift left the skier standing in the sky.
+            SkiViewGcTrace.Begin("SkiView.WG.TrickGround");
             if (mode == Mode.Trick && skier != null && trickAirY > 2.2f)
             {
                 trickAirY = 0f;
@@ -1287,6 +1300,7 @@ namespace SkiView
                 grounded.y = skierPos.y;
                 skier.position = grounded;
             }
+            SkiViewGcTrace.End("SkiView.WG.TrickGround");
             SkiViewGcTrace.End("SkiView.Apply.WaterGlobals");
         }
 
@@ -1735,10 +1749,17 @@ namespace SkiView
             if (DebugSideCam211()) return;   // REF211-POSE-FIX: F8 debug side camera (SkiViewGame.SideCam211.cs), dev/editor only
 #endif
             SkiViewGcTrace.Begin("SkiView.Cam.Mode");
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Switch");
             if (camMode != camModeLast) { bool wasFace = camModeLast == CamMode.FaceCloseUp; BeginCamBlend(); camModeLast = camMode; if (camMode == CamMode.FaceCloseUp) { faceCamOff = Vector3.zero; camBlend = 1f; } if (wasFace || camMode == CamMode.FaceCloseUp) SetHair125(jumpMode); }
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Switch");
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Osprey");
             if (mhShown211) UpdateOspreyMH211();   // 6d2i: re-assert the SV_Head/Hair125 renderer hide after a SetHair125 on a face-cam switch (no one-frame Hair125 flash)
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Osprey");
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Jump");
             bool jc = camMode != CamMode.FirstPerson && UpdateJumpCamera(snap);   // pass 14: shore camera through the ramp, flight and ride-out
             if (jc != jcLast) { if (!jc) BeginCamBlend(); jcLast = jc; }
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Jump");
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.View");
             if (!jc)
             {
                 if (camMode == CamMode.Broadcast) UpdateBroadcastCamera(snap);
@@ -1747,8 +1768,13 @@ namespace SkiView
                 else if (camMode == CamMode.FaceCloseUp) UpdateFaceCamera(snap);
                 else UpdateHighChaseCamera(snap);
             }
+            SkiViewGcTrace.End("SkiView.Cam.Mode.View");
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Heads");
             UpdateMhHeads12();   // r12-mhheads r4: AFTER UpdateFaceCamera so MH ForceLOD is not left at Athletes/Osprey maximumLODLevel clamp (Phone-M/L); re-hide / crew / rebuild; 0 B per frame
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Heads");
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Blend");
             ApplyCamBlend(snap);
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Blend");
             SkiViewGcTrace.End("SkiView.Cam.Mode");
             SkiViewGcTrace.Begin("SkiView.Cam.Trees");
             KeepCameraOutOfTrees();
