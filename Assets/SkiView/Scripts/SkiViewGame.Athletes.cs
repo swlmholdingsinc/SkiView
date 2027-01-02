@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 namespace SkiView
 {
     // r6b3: 4 selectable athletes + SV_Head male/female UV-exact maps + zero-lag co-moving ATHLETE CLOSE-UP portrait camera
@@ -68,7 +68,7 @@ namespace SkiView
         GameObject faceMale125, faceFemale125, ponytail125;
         bool SV_HeadTried;
 
-        void EnsureSV_Head()
+        void EnsureSV_Head() { if (IsMHSkierPackage) return; EnsureSV_Head_Impl(); } void EnsureSV_Head_Impl()
         {
             if (SV_HeadTried) return;
             SV_HeadTried = true;

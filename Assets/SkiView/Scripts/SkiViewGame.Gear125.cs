@@ -213,7 +213,7 @@ namespace SkiView
             return m;
         }
 
-        void EnsureGear125()
+        void EnsureGear125() { if (IsMHSkierPackage) { gear125Tried = true; return; } EnsureGear125_Impl(); } void EnsureGear125_Impl()
         {
             if (gear125Tried) return;
             gear125Tried = true;

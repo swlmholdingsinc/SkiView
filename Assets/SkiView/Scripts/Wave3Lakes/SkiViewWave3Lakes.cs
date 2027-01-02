@@ -542,10 +542,23 @@ namespace SkiView
 
         static string F(float v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
+        static bool quitting;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetQuitFlag() { quitting = false; }
+        void OnApplicationQuit() { quitting = true; }
+
         void OnDestroy()
         {
             if (live == this) live = null;
             SkiViewQuality.Changed -= PushWind;
+            if (quitting || !gameObject.scene.isLoaded)
+            {
+                floaters.Clear();
+                matSaved.Clear();
+                skySaved.Clear();
+                owned.Clear();
+                return;
+            }
             foreach (var f in floaters) if (f.t != null && Mathf.Abs(f.t.position.y - f.lastY) < 1e-5f) { var p = f.t.position; p.y = f.baseY; f.t.position = p; if (f.boat) f.t.rotation = f.baseRot; }
             foreach (var s in matSaved) if (s.r != null) s.r.sharedMaterial = s.m;
             if (skyMat != null) for (int i = skySaved.Count - 1; i >= 0; i--) { var s = skySaved[i]; if (s.v.w < 0f) skyMat.SetFloat(s.p, s.v.x); else skyMat.SetColor(s.p, (Color)s.v); }

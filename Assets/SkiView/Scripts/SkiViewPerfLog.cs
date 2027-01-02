@@ -17,7 +17,8 @@ namespace SkiView
     /// 2.0.8 Perf Logger + per-frame mixamorig joint_world.csv + Deterministic Headless Bench Autopilot.
     /// Compiled in UNITY_EDITOR and when SKIVIEW_PERFLOG is defined; gated at runtime on -skiviewBench (or SKIVIEW_BENCH=1 in Editor).
     /// Renders offscreen at 2868x1320 in headless Editor Bench mode (no visible Game window).
-    /// Zero getenv calls in shipping builds.
+    /// -skiviewGpuPass (UNITY_EDITOR, no -batchmode) renders to the screen/backbuffer, samples FrameTimingManager with lag,
+    /// and writes per-lake GPU p50/p95/worst. Zero getenv calls in shipping builds. Hot-path CSV uses a preallocated char buffer (no per-frame string formatting).
     /// </summary>
     public static class SkiViewPerfLog
     {
@@ -26,6 +27,24 @@ namespace SkiView
         public const int BENCH_RT_W = 2868;
         public const int BENCH_RT_H = 1320;
         const float STEADY_DROP_S = 5.0f;
+        const int OWNER_ENV = 0, OWNER_BOAT = 1, OWNER_SKIER = 2, OWNER_RUNTIME = 3;
+        const int TIMING_CAP = 8;
+        const double NS_TO_MS = 1e-6;
+        const double TIMING_MISSING = -1.0;
+        const int SRC_NONE = 0, SRC_FTM = 1, SRC_CPU_RENDER_FT = 2, SRC_RENDER_THREAD = 3;
+        const int SRC_GFX_PROCESS = 4, SRC_GFX_WAIT_PRESENT = 5, SRC_GFX_PRESENT = 6;
+        const int SRC_URP = 7, SRC_CAMERA_RENDER = 8, SRC_GPU_REC = 9;
+        const int SRC_UNAVAILABLE_BATCHMODE = 10;
+        const int MAIN_SRC_NONE = 0, MAIN_SRC_THREAD = 1, MAIN_SRC_FT = 2, MAIN_SRC_DT = 3, MAIN_SRC_FTM = 4;
+        const int SUB_SRC_NONE = 0, SUB_SRC_PLAYERLOOP = 1, SUB_SRC_CAMERA_STACK = 2, SUB_SRC_DO_RENDER_LOOP = 3;
+        static readonly ProfilerRecorderOptions MarkerOpts =
+            ProfilerRecorderOptions.Default | ProfilerRecorderOptions.SumAllSamplesInFrame;
+        static readonly string[] GpuSrcNames = {
+            "none", "ftm", "cpu_render_ft", "render_thread", "gfx_process", "gfx_wait_present",
+            "gfx_present", "urp", "camera_render", "gpu_rec", "unavailable_batchmode"
+        };
+        static readonly string[] MainSrcNames = { "none", "main_thread", "cpu_main_ft", "unscaled_dt", "ftm" };
+        static readonly string[] SubmitSrcNames = { "none", "playerloop", "inl_rendercamerastack", "dorenderloop_internal" };
 
         public static readonly string[] All13LakeScenes = {
             "Assets/SkiView/Scenes/SkiViewLake.unity",
@@ -43,6 +62,8 @@ namespace SkiView
             "Assets/SkiView/Scenes/SkiViewLake_calderacove.unity",
         };
 
+        static readonly string[] ModeNames = { "Turn", "Pass", "Fallen", "DeepStart", "Jump", "Sink", "Trick" };
+
         class LakeAgg
         {
             public string name;
@@ -51,10 +72,13 @@ namespace SkiView
             public readonly List<float> cpuMs = new List<float>(1024);
             public readonly List<float> gpuMs = new List<float>(1024);
             public long maxTris, maxBatches, maxSetPass, maxGcB;
+            public long maxMainBatches, maxMainSetPass, maxShadowBatches, maxShadowSetPass;
+            public long maxEnvSetPass, maxBoatSetPass, maxSkierSetPass, maxRuntimeSetPass;
             public int maxShadowCasters, maxLights, maxTransDraws, maxParticlesTotal, maxParticlesSpray, maxParticlesWake, maxParticleSystems;
             public float maxParticleScreen, maxOverdrawEst;
             public double steadyTexMbSum;
             public double steadyTexMbLast;
+            public bool jumpEngaged;
         }
 
         static bool initialized;
@@ -69,20 +93,83 @@ namespace SkiView
         static string outDir;
         static string prefix;
         static string sessionId;
+        static string cachedLakeName = "";
 
         static StreamWriter framesW;
         static StreamWriter eventsW;
         static StreamWriter jointsW;
         static Transform[] mixamoBones;
-        static readonly FrameTiming[] timings = new FrameTiming[1];
+        static readonly FrameTiming[] timings = new FrameTiming[TIMING_CAP];
         static RenderTexture benchRt;
 
         static ProfilerRecorder recTris, recVerts, recBatches, recSetPass, recGc, recShadowCasters;
+        static ProfilerRecorder recCpuMainFt, recCpuRenderFt, recGpuFt;
+        static ProfilerRecorder recMainThread, recRenderThread;
+        static ProfilerRecorder recGfxProcess, recGfxWaitPresent, recGfxWaitPresentOnGfx, recGfxPresent;
+        static ProfilerRecorder recUrpRender, recUrpRenderInl, recCameraRender;
+        static ProfilerRecorder recPlayerLoop, recRenderCameraStack, recDoRenderLoop;
         static readonly List<float> cpuMsSamples = new List<float>(4096);
         static readonly List<float> gpuMsSamples = new List<float>(4096);
+        static readonly List<float> submitMsSamples = new List<float>(4096);
         static readonly List<float> dtMsSamples = new List<float>(4096);
         static long maxTris, maxVerts, maxBatches, maxSetPass, maxGcB;
+        static long maxMainBatches, maxMainSetPass, maxShadowBatches, maxShadowSetPass;
         static double maxTexMb, maxUnityMb;
+        static uint lastFtSamples;
+        static int lastCpuRenderSrc, lastGpuSrc, lastCpuMainSrc, lastSubmitSrc;
+        static int gpuMissingFrames, renderMissingFrames;
+        static int gpuValidSamples, submitValidSamples;
+        static bool batchModeTimingUnavailable;
+
+        // -skiviewGpuPass: backbuffer FrameTimingManager capture (editor, non-batchmode).
+        const float GPU_PASS_SLALOM_S = 30.0f;
+        const float GPU_PASS_WARMUP_S = 5.0f;
+        const int GPU_PASS_FRAME_CAP = 32768;
+        const int GPU_SRC_FTM = 1, GPU_SRC_UNAVAILABLE = 2;
+        static readonly string[] GpuPassLakeIds = {
+            "skiview", "cedarbend", "saltwhite", "villaserena", "tallpine", "heronmarsh",
+            "harrowpond", "gulfwind", "saguaro", "marrowind", "nightfire", "glaciermirror", "calderacove"
+        };
+        static readonly string[] GpuPassLakeScenes = {
+            "Assets/SkiView/Scenes/SkiViewLake.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_cedarbend.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_saltwhite.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_villaserena.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_tallpine.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_heronmarsh.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_harrowpond.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_gulfwind.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_saguaro.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_marrowind.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_nightfire.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_glaciermirror.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_calderacove.unity",
+        };
+        static bool gpuPassArmed;
+        static bool gpuPassActive;
+        static bool gpuPassCompleted;
+        static bool gpuPassFailed;
+        static bool gpuPassInitialized;
+        static bool gpuPassSceneLoading;
+        static int gpuPassLakeIdx;
+        static int gpuPassFrameIndex;
+        static int gpuPassLakeFrames;
+        static float gpuPassLakeT;
+        static double gpuPassStartTime;
+        static StreamWriter gpuPassFramesW;
+        static StreamWriter gpuPassSummaryW;
+        static readonly FrameTiming[] gpuPassTimings = new FrameTiming[TIMING_CAP];
+        static readonly int[] gpFrame = new int[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpTS = new float[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpLakeT = new float[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpDtMs = new float[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpGpuMs = new float[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpCpuRenderMs = new float[GPU_PASS_FRAME_CAP];
+        static readonly byte[] gpGpuSrc = new byte[GPU_PASS_FRAME_CAP];
+        static readonly byte[] gpCpuSrc = new byte[GPU_PASS_FRAME_CAP];
+        static readonly uint[] gpFtSamples = new uint[GPU_PASS_FRAME_CAP];
+        static readonly byte[] gpWarmup = new byte[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpGpuValid = new float[GPU_PASS_FRAME_CAP];
 
         // Cached scene counters (refreshed on scene load and every 60 frames to avoid per-frame allocations)
         static int cachedRealtimeLights;
@@ -92,6 +179,23 @@ namespace SkiView
         static ParticleSystemRenderer[] cachedParticleRenderers;
         static bool[] cachedParticleIsBoat;
         static int counterRefreshCountdown;
+        static Renderer[] cachedRenderers;
+        static int[] cachedRendererOwner;
+        static int[] cachedRendererSubs;
+        static int[] cachedRendererMatId;
+        static bool[] cachedRendererShadow;
+        static int cachedRendererN;
+        static Terrain cachedTerrain;
+        static Camera cachedReflCam;
+        static int cachedCascades = 1;
+        static readonly Plane[] frustumPlanes = new Plane[6];
+        static readonly int[] matScratch = new int[256];
+        static readonly int[] ownerMatN = new int[4];
+        static readonly int[] ownerBatchN = new int[4];
+        static readonly int[] ownerShadowMatN = new int[4];
+        static readonly int[] ownerShadowBatchN = new int[4];
+        static readonly char[] lineBuf = new char[2048];
+        static int lp;
 
         // Mode timeline & per-lake steady-state aggregation
         static string lastModeStr;
@@ -107,10 +211,14 @@ namespace SkiView
         static float soakDurationS = 1200f;
         static float slalomDurationS = 60f, trickDurationS = 30f, jumpDurationS = 20f, idleDurationS = 10f;
         static bool sceneLoading;
+        static float jumpRetryT;
+        static Transform benchRamp;
         static readonly StringBuilder sb = new StringBuilder(2048);
 
         public static bool BenchActive => benchActive;
         public static bool BenchCompleted => benchCompleted;
+        public static bool GpuPassCompleted => gpuPassCompleted;
+        public static bool GpuPassFailed => gpuPassFailed;
         public static string OutputDir => outDir;
 
         static string GetCliArg(string flag)
@@ -136,6 +244,8 @@ namespace SkiView
             enabledChecked = true;
             runtimeEnabled = benchArmed || HasCliFlag("-skiviewBench") || HasCliFlag("-skiviewPerfLog");
 #if UNITY_EDITOR
+            if (!runtimeEnabled && (gpuPassArmed || HasCliFlag("-skiviewGpuPass")))
+                runtimeEnabled = true;
             if (!runtimeEnabled && (Environment.GetEnvironmentVariable("SKIVIEW_BENCH") == "1" ||
                 Environment.GetEnvironmentVariable("SKIVIEW_PERFLOG") == "1"))
                 runtimeEnabled = true;
@@ -161,6 +271,17 @@ namespace SkiView
             if (maxLakes > 0) benchMaxLakes = Mathf.Clamp(maxLakes, 1, All13LakeScenes.Length);
         }
 
+        public static void ArmGpuPass(string customOutDir, string customPrefix)
+        {
+            gpuPassArmed = true;
+            gpuPassCompleted = false;
+            gpuPassFailed = false;
+            runtimeEnabled = true;
+            enabledChecked = true;
+            if (!string.IsNullOrEmpty(customOutDir)) outDir = customOutDir;
+            if (!string.IsNullOrEmpty(customPrefix)) prefix = customPrefix;
+        }
+
         static void EnsureBenchRt()
         {
 #if UNITY_EDITOR
@@ -174,8 +295,68 @@ namespace SkiView
 #endif
         }
 
+        static int MeshSubCount(Renderer r)
+        {
+            Mesh sm = null;
+            var smr = r as SkinnedMeshRenderer;
+            if (smr != null) sm = smr.sharedMesh;
+            else
+            {
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf != null) sm = mf.sharedMesh;
+            }
+            if (sm == null) return 1;
+            int n = sm.subMeshCount;
+            return n > 0 ? n : 1;
+        }
+
+        static int OwnerOf(Renderer r, SkiViewGame game)
+        {
+            int layer = r.gameObject.layer;
+            if (layer == PlanarReflection.SKIER_BODY_LAYER || layer == PlanarReflection.FP_LAYER) return OWNER_SKIER;
+            Transform t = r.transform;
+            if (game != null)
+            {
+                if (game.skier != null && (t == game.skier || t.IsChildOf(game.skier))) return OWNER_SKIER;
+                if (game.rig != null && t.IsChildOf(game.rig.transform)) return OWNER_SKIER;
+                if (game.ski != null && (t == game.ski || t.IsChildOf(game.ski))) return OWNER_SKIER;
+                if (game.jumpSkiL != null && (t == game.jumpSkiL || t.IsChildOf(game.jumpSkiL))) return OWNER_SKIER;
+                if (game.jumpSkiR != null && (t == game.jumpSkiR || t.IsChildOf(game.jumpSkiR))) return OWNER_SKIER;
+                if (game.boat != null && (t == game.boat || t.IsChildOf(game.boat))) return OWNER_BOAT;
+            }
+            while (t != null)
+            {
+                string n = t.name;
+                if (n.IndexOf("SkiViewUI", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Canvas", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("EventSystem", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Volume", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("ContactShadow", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return OWNER_RUNTIME;
+                if (n.IndexOf("SkiBoat", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n == "Boat" ||
+                    n.IndexOf("Crew_", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return OWNER_BOAT;
+                if (n.IndexOf("mixamorig", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Skier", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return OWNER_SKIER;
+                t = t.parent;
+            }
+            if (r is ParticleSystemRenderer)
+            {
+                string pn = r.name;
+                if (pn.IndexOf("Boat", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    pn.IndexOf("Wake", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    pn.IndexOf("Prop", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return OWNER_BOAT;
+                if (pn.IndexOf("Spray", StringComparison.OrdinalIgnoreCase) >= 0) return OWNER_SKIER;
+            }
+            return OWNER_ENV;
+        }
+
         static void RefreshSceneCaches()
         {
+            var game = UnityEngine.Object.FindFirstObjectByType<SkiViewGame>();
             int lights = 0;
             foreach (var l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
             {
@@ -184,23 +365,63 @@ namespace SkiView
             }
             cachedRealtimeLights = lights;
 
-            int trans = 0, shadows = 0;
-            foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            var rends = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            int trans = 0, shadows = 0, keep = 0;
+            for (int i = 0; i < rends.Length; i++)
             {
+                var r = rends[i];
                 if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                keep++;
                 if (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) shadows++;
                 var mats = r.sharedMaterials;
                 if (mats != null)
                 {
-                    for (int i = 0; i < mats.Length; i++)
+                    for (int m = 0; m < mats.Length; m++)
                     {
-                        var m = mats[i];
-                        if (m != null && m.renderQueue >= 2500) { trans++; break; }
+                        var mat = mats[m];
+                        if (mat != null && mat.renderQueue >= 2500) { trans++; break; }
                     }
                 }
             }
             cachedTransparentDraws = trans;
             cachedShadowCastersFallback = shadows;
+
+            if (cachedRenderers == null || cachedRenderers.Length < keep)
+            {
+                int cap = Mathf.NextPowerOfTwo(Mathf.Max(64, keep));
+                cachedRenderers = new Renderer[cap];
+                cachedRendererOwner = new int[cap];
+                cachedRendererSubs = new int[cap];
+                cachedRendererMatId = new int[cap];
+                cachedRendererShadow = new bool[cap];
+            }
+            cachedRendererN = 0;
+            for (int i = 0; i < rends.Length; i++)
+            {
+                var r = rends[i];
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (cachedRendererN >= cachedRenderers.Length) break;
+                cachedRenderers[cachedRendererN] = r;
+                cachedRendererOwner[cachedRendererN] = OwnerOf(r, game);
+                cachedRendererSubs[cachedRendererN] = MeshSubCount(r);
+                var mat = r.sharedMaterial;
+                cachedRendererMatId[cachedRendererN] = mat != null ? mat.GetInstanceID() : 0;
+                cachedRendererShadow[cachedRendererN] = r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off;
+                cachedRendererN++;
+            }
+
+            cachedTerrain = Terrain.activeTerrain;
+            cachedCascades = Mathf.Max(1, QualitySettings.shadowCascades);
+            var rp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            if (rp != null) cachedCascades = Mathf.Max(1, rp.shadowCascadeCount);
+            cachedReflCam = null;
+            var cams = Camera.allCameras;
+            for (int i = 0; i < cams.Length; i++)
+            {
+                var c = cams[i];
+                if (c != null && c.enabled && c.name.IndexOf("PlanarReflection", StringComparison.OrdinalIgnoreCase) >= 0)
+                { cachedReflCam = c; break; }
+            }
 
             var pss = UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
             cachedParticles = pss;
@@ -219,11 +440,99 @@ namespace SkiView
             counterRefreshCountdown = 60;
         }
 
+        static bool AddMat(int id, ref int n)
+        {
+            for (int i = 0; i < n; i++) if (matScratch[i] == id) return false;
+            if (n < matScratch.Length) matScratch[n++] = id;
+            return true;
+        }
+
+        static void AuditDraws(Camera cam,
+            out int mainBatches, out int mainSetPass, out int shadowBatches, out int shadowSetPass,
+            out int reflBatches, out int reflSetPass)
+        {
+            mainBatches = 0; mainSetPass = 0; shadowBatches = 0; shadowSetPass = 0; reflBatches = 0; reflSetPass = 0;
+            for (int o = 0; o < 4; o++)
+            {
+                ownerMatN[o] = 0; ownerBatchN[o] = 0; ownerShadowMatN[o] = 0; ownerShadowBatchN[o] = 0;
+            }
+            int camMask = cam != null ? cam.cullingMask : ~0;
+            bool havePlanes = false;
+            if (cam != null)
+            {
+                GeometryUtility.CalculateFrustumPlanes(cam, frustumPlanes);
+                havePlanes = true;
+            }
+            float shadowDist = QualitySettings.shadowDistance;
+            Vector3 cp = cam != null ? cam.transform.position : Vector3.zero;
+
+            for (int o = 0; o < 4; o++)
+            {
+                int matN = 0;
+                int batches = 0;
+                for (int i = 0; i < cachedRendererN; i++)
+                {
+                    if (cachedRendererOwner[i] != o) continue;
+                    var r = cachedRenderers[i];
+                    if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                    if (((1 << r.gameObject.layer) & camMask) == 0) continue;
+                    if (havePlanes && !GeometryUtility.TestPlanesAABB(frustumPlanes, r.bounds)) continue;
+                    batches += cachedRendererSubs[i];
+                    int mid = cachedRendererMatId[i];
+                    if (mid != 0) AddMat(mid, ref matN);
+                }
+                ownerBatchN[o] = batches;
+                ownerMatN[o] = matN;
+                mainBatches += batches;
+                mainSetPass += matN;
+            }
+
+            if (cachedTerrain != null && cachedTerrain.drawTreesAndFoliage)
+            {
+                mainBatches += 8;
+                mainSetPass += 2;
+                ownerBatchN[OWNER_ENV] += 8;
+                ownerMatN[OWNER_ENV] += 2;
+            }
+
+            // Shadow passes: count to the caster's owner, times cascade count.
+            int cascades = Mathf.Max(1, cachedCascades);
+            for (int o = 0; o < 4; o++)
+            {
+                int matN = 0;
+                int batches = 0;
+                for (int i = 0; i < cachedRendererN; i++)
+                {
+                    if (cachedRendererOwner[i] != o || !cachedRendererShadow[i]) continue;
+                    var r = cachedRenderers[i];
+                    if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                    if (shadowDist > 0f && Vector3.Distance(r.bounds.ClosestPoint(cp), cp) > shadowDist) continue;
+                    batches += cachedRendererSubs[i] * cascades;
+                    int mid = cachedRendererMatId[i];
+                    if (mid != 0) AddMat(mid, ref matN);
+                }
+                ownerShadowBatchN[o] = batches;
+                ownerShadowMatN[o] = matN;
+                shadowBatches += batches;
+                shadowSetPass += matN;
+            }
+
+            if (cachedReflCam != null)
+            {
+                // Planar reflection is currently forced off in PlanarReflection; count only if a live camera exists.
+                reflBatches = mainBatches;
+                reflSetPass = mainSetPass;
+            }
+        }
+
         static void BeginLakeAgg(string sceneName, double nowS)
         {
             currentLakeLoadedAtS = nowS;
-            currentLakeAgg = new LakeAgg { name = sceneName, loadTimeS = nowS };
+            cachedLakeName = sceneName ?? "";
+            currentLakeAgg = new LakeAgg { name = cachedLakeName, loadTimeS = nowS };
             lakeAggs.Add(currentLakeAgg);
+            jumpRetryT = 0f;
+            benchRamp = null;
             RefreshSceneCaches();
         }
 
@@ -242,6 +551,141 @@ namespace SkiView
             if (Time.timeScale < 0.99f) Time.timeScale = 1f;
         }
 
+        static string LakeIdOf(SkiViewGame game)
+        {
+            if (game != null && !string.IsNullOrEmpty(game.lakeId)) return game.lakeId;
+            string n = cachedLakeName;
+            if (string.IsNullOrEmpty(n)) n = SceneManager.GetActiveScene().name;
+            if (n == "SkiViewLake") return "skiview";
+            const string pfx = "SkiViewLake_";
+            if (n.StartsWith(pfx, StringComparison.Ordinal)) return n.Substring(pfx.Length);
+            return n;
+        }
+
+        static int JumpDirForLake(string id)
+        {
+            if (id == "saguaro") return -1;
+            if (id == "heronmarsh" || id == "tallpine" || id == "harrowpond" || id == "marrowind" ||
+                id == "gulfwind" || id == "saltwhite") return -1;
+            return 1;
+        }
+
+        static float RampFromSlalom(string id)
+        {
+            if (id == "saguaro") return 19.92732f;
+            if (id == "saltwhite") return 22.0f;
+            if (id == "harrowpond") return 21.02818f;
+            if (id == "tallpine") return 20.04642f;
+            if (id == "marrowind") return 19.96325f;
+            if (id == "gulfwind") return 14.97387f;
+            if (id == "heronmarsh") return 6.2733f;
+            return 18.5f;
+        }
+
+        static bool TryVenueRamp(string id, out Vector3 lip, out Vector3 fwd, out int jumpDir)
+        {
+            lip = Vector3.zero; fwd = Vector3.forward; jumpDir = JumpDirForLake(id);
+            if (id == "saguaro")
+            {
+                lip = new Vector3(20.7273f, 0f, -20.4359f);
+                fwd = new Vector3(0.0384f, 0f, -0.9993f);
+                jumpDir = -1;
+                return true;
+            }
+            return false;
+        }
+
+        static void PlaceCourseRamp(SkiViewGame game, string id, out Vector3 lip, out Vector3 fwd, out int jumpDir)
+        {
+            jumpDir = JumpDirForLake(id);
+            fwd = Vector3.forward;
+            lip = Vector3.zero;
+            if (game == null || game.path == null) return;
+            game.jumpDir = jumpDir;
+            Vector3 f = game.path.CourseFwd(jumpDir); f.y = 0f;
+            if (f.sqrMagnitude < 1e-6f) f = Vector3.forward;
+            f.Normalize();
+            float s = game.path.FindS(jumpDir, 55f);
+            Vector3 p = game.path.Position(s);
+            Vector3 tan = game.path.Tangent(s); tan.y = 0f;
+            if (tan.sqrMagnitude > 1e-6f) tan.Normalize(); else tan = f;
+            Vector3 side = Vector3.Cross(Vector3.up, tan);
+            if (side.sqrMagnitude < 1e-6f) side = Vector3.right;
+            side.Normalize();
+            float dist = RampFromSlalom(id);
+            Vector3 a = p + side * dist; a.y = 0f;
+            Vector3 b = p - side * dist; b.y = 0f;
+            lip = a;
+            if (game.playBox != null && game.OutsidePlayBox(a) > 0.5f && game.OutsidePlayBox(b) <= 0.5f) lip = b;
+            fwd = f;
+        }
+
+        static Transform SpawnBenchRamp(Vector3 lip, Vector3 fwd)
+        {
+            if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.forward;
+            fwd.y = 0f; fwd.Normalize();
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "JumpRamp";
+            var col = go.GetComponent<Collider>();
+            if (col != null) UnityEngine.Object.Destroy(col);
+            go.transform.SetPositionAndRotation(lip, Quaternion.LookRotation(fwd, Vector3.up));
+            go.transform.localScale = new Vector3(4.22f, 0.12f, 6.85f);
+            var rend = go.GetComponent<MeshRenderer>();
+            if (rend != null)
+            {
+                var sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Sprites/Default");
+                if (sh != null) rend.sharedMaterial = new Material(sh) { color = new Color(0.75f, 0.18f, 0.16f, 1f) };
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+            return go.transform;
+        }
+
+        /// <summary>
+        /// Bench jump route: bind an existing JumpRamp, else spawn one on lakes whose bake left jumpRamp unset
+        /// (cedarbend, villaserena, saguaro). BeginJumpRound returns immediately when jumpRamp is null.
+        /// </summary>
+        public static bool EnsureBenchJumpRoute(SkiViewGame game)
+        {
+            if (game == null) return false;
+            if (game.jumpRamp != null) return true;
+            var found = GameObject.Find("JumpRamp");
+            if (found != null)
+            {
+                game.jumpRamp = found.transform;
+                return true;
+            }
+            string id = LakeIdOf(game);
+            Vector3 lip, fwd; int jumpDir;
+            if (!TryVenueRamp(id, out lip, out fwd, out jumpDir))
+                PlaceCourseRamp(game, id, out lip, out fwd, out jumpDir);
+            game.jumpDir = jumpDir;
+            if (game.rampHeight < 0.5f) game.rampHeight = 1.65f;
+            if (game.rampLenOut < 1f) game.rampLenOut = 6.85f;
+            if (game.rampWidth < 1f) game.rampWidth = 4.22f;
+            benchRamp = SpawnBenchRamp(lip, fwd);
+            game.jumpRamp = benchRamp;
+            LogEvent("bench_ramp_spawn", "lake=" + id + ";jumpDir=" + jumpDir);
+            return game.jumpRamp != null;
+        }
+
+        static void StartBenchJump(SkiViewGame game)
+        {
+            DismissTitleIfOpen();
+            game.autopilot = true;
+            EnsureBenchJumpRoute(game);
+            jumpRetryT = 0f;
+            game.BeginJumpRound();
+            if (currentLakeAgg != null && game.mode == SkiViewGame.Mode.Jump) currentLakeAgg.jumpEngaged = true;
+            LogEvent("jump_start", "lake=" + LakeIdOf(game) + ";ramp=" + (game.jumpRamp != null ? 1 : 0) + ";mode=" + ModeName(game.mode));
+        }
+
+        static string ModeName(SkiViewGame.Mode mode)
+        {
+            int i = (int)mode;
+            if (i >= 0 && i < ModeNames.Length) return ModeNames[i];
+            return "Unknown";
+        }
+
         static void EnsureInit(SkiViewGame game)
         {
             if (initialized) return;
@@ -256,7 +700,6 @@ namespace SkiView
 #endif
                 if (string.IsNullOrEmpty(outDir)) outDir = Path.Combine(Application.persistentDataPath, "PerfLogs");
             }
-            // Read CLI overrides directly after Play Mode domain reload (static fields reset on domain reload)
             string sTmp;
             if (!string.IsNullOrEmpty(sTmp = GetCliArg("-skiviewSoakS")) && float.TryParse(sTmp, NumberStyles.Float, CultureInfo.InvariantCulture, out float fSoak) && fSoak >= 0f) soakDurationS = fSoak;
             if (!string.IsNullOrEmpty(sTmp = GetCliArg("-skiviewIdleS")) && float.TryParse(sTmp, NumberStyles.Float, CultureInfo.InvariantCulture, out float fIdle) && fIdle >= 0f) idleDurationS = fIdle;
@@ -281,6 +724,14 @@ namespace SkiView
             frameIndex = 0;
             lastModeStr = null;
             lakeAggs.Clear();
+            lastFtSamples = 0;
+            lastCpuRenderSrc = lastGpuSrc = SRC_NONE;
+            lastCpuMainSrc = MAIN_SRC_NONE;
+            lastSubmitSrc = SUB_SRC_NONE;
+            gpuMissingFrames = renderMissingFrames = 0;
+            gpuValidSamples = 0;
+            submitValidSamples = 0;
+            batchModeTimingUnavailable = Application.isBatchMode;
 
             recTris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
             recVerts = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Vertices Count");
@@ -288,16 +739,33 @@ namespace SkiView
             recSetPass = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
             recGc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             recShadowCasters = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Shadow Casters Count");
+            recCpuMainFt = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Main Thread Frame Time", TIMING_CAP);
+            recCpuRenderFt = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Render Thread Frame Time", TIMING_CAP);
+            recGpuFt = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GPU Frame Time", TIMING_CAP);
+            recMainThread = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread", TIMING_CAP);
+            recRenderThread = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Render Thread", TIMING_CAP, MarkerOpts);
+            recGfxProcess = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Gfx.ProcessCommands", TIMING_CAP, MarkerOpts);
+            recGfxWaitPresent = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Gfx.WaitForPresent", TIMING_CAP, MarkerOpts);
+            recGfxWaitPresentOnGfx = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Gfx.WaitForPresentOnGfxThread", TIMING_CAP, MarkerOpts);
+            recGfxPresent = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Gfx.PresentFrame", TIMING_CAP, MarkerOpts);
+            recUrpRender = ProfilerRecorder.StartNew(ProfilerCategory.Render, "UniversalRenderPipeline.RenderSingleCamera", TIMING_CAP, MarkerOpts);
+            recUrpRenderInl = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Inl_UniversalRenderPipeline.RenderSingleCameraInternal", TIMING_CAP, MarkerOpts);
+            recCameraRender = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Camera.Render", TIMING_CAP, MarkerOpts);
+            recPlayerLoop = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "PlayerLoop", TIMING_CAP, MarkerOpts);
+            recRenderCameraStack = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Inl_RenderCameraStack", TIMING_CAP, MarkerOpts);
+            recDoRenderLoop = ProfilerRecorder.StartNew(ProfilerCategory.Render, "RenderPipelineManager.DoRenderLoop_Internal", TIMING_CAP, MarkerOpts);
+
+            FrameTimingManager.CaptureFrameTimings();
 
             framesW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_frames.csv"), false, Encoding.UTF8);
-            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase");
+            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase,engine_batches,engine_setpass,main_batches,main_setpass,shadow_batches,shadow_setpass,refl_batches,refl_setpass,env_setpass,boat_setpass,skier_setpass,runtime_setpass,env_shadow_setpass,boat_shadow_setpass,skier_shadow_setpass,runtime_shadow_setpass,env_batches,boat_batches,skier_batches,runtime_batches,ft_samples,cpu_render_src,gpu_src,cpu_main_src,render_submit_ms,render_submit_src");
 
             eventsW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_events.csv"), false, Encoding.UTF8);
             eventsW.WriteLine("frame,t_s,event,detail");
 
             InitJointWriter(game);
             string initScene = SceneManager.GetActiveScene().name;
-            LogEvent("session_start", $"seed={BENCH_SEED};capture60={(captureFramerate60 ? 1 : 0)};scene={initScene};rt={BENCH_RT_W}x{BENCH_RT_H}");
+            LogEvent("session_start", "seed=" + BENCH_SEED + ";capture60=" + (captureFramerate60 ? 1 : 0) + ";scene=" + initScene + ";rt=" + BENCH_RT_W + "x" + BENCH_RT_H + ";ft=" + (FrameTimingManager.IsFeatureEnabled() ? 1 : 0) + ";batchmode=" + (batchModeTimingUnavailable ? 1 : 0));
             BeginLakeAgg(initScene, 0.0);
 
             bool autoBench = benchArmed || HasCliFlag("-skiviewBench");
@@ -315,6 +783,8 @@ namespace SkiView
         {
             sceneLoading = false;
             mixamoBones = null;
+            benchRamp = null;
+            jumpRetryT = 0f;
             double nowS = Time.realtimeSinceStartupAsDouble - startTime;
             LogEvent("scene_loaded", scene.name);
             BeginLakeAgg(scene.name, nowS);
@@ -359,12 +829,13 @@ namespace SkiView
             benchLakeIdx = 0;
             benchStageT = 0f;
             sceneLoading = false;
+            jumpRetryT = 0f;
             captureFramerate60 = fixed60;
             UnityEngine.Random.InitState(BENCH_SEED);
             if (captureFramerate60) Time.captureFramerate = 60;
             EnsureBenchRt();
             if (game != null) { game.autopilot = true; game.timeScale = 1f; }
-            LogEvent("bench_start", $"seed={BENCH_SEED};capture60={(captureFramerate60 ? 1 : 0)};soak_s={soakDurationS:F0};lakes={benchMaxLakes}");
+            LogEvent("bench_start", "seed=" + BENCH_SEED + ";capture60=" + (captureFramerate60 ? 1 : 0) + ";soak_s=" + soakDurationS.ToString("F0", CultureInfo.InvariantCulture) + ";lakes=" + benchMaxLakes);
         }
 
         public static void StopBench()
@@ -373,7 +844,7 @@ namespace SkiView
             benchActive = false;
             benchCompleted = true;
             if (captureFramerate60) Time.captureFramerate = 0;
-            LogEvent("bench_stop", $"frames={frameIndex}");
+            LogEvent("bench_stop", "frames=" + frameIndex);
             FlushAndClose();
 #if UNITY_EDITOR
             if (Application.isBatchMode)
@@ -385,7 +856,14 @@ namespace SkiView
         {
             if (eventsW == null) return;
             double t = Time.realtimeSinceStartupAsDouble - startTime;
-            eventsW.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1:F4},{2},{3}", frameIndex, t, evt, detail.Replace(",", ";")));
+            eventsW.Write(frameIndex);
+            eventsW.Write(',');
+            eventsW.Write(t.ToString("F4", CultureInfo.InvariantCulture));
+            eventsW.Write(',');
+            eventsW.Write(evt);
+            eventsW.Write(',');
+            if (!string.IsNullOrEmpty(detail)) eventsW.Write(detail.Replace(",", ";"));
+            eventsW.Write('\n');
             eventsW.Flush();
         }
 
@@ -409,9 +887,256 @@ namespace SkiView
             }
         }
 
+        static double RecMs(ProfilerRecorder rec)
+        {
+            if (!rec.Valid) return 0.0;
+            long v = rec.LastValue;
+            if (v <= 0 && rec.Count > 0) v = rec.CurrentValue;
+            return v > 0 ? v * NS_TO_MS : 0.0;
+        }
+
+        static bool TryRecMs(ProfilerRecorder rec, out double ms)
+        {
+            ms = RecMs(rec);
+            return ms > 0.0;
+        }
+
+        static string SrcName(string[] names, int src)
+        {
+            if (src >= 0 && src < names.Length) return names[src];
+            return "none";
+        }
+
+        static void SampleSubmit(out double submitMs, out int submitSrc)
+        {
+            submitMs = TIMING_MISSING;
+            submitSrc = SUB_SRC_NONE;
+            if (TryRecMs(recRenderCameraStack, out submitMs)) submitSrc = SUB_SRC_CAMERA_STACK;
+            else if (TryRecMs(recDoRenderLoop, out submitMs)) submitSrc = SUB_SRC_DO_RENDER_LOOP;
+            else if (TryRecMs(recPlayerLoop, out submitMs)) submitSrc = SUB_SRC_PLAYERLOOP;
+            else { submitMs = TIMING_MISSING; submitSrc = SUB_SRC_NONE; }
+        }
+
+        static void SampleTimings(out double cpuMain, out double cpuRender, out double gpuMs,
+            out int cpuRenderSrc, out int gpuSrc, out int cpuMainSrc, out double submitMs, out int submitSrc)
+        {
+            // Capture every frame; GetLatestTimings returns lagged completed frames (typically 4).
+            FrameTimingManager.CaptureFrameTimings();
+            uint n = FrameTimingManager.GetLatestTimings((uint)timings.Length, timings);
+            lastFtSamples = n;
+
+            cpuMain = 0.0;
+            cpuMainSrc = MAIN_SRC_NONE;
+            cpuRender = TIMING_MISSING;
+            gpuMs = TIMING_MISSING;
+            cpuRenderSrc = SRC_NONE;
+            gpuSrc = SRC_NONE;
+            SampleSubmit(out submitMs, out submitSrc);
+
+            // Batchmode editor cannot provide GPU / render-thread timings. Mark them unavailable
+            // instead of logging a silent zero. Player and iOS Metal builds keep the FTM path.
+            if (batchModeTimingUnavailable)
+            {
+                if (TryRecMs(recMainThread, out cpuMain)) cpuMainSrc = MAIN_SRC_THREAD;
+                else
+                {
+                    cpuMain = Time.unscaledDeltaTime * 1000.0;
+                    cpuMainSrc = MAIN_SRC_DT;
+                }
+                cpuRender = TIMING_MISSING;
+                gpuMs = TIMING_MISSING;
+                cpuRenderSrc = SRC_UNAVAILABLE_BATCHMODE;
+                gpuSrc = SRC_UNAVAILABLE_BATCHMODE;
+            }
+            else
+            {
+                // Use the newest lagged sample only. Do not walk older frames or carry a previous value forward.
+                if (n > 0)
+                {
+                    if (timings[0].cpuMainThreadFrameTime > 0.0)
+                    {
+                        cpuMain = timings[0].cpuMainThreadFrameTime;
+                        cpuMainSrc = MAIN_SRC_FTM;
+                    }
+                    if (timings[0].cpuRenderThreadFrameTime > 0.0)
+                    {
+                        cpuRender = timings[0].cpuRenderThreadFrameTime;
+                        cpuRenderSrc = SRC_FTM;
+                    }
+                    if (timings[0].gpuFrameTime > 0.0)
+                    {
+                        gpuMs = timings[0].gpuFrameTime;
+                        gpuSrc = SRC_FTM;
+                    }
+                }
+
+                if (cpuMain <= 0.0 && TryRecMs(recMainThread, out cpuMain)) cpuMainSrc = MAIN_SRC_THREAD;
+                if (cpuMain <= 0.0 && TryRecMs(recCpuMainFt, out cpuMain)) cpuMainSrc = MAIN_SRC_FT;
+                if (cpuMain <= 0.0)
+                {
+                    cpuMain = Time.unscaledDeltaTime * 1000.0;
+                    cpuMainSrc = MAIN_SRC_DT;
+                }
+
+                if (cpuRender <= 0.0)
+                {
+                    if (TryRecMs(recCpuRenderFt, out cpuRender)) cpuRenderSrc = SRC_CPU_RENDER_FT;
+                    else if (TryRecMs(recRenderThread, out cpuRender)) cpuRenderSrc = SRC_RENDER_THREAD;
+                    else if (TryRecMs(recGfxProcess, out cpuRender)) cpuRenderSrc = SRC_GFX_PROCESS;
+                    else if (TryRecMs(recGfxWaitPresent, out cpuRender) || TryRecMs(recGfxWaitPresentOnGfx, out cpuRender))
+                        cpuRenderSrc = SRC_GFX_WAIT_PRESENT;
+                    else if (TryRecMs(recGfxPresent, out cpuRender)) cpuRenderSrc = SRC_GFX_PRESENT;
+                    else if (TryRecMs(recUrpRender, out cpuRender) || TryRecMs(recUrpRenderInl, out cpuRender))
+                        cpuRenderSrc = SRC_URP;
+                    else if (TryRecMs(recCameraRender, out cpuRender)) cpuRenderSrc = SRC_CAMERA_RENDER;
+                    else { cpuRender = TIMING_MISSING; cpuRenderSrc = SRC_NONE; }
+                }
+
+                if (gpuMs <= 0.0)
+                {
+                    if (TryRecMs(recGpuFt, out gpuMs)) gpuSrc = SRC_GPU_REC;
+                    else { gpuMs = TIMING_MISSING; gpuSrc = SRC_NONE; }
+                }
+            }
+
+            if (cpuRenderSrc != lastCpuRenderSrc)
+            {
+                LogEvent("cpu_render_src", "src=" + SrcName(GpuSrcNames, cpuRenderSrc) + ";ft_samples=" + lastFtSamples);
+                lastCpuRenderSrc = cpuRenderSrc;
+            }
+            if (gpuSrc != lastGpuSrc)
+            {
+                LogEvent("gpu_src", "src=" + SrcName(GpuSrcNames, gpuSrc) + ";ft_samples=" + lastFtSamples);
+                lastGpuSrc = gpuSrc;
+            }
+            if (cpuMainSrc != lastCpuMainSrc)
+            {
+                LogEvent("cpu_main_src", "src=" + SrcName(MainSrcNames, cpuMainSrc));
+                lastCpuMainSrc = cpuMainSrc;
+            }
+            if (submitSrc != lastSubmitSrc)
+            {
+                LogEvent("render_submit_src", "src=" + SrcName(SubmitSrcNames, submitSrc));
+                lastSubmitSrc = submitSrc;
+            }
+
+            if (cpuRender <= 0.0) renderMissingFrames++;
+            if (gpuMs <= 0.0) gpuMissingFrames++;
+        }
+
+        static void LClear() { lp = 0; }
+        static void LChar(char c) { if (lp < lineBuf.Length) lineBuf[lp++] = c; }
+        static void LStr(string s)
+        {
+            if (s == null) return;
+            for (int i = 0; i < s.Length && lp < lineBuf.Length; i++) lineBuf[lp++] = s[i];
+        }
+        static void LInt(long v)
+        {
+            if (v < 0) { LChar('-'); v = -v; }
+            if (v == 0) { LChar('0'); return; }
+            int start = lp;
+            while (v > 0 && lp < lineBuf.Length) { lineBuf[lp++] = (char)('0' + (v % 10)); v /= 10; }
+            int a = start, b = lp - 1;
+            while (a < b) { char tmp = lineBuf[a]; lineBuf[a] = lineBuf[b]; lineBuf[b] = tmp; a++; b--; }
+        }
+        static void LFixed(double v, int decimals)
+        {
+            if (double.IsNaN(v) || double.IsInfinity(v)) { LChar('0'); return; }
+            if (v < 0) { LChar('-'); v = -v; }
+            double scale = 1.0;
+            for (int i = 0; i < decimals; i++) scale *= 10.0;
+            long scaled = (long)Math.Round(v * scale);
+            long ip = scaled / (long)scale;
+            long fp = scaled % (long)scale;
+            LInt(ip);
+            if (decimals <= 0) return;
+            LChar('.');
+            long div = (long)scale / 10;
+            for (int i = 0; i < decimals; i++)
+            {
+                LChar((char)('0' + (fp / div) % 10));
+                div /= 10;
+            }
+        }
+        static void LComma() { LChar(','); }
+
+        static void WriteFrameLine(
+            double tS, double dtMs, double cpuMain, double cpuRender, double gpuMs,
+            long tris, long verts, long batches, long setPass, double texMb, double unityMb, long gcB,
+            int shadowCasters, int pSpray, int pWake, int pTotal, int pSys, float pMaxScr, float overdrawEst,
+            string modeStr, long engineBatches, long engineSetPass,
+            int mainBatches, int mainSetPass, int shadowBatches, int shadowSetPass, int reflBatches, int reflSetPass,
+            uint ftSamples, int cpuRenderSrc, int gpuSrc, int cpuMainSrc, double submitMs, int submitSrc)
+        {
+            if (framesW == null) return;
+            LClear();
+            LInt(frameIndex); LComma();
+            LFixed(tS, 4); LComma();
+            LFixed(dtMs, 3); LComma();
+            LFixed(cpuMain, 3); LComma();
+            LFixed(cpuRender, 3); LComma();
+            LFixed(gpuMs, 3); LComma();
+            LInt(tris); LComma();
+            LInt(verts); LComma();
+            LInt(batches); LComma();
+            LInt(setPass); LComma();
+            LFixed(texMb, 2); LComma();
+            LFixed(unityMb, 2); LComma();
+            LInt(gcB); LComma();
+            LInt(shadowCasters); LComma();
+            LInt(cachedRealtimeLights); LComma();
+            LInt(cachedTransparentDraws); LComma();
+            LInt(pSpray); LComma();
+            LInt(pWake); LComma();
+            LInt(pTotal); LComma();
+            LInt(pSys); LComma();
+            LFixed(pMaxScr, 3); LComma();
+            LFixed(overdrawEst, 2); LComma();
+            LStr(cachedLakeName); LComma();
+            LStr(modeStr); LComma();
+            LInt(benchPhase); LComma();
+            LInt(engineBatches); LComma();
+            LInt(engineSetPass); LComma();
+            LInt(mainBatches); LComma();
+            LInt(mainSetPass); LComma();
+            LInt(shadowBatches); LComma();
+            LInt(shadowSetPass); LComma();
+            LInt(reflBatches); LComma();
+            LInt(reflSetPass); LComma();
+            LInt(ownerMatN[OWNER_ENV]); LComma();
+            LInt(ownerMatN[OWNER_BOAT]); LComma();
+            LInt(ownerMatN[OWNER_SKIER]); LComma();
+            LInt(ownerMatN[OWNER_RUNTIME]); LComma();
+            LInt(ownerShadowMatN[OWNER_ENV]); LComma();
+            LInt(ownerShadowMatN[OWNER_BOAT]); LComma();
+            LInt(ownerShadowMatN[OWNER_SKIER]); LComma();
+            LInt(ownerShadowMatN[OWNER_RUNTIME]); LComma();
+            LInt(ownerBatchN[OWNER_ENV]); LComma();
+            LInt(ownerBatchN[OWNER_BOAT]); LComma();
+            LInt(ownerBatchN[OWNER_SKIER]); LComma();
+            LInt(ownerBatchN[OWNER_RUNTIME]); LComma();
+            LInt(ftSamples); LComma();
+            LStr(SrcName(GpuSrcNames, cpuRenderSrc)); LComma();
+            LStr(SrcName(GpuSrcNames, gpuSrc)); LComma();
+            LStr(SrcName(MainSrcNames, cpuMainSrc)); LComma();
+            LFixed(submitMs, 3); LComma();
+            LStr(SrcName(SubmitSrcNames, submitSrc));
+            framesW.WriteLine(lineBuf, 0, lp);
+            if ((frameIndex & 31) == 0) framesW.Flush();
+        }
+
         public static void Tick(SkiViewGame game)
         {
-            if (game == null || benchCompleted || !IsRuntimeEnabled()) return;
+            if (game == null) return;
+#if UNITY_EDITOR
+            if (IsGpuPassRequested())
+            {
+                TickGpuPass(game);
+                return;
+            }
+#endif
+            if (benchCompleted || !IsRuntimeEnabled()) return;
             EnsureInit(game);
             if (!initialized) return;
 
@@ -424,72 +1149,88 @@ namespace SkiView
             if (!initialized) return;
 
 #if UNITY_EDITOR
-            // P0-A: Render active bench camera to offscreen 2868x1320 RT so zero visible window ever opens
+            // Bind the bench camera to an offscreen 2868x1320 RT. Do not call cam.Render() here:
+            // Tick runs in Update, and an extra Render plus the player-loop camera pass double-counts batches/SetPass.
             if (benchActive && game.cam != null)
             {
                 EnsureBenchRt();
-                if (benchRt != null)
-                {
-                    if (game.cam.targetTexture != benchRt) game.cam.targetTexture = benchRt;
-                    game.cam.Render();
-                }
+                if (benchRt != null && game.cam.targetTexture != benchRt) game.cam.targetTexture = benchRt;
             }
 #endif
 
             if (--counterRefreshCountdown <= 0) RefreshSceneCaches();
 
-            FrameTimingManager.CaptureFrameTimings();
-            uint n = FrameTimingManager.GetLatestTimings(1, timings);
-            double cpuMain = n > 0 ? timings[0].cpuMainThreadFrameTime : Time.unscaledDeltaTime * 1000.0;
-            double cpuRender = n > 0 ? timings[0].cpuRenderThreadFrameTime : 0.0;
-            double gpuMs = n > 0 ? timings[0].gpuFrameTime : 0.0;
+            SampleTimings(out double cpuMain, out double cpuRender, out double gpuMs, out int cpuRenderSrc, out int gpuSrc,
+                out int cpuMainSrc, out double submitMs, out int submitSrc);
             double dtMs = Time.unscaledDeltaTime * 1000.0;
             double tS = captureFramerate60 ? (frameIndex / 60.0) : (Time.realtimeSinceStartupAsDouble - startTime);
 
             long tris = recTris.Valid ? recTris.LastValue : 0;
             long verts = recVerts.Valid ? recVerts.LastValue : 0;
-            long batches = recBatches.Valid ? recBatches.LastValue : 0;
-            long setPass = recSetPass.Valid ? recSetPass.LastValue : 0;
+            long engineBatches = recBatches.Valid ? recBatches.LastValue : 0;
+            long engineSetPass = recSetPass.Valid ? recSetPass.LastValue : 0;
+#if UNITY_EDITOR
+            if (UnityStats.batches > 0) engineBatches = UnityStats.batches;
+            if (UnityStats.setPassCalls > 0) engineSetPass = UnityStats.setPassCalls;
+            if (tris <= 0 && UnityStats.triangles > 0) tris = UnityStats.triangles;
+#endif
             long gcB = recGc.Valid ? recGc.LastValue : 0;
             int shadowCasters = recShadowCasters.Valid ? (int)recShadowCasters.LastValue : cachedShadowCastersFallback;
             double texMb = Texture.currentTextureMemory / (1024.0 * 1024.0);
             double unityMb = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024.0 * 1024.0);
 
+            AuditDraws(game.cam, out int mainBatches, out int mainSetPass, out int shadowBatches, out int shadowSetPass, out int reflBatches, out int reflSetPass);
+            // Per-frame reported counts are the main-view audit. Engine totals stay in engine_* so a doubled
+            // offscreen/shadow sample cannot inflate the budget columns.
+            long batches = mainBatches;
+            long setPass = mainSetPass;
+
             SampleParticles(out int pSpray, out int pWake, out int pTotal, out int pSys, out float pMaxScr);
-            // Proxy overdraw estimate: base 1.0x opaque + transparent draw coverage + particle fan factor
             float overdrawEst = 1.0f + cachedTransparentDraws * 0.04f + Mathf.Min(2.5f, (pTotal / 800f) * pMaxScr * 3.0f);
 
             if (tris > maxTris) maxTris = tris;
             if (verts > maxVerts) maxVerts = verts;
             if (batches > maxBatches) maxBatches = batches;
             if (setPass > maxSetPass) maxSetPass = setPass;
+            if (mainBatches > maxMainBatches) maxMainBatches = mainBatches;
+            if (mainSetPass > maxMainSetPass) maxMainSetPass = mainSetPass;
+            if (shadowBatches > maxShadowBatches) maxShadowBatches = shadowBatches;
+            if (shadowSetPass > maxShadowSetPass) maxShadowSetPass = shadowSetPass;
             if (gcB > maxGcB) maxGcB = gcB;
             if (texMb > maxTexMb) maxTexMb = texMb;
             if (unityMb > maxUnityMb) maxUnityMb = unityMb;
 
             cpuMsSamples.Add((float)cpuMain);
-            gpuMsSamples.Add((float)gpuMs);
+            if (gpuMs > 0.0) { gpuMsSamples.Add((float)gpuMs); gpuValidSamples++; }
+            if (submitMs > 0.0) { submitMsSamples.Add((float)submitMs); submitValidSamples++; }
             dtMsSamples.Add((float)dtMs);
 
-            string lake = SceneManager.GetActiveScene().name;
-            string modeStr = game.mode.ToString();
+            string modeStr = ModeName(game.mode);
             if (modeStr != lastModeStr)
             {
-                if (lastModeStr != null) LogEvent("mode_change", $"{lastModeStr}->{modeStr};lake={lake};phase={benchPhase}");
-                else LogEvent("mode_init", $"{modeStr};lake={lake};phase={benchPhase}");
+                if (lastModeStr != null) LogEvent("mode_change", lastModeStr + "->" + modeStr + ";lake=" + cachedLakeName + ";phase=" + benchPhase);
+                else LogEvent("mode_init", modeStr + ";lake=" + cachedLakeName + ";phase=" + benchPhase);
                 lastModeStr = modeStr;
             }
+            if (game.mode == SkiViewGame.Mode.Jump && currentLakeAgg != null) currentLakeAgg.jumpEngaged = true;
 
-            // Per-lake steady-state aggregation (drops first 5.0 s after scene load)
             if (currentLakeAgg != null && (tS - currentLakeLoadedAtS) >= STEADY_DROP_S)
             {
                 currentLakeAgg.steadyFrames++;
                 currentLakeAgg.cpuMs.Add((float)cpuMain);
-                currentLakeAgg.gpuMs.Add((float)gpuMs);
+                if (gpuMs > 0.0) currentLakeAgg.gpuMs.Add((float)gpuMs);
                 if (tris > currentLakeAgg.maxTris) currentLakeAgg.maxTris = tris;
                 if (batches > currentLakeAgg.maxBatches) currentLakeAgg.maxBatches = batches;
                 if (setPass > currentLakeAgg.maxSetPass) currentLakeAgg.maxSetPass = setPass;
                 if (gcB > currentLakeAgg.maxGcB) currentLakeAgg.maxGcB = gcB;
+                if (mainBatches > currentLakeAgg.maxMainBatches) currentLakeAgg.maxMainBatches = mainBatches;
+                if (mainSetPass > currentLakeAgg.maxMainSetPass) currentLakeAgg.maxMainSetPass = mainSetPass;
+                if (shadowBatches > currentLakeAgg.maxShadowBatches) currentLakeAgg.maxShadowBatches = shadowBatches;
+                if (shadowSetPass > currentLakeAgg.maxShadowSetPass) currentLakeAgg.maxShadowSetPass = shadowSetPass;
+                if (ownerMatN[OWNER_ENV] > currentLakeAgg.maxEnvSetPass) currentLakeAgg.maxEnvSetPass = ownerMatN[OWNER_ENV];
+                if (ownerMatN[OWNER_BOAT] > currentLakeAgg.maxBoatSetPass) currentLakeAgg.maxBoatSetPass = ownerMatN[OWNER_BOAT];
+                if (ownerMatN[OWNER_SKIER] > currentLakeAgg.maxSkierSetPass) currentLakeAgg.maxSkierSetPass = ownerMatN[OWNER_SKIER];
+                if (ownerMatN[OWNER_RUNTIME] > currentLakeAgg.maxRuntimeSetPass) currentLakeAgg.maxRuntimeSetPass = ownerMatN[OWNER_RUNTIME];
                 if (shadowCasters > currentLakeAgg.maxShadowCasters) currentLakeAgg.maxShadowCasters = shadowCasters;
                 if (cachedRealtimeLights > currentLakeAgg.maxLights) currentLakeAgg.maxLights = cachedRealtimeLights;
                 if (cachedTransparentDraws > currentLakeAgg.maxTransDraws) currentLakeAgg.maxTransDraws = cachedTransparentDraws;
@@ -503,29 +1244,26 @@ namespace SkiView
                 currentLakeAgg.steadyTexMbLast = texMb;
             }
 
-            if (framesW != null)
-            {
-                framesW.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                    "{0},{1:F4},{2:F3},{3:F3},{4:F3},{5:F3},{6},{7},{8},{9},{10:F2},{11:F2},{12},{13},{14},{15},{16},{17},{18},{19},{20:F3},{21:F2},{22},{23},{24}",
-                    frameIndex, tS, dtMs, cpuMain, cpuRender, gpuMs, tris, verts, batches, setPass, texMb, unityMb, gcB,
-                    shadowCasters, cachedRealtimeLights, cachedTransparentDraws, pSpray, pWake, pTotal, pSys, pMaxScr, overdrawEst,
-                    lake, modeStr, benchPhase));
-                if ((frameIndex & 31) == 0) framesW.Flush();
-            }
+            WriteFrameLine(tS, dtMs, cpuMain, cpuRender, gpuMs, tris, verts, batches, setPass, texMb, unityMb, gcB,
+                shadowCasters, pSpray, pWake, pTotal, pSys, pMaxScr, overdrawEst, modeStr, engineBatches, engineSetPass,
+                mainBatches, mainSetPass, shadowBatches, shadowSetPass, reflBatches, reflSetPass,
+                lastFtSamples, cpuRenderSrc, gpuSrc, cpuMainSrc, submitMs, submitSrc);
 
             if (jointsW != null && mixamoBones != null && mixamoBones.Length > 0)
             {
-                sb.Clear();
-                sb.Append(frameIndex).Append(',').Append(tS.ToString("F4", CultureInfo.InvariantCulture)).Append(",0.0000");
+                LClear();
+                LInt(frameIndex); LComma();
+                LFixed(tS, 4); LComma();
+                LFixed(0.0, 4);
                 for (int i = 0; i < mixamoBones.Length; i++)
                 {
                     var t = mixamoBones[i];
                     Vector3 p = t != null ? t.position : Vector3.zero;
-                    sb.Append(',').Append(p.x.ToString("F4", CultureInfo.InvariantCulture))
-                      .Append(',').Append(p.y.ToString("F4", CultureInfo.InvariantCulture))
-                      .Append(',').Append(p.z.ToString("F4", CultureInfo.InvariantCulture));
+                    LComma(); LFixed(p.x, 4);
+                    LComma(); LFixed(p.y, 4);
+                    LComma(); LFixed(p.z, 4);
                 }
-                jointsW.WriteLine(sb.ToString());
+                jointsW.WriteLine(lineBuf, 0, lp);
                 if ((frameIndex & 31) == 0) jointsW.Flush();
             }
 
@@ -560,15 +1298,13 @@ namespace SkiView
                     game.timeScale = 1f;
                     Time.timeScale = 1f;
                     UnityEngine.Random.InitState(BENCH_SEED);
-                    LogEvent("bench_phase", "slalom_start;lake=" + SceneManager.GetActiveScene().name);
+                    LogEvent("bench_phase", "slalom_start;lake=" + cachedLakeName);
                 }
                 return;
             }
 
-            // P0-B: Ensure title/menu never freezes Time.timeScale during active bench phases
             DismissTitleIfOpen();
             if (game.timeScale < 0.99f) game.timeScale = 1f;
-            // Accelerate turnaround so deterministic slalom pass engages rapidly after DeepStart
             if (benchPhase == 1 && game.mode == SkiViewGame.Mode.Turn)
                 game.skipTurn = true;
 
@@ -576,41 +1312,51 @@ namespace SkiView
             {
                 benchPhase = 2;
                 benchStageT = 0f;
-                LogEvent("bench_phase", "trick_start;lake=" + SceneManager.GetActiveScene().name);
+                LogEvent("bench_phase", "trick_start;lake=" + cachedLakeName);
                 game.BeginTrickRound();
             }
             else if (benchPhase == 2 && benchStageT >= trickDurationS)
             {
                 benchPhase = 3;
                 benchStageT = 0f;
-                LogEvent("bench_phase", "jump_start;lake=" + SceneManager.GetActiveScene().name);
-                game.BeginJumpRound();
+                LogEvent("bench_phase", "jump_start;lake=" + cachedLakeName);
+                StartBenchJump(game);
             }
-            else if (benchPhase == 3 && benchStageT >= jumpDurationS)
+            else if (benchPhase == 3)
             {
-                benchLakeIdx++;
-                if (benchLakeIdx < benchMaxLakes)
+                if (game.mode != SkiViewGame.Mode.Jump && benchStageT < jumpDurationS)
                 {
-                    benchPhase = 1;
-                    benchStageT = 0f;
-                    string nextPath = All13LakeScenes[benchLakeIdx];
-                    LogEvent("bench_next_lake", $"idx={benchLakeIdx};scene={Path.GetFileNameWithoutExtension(nextPath)}");
-                    LoadBenchScene(nextPath);
+                    jumpRetryT += dt;
+                    if (jumpRetryT >= 1.0f) StartBenchJump(game);
                 }
-                else if (soakDurationS > 0.5f)
+                if (benchStageT >= jumpDurationS)
                 {
-                    benchPhase = 4;
-                    benchStageT = 0f;
-                    LogEvent("bench_soak_start", $"target=SkiViewLake_cedarbend;duration_s={soakDurationS:F0}");
-                    LoadBenchScene("Assets/SkiView/Scenes/SkiViewLake_cedarbend.unity");
-                }
-                else
-                {
-                    LogEvent("bench_complete", "frames=" + frameIndex);
-                    StopBench();
+                    if (currentLakeAgg != null && !currentLakeAgg.jumpEngaged)
+                        LogEvent("jump_missed", "lake=" + LakeIdOf(game) + ";ramp=" + (game.jumpRamp != null ? 1 : 0));
+                    benchLakeIdx++;
+                    if (benchLakeIdx < benchMaxLakes)
+                    {
+                        benchPhase = 1;
+                        benchStageT = 0f;
+                        string nextPath = All13LakeScenes[benchLakeIdx];
+                        LogEvent("bench_next_lake", "idx=" + benchLakeIdx + ";scene=" + Path.GetFileNameWithoutExtension(nextPath));
+                        LoadBenchScene(nextPath);
+                    }
+                    else if (soakDurationS > 0.5f)
+                    {
+                        benchPhase = 4;
+                        benchStageT = 0f;
+                        LogEvent("bench_soak_start", "target=SkiViewLake_cedarbend;duration_s=" + soakDurationS.ToString("F0", CultureInfo.InvariantCulture));
+                        LoadBenchScene("Assets/SkiView/Scenes/SkiViewLake_cedarbend.unity");
+                    }
+                    else
+                    {
+                        LogEvent("bench_complete", "frames=" + frameIndex);
+                        StopBench();
 #if !UNITY_EDITOR
-                    Application.Quit(0);
+                        Application.Quit(0);
 #endif
+                    }
                 }
             }
             else if (benchPhase == 4 && benchStageT >= soakDurationS)
@@ -632,6 +1378,12 @@ namespace SkiView
             return copy[idx];
         }
 
+        static float PercentileValid(List<float> vals, float p)
+        {
+            if (vals == null || vals.Count == 0) return (float)TIMING_MISSING;
+            return Percentile(vals, p);
+        }
+
         static void WriteSummary()
         {
             if (string.IsNullOrEmpty(outDir)) return;
@@ -640,7 +1392,7 @@ namespace SkiView
             if (lakeAggs.Count >= 2 && lakeAggs[0].steadyFrames > 0 && lakeAggs[lakeAggs.Count - 1].steadyFrames > 0)
                 texGrowthMb = lakeAggs[lakeAggs.Count - 1].steadyTexMbLast - lakeAggs[0].steadyTexMbLast;
 
-            var j = new StringBuilder(4096);
+            var j = new StringBuilder(8192);
             j.Append("{\n");
             j.AppendFormat(ci, "  \"session\": \"{0}\",\n", sessionId);
             j.AppendFormat(ci, "  \"seed\": {0},\n", BENCH_SEED);
@@ -648,37 +1400,342 @@ namespace SkiView
             j.AppendFormat(ci, "  \"frames\": {0},\n", frameIndex);
             j.AppendFormat(ci, "  \"cpu_main_p50_ms\": {0:F3},\n", Percentile(cpuMsSamples, 0.50f));
             j.AppendFormat(ci, "  \"cpu_main_p95_ms\": {0:F3},\n", Percentile(cpuMsSamples, 0.95f));
-            j.AppendFormat(ci, "  \"gpu_p50_ms\": {0:F3},\n", Percentile(gpuMsSamples, 0.50f));
-            j.AppendFormat(ci, "  \"gpu_p95_ms\": {0:F3},\n", Percentile(gpuMsSamples, 0.95f));
+            j.AppendFormat(ci, "  \"gpu_p50_ms\": {0:F3},\n", PercentileValid(gpuMsSamples, 0.50f));
+            j.AppendFormat(ci, "  \"gpu_p95_ms\": {0:F3},\n", PercentileValid(gpuMsSamples, 0.95f));
+            j.AppendFormat(ci, "  \"gpu_valid_samples\": {0},\n", gpuValidSamples);
+            j.AppendFormat(ci, "  \"ft_samples_last\": {0},\n", lastFtSamples);
+            j.AppendFormat(ci, "  \"batchmode\": {0},\n", batchModeTimingUnavailable ? "true" : "false");
+            j.AppendFormat(ci, "  \"gpu_timing\": \"{0}\",\n", batchModeTimingUnavailable ? "unavailable_batchmode" : "player_ftm");
+            j.AppendFormat(ci, "  \"cpu_render_src_last\": \"{0}\",\n", SrcName(GpuSrcNames, lastCpuRenderSrc));
+            j.AppendFormat(ci, "  \"gpu_src_last\": \"{0}\",\n", SrcName(GpuSrcNames, lastGpuSrc));
+            j.AppendFormat(ci, "  \"cpu_main_src_last\": \"{0}\",\n", SrcName(MainSrcNames, lastCpuMainSrc));
+            j.AppendFormat(ci, "  \"render_submit_src_last\": \"{0}\",\n", SrcName(SubmitSrcNames, lastSubmitSrc));
+            j.AppendFormat(ci, "  \"render_submit_valid_samples\": {0},\n", submitValidSamples);
+            j.AppendFormat(ci, "  \"render_submit_p50_ms\": {0:F3},\n", PercentileValid(submitMsSamples, 0.50f));
+            j.AppendFormat(ci, "  \"render_submit_p95_ms\": {0:F3},\n", PercentileValid(submitMsSamples, 0.95f));
             j.AppendFormat(ci, "  \"dt_p95_ms\": {0:F3},\n", Percentile(dtMsSamples, 0.95f));
             j.AppendFormat(ci, "  \"max_tris\": {0},\n", maxTris);
             j.AppendFormat(ci, "  \"max_verts\": {0},\n", maxVerts);
             j.AppendFormat(ci, "  \"max_batches\": {0},\n", maxBatches);
             j.AppendFormat(ci, "  \"max_setpass\": {0},\n", maxSetPass);
+            j.AppendFormat(ci, "  \"max_main_batches\": {0},\n", maxMainBatches);
+            j.AppendFormat(ci, "  \"max_main_setpass\": {0},\n", maxMainSetPass);
+            j.AppendFormat(ci, "  \"max_shadow_batches\": {0},\n", maxShadowBatches);
+            j.AppendFormat(ci, "  \"max_shadow_setpass\": {0},\n", maxShadowSetPass);
             j.AppendFormat(ci, "  \"max_gc_b\": {0},\n", maxGcB);
             j.AppendFormat(ci, "  \"max_tex_mb\": {0:F2},\n", maxTexMb);
             j.AppendFormat(ci, "  \"max_unity_mb\": {0:F2},\n", maxUnityMb);
+            j.AppendFormat(ci, "  \"gpu_missing_frames\": {0},\n", gpuMissingFrames);
+            j.AppendFormat(ci, "  \"render_missing_frames\": {0},\n", renderMissingFrames);
             j.AppendFormat(ci, "  \"lake_to_lake_tex_growth_mb\": {0:F2},\n", texGrowthMb);
+            j.Append("  \"setpass_budgets\": {\"env\": 57, \"env_reflection\": 6, \"boat_gear\": 8, \"skier\": 4, \"runtime_ui_post\": 7},\n");
             j.Append("  \"lakes_steady_after_5s\": [\n");
             for (int i = 0; i < lakeAggs.Count; i++)
             {
                 var a = lakeAggs[i];
                 double avgTex = a.steadyFrames > 0 ? a.steadyTexMbSum / a.steadyFrames : 0.0;
                 j.AppendFormat(ci,
-                    "    {{\"lake\": \"{0}\", \"steady_frames\": {1}, \"cpu_p50_ms\": {2:F3}, \"cpu_p95_ms\": {3:F3}, \"gpu_p50_ms\": {4:F3}, \"gpu_p95_ms\": {5:F3}, \"max_tris\": {6}, \"max_batches\": {7}, \"max_setpass\": {8}, \"max_gc_b\": {9}, \"max_shadow_casters\": {10}, \"max_lights\": {11}, \"max_trans_draws\": {12}, \"max_particles_total\": {13}, \"max_particles_spray\": {14}, \"max_particles_wake\": {15}, \"max_particle_systems\": {16}, \"max_particle_screen\": {17:F3}, \"max_overdraw_est\": {18:F2}, \"avg_tex_mb\": {19:F2}}}{20}\n",
+                    "    {{\"lake\": \"{0}\", \"steady_frames\": {1}, \"cpu_p50_ms\": {2:F3}, \"cpu_p95_ms\": {3:F3}, \"gpu_p50_ms\": {4:F3}, \"gpu_p95_ms\": {5:F3}, \"max_tris\": {6}, \"max_batches\": {7}, \"max_setpass\": {8}, \"max_gc_b\": {9}, \"max_shadow_casters\": {10}, \"max_lights\": {11}, \"max_trans_draws\": {12}, \"max_particles_total\": {13}, \"max_particles_spray\": {14}, \"max_particles_wake\": {15}, \"max_particle_systems\": {16}, \"max_particle_screen\": {17:F3}, \"max_overdraw_est\": {18:F2}, \"avg_tex_mb\": {19:F2}, \"jump_engaged\": {20}, \"max_main_setpass\": {21}, \"max_shadow_setpass\": {22}, \"max_env_setpass\": {23}, \"max_boat_setpass\": {24}, \"max_skier_setpass\": {25}, \"max_runtime_setpass\": {26}}}{27}\n",
                     a.name, a.steadyFrames, Percentile(a.cpuMs, 0.50f), Percentile(a.cpuMs, 0.95f),
-                    Percentile(a.gpuMs, 0.50f), Percentile(a.gpuMs, 0.95f),
+                    PercentileValid(a.gpuMs, 0.50f), PercentileValid(a.gpuMs, 0.95f),
                     a.maxTris, a.maxBatches, a.maxSetPass, a.maxGcB,
                     a.maxShadowCasters, a.maxLights, a.maxTransDraws,
                     a.maxParticlesTotal, a.maxParticlesSpray, a.maxParticlesWake, a.maxParticleSystems,
-                    a.maxParticleScreen, a.maxOverdrawEst, avgTex, (i + 1 < lakeAggs.Count) ? "," : "");
+                    a.maxParticleScreen, a.maxOverdrawEst, avgTex,
+                    a.jumpEngaged ? "true" : "false",
+                    a.maxMainSetPass, a.maxShadowSetPass, a.maxEnvSetPass, a.maxBoatSetPass, a.maxSkierSetPass, a.maxRuntimeSetPass,
+                    (i + 1 < lakeAggs.Count) ? "," : "");
             }
             j.Append("  ]\n}\n");
             File.WriteAllText(Path.Combine(outDir, $"{prefix}_{sessionId}_summary.json"), j.ToString(), Encoding.UTF8);
         }
 
+#if UNITY_EDITOR
+        static bool IsGpuPassRequested()
+        {
+            if (gpuPassCompleted || gpuPassFailed) return true;
+            return gpuPassArmed || gpuPassActive || HasCliFlag("-skiviewGpuPass");
+        }
+
+        static void FailGpuPass(string why)
+        {
+            gpuPassFailed = true;
+            gpuPassActive = false;
+            Debug.LogError("[SkiViewGpuPass] " + why);
+#if UNITY_EDITOR
+            SessionState.SetBool("SkiViewGpuPass_Failed", true);
+#endif
+            if (gpuPassInitialized)
+            {
+                FlushGpuPassLake();
+                WriteGpuPassSummaryFooter();
+                FlushGpuPassClose();
+            }
+        }
+
+        static void EnsureGpuPassInit()
+        {
+            if (gpuPassInitialized) return;
+            gpuPassInitialized = true;
+            gpuPassActive = true;
+            gpuPassCompleted = false;
+            gpuPassFailed = false;
+            Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+            Application.runInBackground = true;
+
+            if (string.IsNullOrEmpty(outDir))
+            {
+                outDir = GetCliArg("-skiviewPerfDir");
+                if (!string.IsNullOrEmpty(outDir) && outDir[0] == '-') outDir = null;
+                if (string.IsNullOrEmpty(outDir)) outDir = Path.Combine(Application.persistentDataPath, "PerfLogs");
+            }
+            if (string.IsNullOrEmpty(prefix))
+            {
+                prefix = GetCliArg("-skiviewPerfPrefix");
+                if (!string.IsNullOrEmpty(prefix) && prefix[0] == '-') prefix = null;
+                if (string.IsNullOrEmpty(prefix)) prefix = "gpupass";
+            }
+            Directory.CreateDirectory(outDir);
+
+            sessionId = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+            gpuPassStartTime = Time.realtimeSinceStartupAsDouble;
+            gpuPassFrameIndex = 0;
+            gpuPassLakeIdx = 0;
+            gpuPassLakeFrames = 0;
+            gpuPassLakeT = 0f;
+            gpuPassSceneLoading = false;
+            cachedLakeName = GpuPassLakeIds[0];
+
+            FrameTimingManager.CaptureFrameTimings();
+
+            gpuPassFramesW = new StreamWriter(Path.Combine(outDir, prefix + "_" + sessionId + "_gpupass_frames.csv"), false, Encoding.UTF8);
+            gpuPassFramesW.WriteLine("frame,t_s,lake_t_s,dt_ms,gpu_ms,gpu_src,cpu_render_ms,cpu_render_src,ft_samples,lake,warmup");
+            gpuPassSummaryW = new StreamWriter(Path.Combine(outDir, prefix + "_" + sessionId + "_gpupass_summary.csv"), false, Encoding.UTF8);
+            gpuPassSummaryW.WriteLine("lake,gpu_p50_ms,gpu_p95_ms,gpu_worst_ms,gpu_valid_samples,status");
+
+            SceneManager.sceneLoaded += OnGpuPassSceneLoaded;
+            Application.quitting += FlushAndClose;
+        }
+
+        static void OnGpuPassSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            bool wasLoading = gpuPassSceneLoading;
+            gpuPassSceneLoading = false;
+            if (wasLoading)
+            {
+                gpuPassLakeT = 0f;
+                gpuPassLakeFrames = 0;
+            }
+            if (gpuPassLakeIdx >= 0 && gpuPassLakeIdx < GpuPassLakeIds.Length)
+                cachedLakeName = GpuPassLakeIds[gpuPassLakeIdx];
+        }
+
+        static void BindGpuPassBackbuffer(SkiViewGame game)
+        {
+            if (game == null || game.cam == null) return;
+            if (game.cam.targetTexture != null) game.cam.targetTexture = null;
+            if (!game.cam.enabled) game.cam.enabled = true;
+        }
+
+        static void SampleGpuPassFtm(out double gpuMs, out double cpuRenderMs, out int gpuSrc, out int cpuSrc, out uint ftSamples)
+        {
+            FrameTimingManager.CaptureFrameTimings();
+            uint n = FrameTimingManager.GetLatestTimings((uint)gpuPassTimings.Length, gpuPassTimings);
+            ftSamples = n;
+            gpuMs = TIMING_MISSING;
+            cpuRenderMs = TIMING_MISSING;
+            gpuSrc = GPU_SRC_UNAVAILABLE;
+            cpuSrc = GPU_SRC_UNAVAILABLE;
+            if (n > 0)
+            {
+                if (gpuPassTimings[0].gpuFrameTime > 0.0)
+                {
+                    gpuMs = gpuPassTimings[0].gpuFrameTime;
+                    gpuSrc = GPU_SRC_FTM;
+                }
+                if (gpuPassTimings[0].cpuRenderThreadFrameTime > 0.0)
+                {
+                    cpuRenderMs = gpuPassTimings[0].cpuRenderThreadFrameTime;
+                    cpuSrc = GPU_SRC_FTM;
+                }
+            }
+        }
+
+        static void BufferGpuPassFrame(double tS, float lakeT, double dtMs, double gpuMs, int gpuSrc, double cpuRenderMs, int cpuSrc, uint ftSamples, bool warmup)
+        {
+            if (gpuPassLakeFrames >= GPU_PASS_FRAME_CAP) return;
+            int i = gpuPassLakeFrames++;
+            gpFrame[i] = gpuPassFrameIndex;
+            gpTS[i] = (float)tS;
+            gpLakeT[i] = lakeT;
+            gpDtMs[i] = (float)dtMs;
+            gpGpuMs[i] = (float)gpuMs;
+            gpCpuRenderMs[i] = (float)cpuRenderMs;
+            gpGpuSrc[i] = (byte)gpuSrc;
+            gpCpuSrc[i] = (byte)cpuSrc;
+            gpFtSamples[i] = ftSamples;
+            gpWarmup[i] = warmup ? (byte)1 : (byte)0;
+        }
+
+        static void LSrcGpuPass(int src)
+        {
+            if (src == GPU_SRC_FTM) LStr("ftm");
+            else LStr("unavailable");
+        }
+
+        static void FlushGpuPassLake()
+        {
+            if (gpuPassFramesW == null) return;
+            string lake = (gpuPassLakeIdx >= 0 && gpuPassLakeIdx < GpuPassLakeIds.Length) ? GpuPassLakeIds[gpuPassLakeIdx] : cachedLakeName;
+            int validN = 0;
+            float worst = (float)TIMING_MISSING;
+            for (int i = 0; i < gpuPassLakeFrames; i++)
+            {
+                LClear();
+                LInt(gpFrame[i]); LComma();
+                LFixed(gpTS[i], 4); LComma();
+                LFixed(gpLakeT[i], 4); LComma();
+                LFixed(gpDtMs[i], 3); LComma();
+                LFixed(gpGpuMs[i], 3); LComma();
+                LSrcGpuPass(gpGpuSrc[i]); LComma();
+                LFixed(gpCpuRenderMs[i], 3); LComma();
+                LSrcGpuPass(gpCpuSrc[i]); LComma();
+                LInt(gpFtSamples[i]); LComma();
+                LStr(lake); LComma();
+                LInt(gpWarmup[i]);
+                gpuPassFramesW.WriteLine(lineBuf, 0, lp);
+
+                if (gpWarmup[i] == 0 && gpGpuSrc[i] == GPU_SRC_FTM && gpGpuMs[i] > 0f)
+                {
+                    gpGpuValid[validN++] = gpGpuMs[i];
+                    if (worst < 0f || gpGpuMs[i] > worst) worst = gpGpuMs[i];
+                }
+            }
+            gpuPassFramesW.Flush();
+
+            float p50 = (float)TIMING_MISSING;
+            float p95 = (float)TIMING_MISSING;
+            string status = "UNMEASURED";
+            if (validN > 0)
+            {
+                System.Array.Sort(gpGpuValid, 0, validN);
+                int i50 = Mathf.Clamp((int)Math.Floor((validN - 1) * 0.50), 0, validN - 1);
+                int i95 = Mathf.Clamp((int)Math.Floor((validN - 1) * 0.95), 0, validN - 1);
+                p50 = gpGpuValid[i50];
+                p95 = gpGpuValid[i95];
+                status = "OK";
+            }
+            if (gpuPassSummaryW != null)
+            {
+                LClear();
+                LStr(lake); LComma();
+                LFixed(p50, 3); LComma();
+                LFixed(p95, 3); LComma();
+                LFixed(worst, 3); LComma();
+                LInt(validN); LComma();
+                LStr(status);
+                gpuPassSummaryW.WriteLine(lineBuf, 0, lp);
+                gpuPassSummaryW.Flush();
+            }
+            gpuPassLakeFrames = 0;
+        }
+
+        static void WriteGpuPassSummaryFooter()
+        {
+            if (gpuPassSummaryW == null) return;
+            gpuPassSummaryW.Flush();
+        }
+
+        static void LoadGpuPassScene(string scenePath)
+        {
+            gpuPassSceneLoading = true;
+            gpuPassLakeT = 0f;
+            EditorSceneManager.LoadSceneInPlayMode(scenePath, new LoadSceneParameters(LoadSceneMode.Single));
+        }
+
+        static void CompleteGpuPass()
+        {
+            gpuPassActive = false;
+            gpuPassCompleted = true;
+#if UNITY_EDITOR
+            SessionState.SetBool("SkiViewGpuPass_Done", true);
+#endif
+            FlushGpuPassClose();
+        }
+
+        static void TickGpuPass(SkiViewGame game)
+        {
+            try
+            {
+                if (gpuPassCompleted || gpuPassFailed) return;
+                if (Application.isBatchMode)
+                {
+                    FailGpuPass("batchmode cannot run -skiviewGpuPass");
+                    return;
+                }
+                EnsureGpuPassInit();
+                if (!gpuPassInitialized || gpuPassFailed) return;
+
+                BindGpuPassBackbuffer(game);
+                if (QualitySettings.GetQualityLevel() != 0) QualitySettings.SetQualityLevel(0, false);
+                var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+                if (urp != null && urp.renderScale != 1.0f) urp.renderScale = 1.0f;
+
+                if (gpuPassSceneLoading) return;
+
+                float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.001f, 0.05f);
+                gpuPassLakeT += dt;
+                game.autopilot = true;
+                DismissTitleIfOpen();
+                if (game.timeScale < 0.99f) game.timeScale = 1f;
+                if (Time.timeScale < 0.99f) Time.timeScale = 1f;
+                if (game.mode == SkiViewGame.Mode.Turn) game.skipTurn = true;
+
+                SampleGpuPassFtm(out double gpuMs, out double cpuRenderMs, out int gpuSrc, out int cpuSrc, out uint ftSamples);
+                double dtMs = Time.unscaledDeltaTime * 1000.0;
+                double tS = Time.realtimeSinceStartupAsDouble - gpuPassStartTime;
+                bool warmup = gpuPassLakeT < GPU_PASS_WARMUP_S;
+                BufferGpuPassFrame(tS, gpuPassLakeT, dtMs, gpuMs, gpuSrc, cpuRenderMs, cpuSrc, ftSamples, warmup);
+                gpuPassFrameIndex++;
+
+                if (gpuPassLakeT >= GPU_PASS_SLALOM_S)
+                {
+                    FlushGpuPassLake();
+                    gpuPassLakeIdx++;
+                    if (gpuPassLakeIdx < GpuPassLakeScenes.Length)
+                        LoadGpuPassScene(GpuPassLakeScenes[gpuPassLakeIdx]);
+                    else
+                        CompleteGpuPass();
+                }
+            }
+            catch (Exception e)
+            {
+                FailGpuPass("TickGpuPass fatal: " + e.Message);
+            }
+        }
+
+        static void FlushGpuPassClose()
+        {
+            if (!gpuPassInitialized) return;
+            if (gpuPassLakeFrames > 0) FlushGpuPassLake();
+            SceneManager.sceneLoaded -= OnGpuPassSceneLoaded;
+            Application.quitting -= FlushAndClose;
+            if (gpuPassFramesW != null) { gpuPassFramesW.Flush(); gpuPassFramesW.Dispose(); gpuPassFramesW = null; }
+            if (gpuPassSummaryW != null) { gpuPassSummaryW.Flush(); gpuPassSummaryW.Dispose(); gpuPassSummaryW = null; }
+            gpuPassInitialized = false;
+            gpuPassActive = false;
+        }
+#endif
+
         public static void FlushAndClose()
         {
+#if UNITY_EDITOR
+            if (gpuPassInitialized)
+            {
+                FlushGpuPassClose();
+                return;
+            }
+#endif
             if (!initialized) return;
             WriteSummary();
             SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -692,16 +1749,35 @@ namespace SkiView
             if (recSetPass.Valid) recSetPass.Dispose();
             if (recGc.Valid) recGc.Dispose();
             if (recShadowCasters.Valid) recShadowCasters.Dispose();
+            if (recCpuMainFt.Valid) recCpuMainFt.Dispose();
+            if (recCpuRenderFt.Valid) recCpuRenderFt.Dispose();
+            if (recGpuFt.Valid) recGpuFt.Dispose();
+            if (recMainThread.Valid) recMainThread.Dispose();
+            if (recRenderThread.Valid) recRenderThread.Dispose();
+            if (recGfxProcess.Valid) recGfxProcess.Dispose();
+            if (recGfxWaitPresent.Valid) recGfxWaitPresent.Dispose();
+            if (recGfxWaitPresentOnGfx.Valid) recGfxWaitPresentOnGfx.Dispose();
+            if (recGfxPresent.Valid) recGfxPresent.Dispose();
+            if (recUrpRender.Valid) recUrpRender.Dispose();
+            if (recUrpRenderInl.Valid) recUrpRenderInl.Dispose();
+            if (recCameraRender.Valid) recCameraRender.Dispose();
+            if (recPlayerLoop.Valid) recPlayerLoop.Dispose();
+            if (recRenderCameraStack.Valid) recRenderCameraStack.Dispose();
+            if (recDoRenderLoop.Valid) recDoRenderLoop.Dispose();
             if (benchRt != null) { foreach (var c in Camera.allCameras) { if (c != null && c.targetTexture == benchRt) c.targetTexture = null; } benchRt.Release(); UnityEngine.Object.DestroyImmediate(benchRt); benchRt = null; }
             initialized = false;
         }
 #else
         public static bool BenchActive => false;
         public static bool BenchCompleted => false;
+        public static bool GpuPassCompleted => false;
+        public static bool GpuPassFailed => false;
         public static void Tick(SkiViewGame game) { }
         public static void StartBench(SkiViewGame game, bool fixed60 = false) { }
         public static void StopBench() { }
         public static void FlushAndClose() { }
+        public static bool EnsureBenchJumpRoute(SkiViewGame game) { return false; }
+        public static void ArmGpuPass(string customOutDir, string customPrefix) { }
 #endif
     }
 }

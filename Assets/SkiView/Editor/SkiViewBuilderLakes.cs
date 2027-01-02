@@ -37,9 +37,9 @@ public static partial class SkiViewBuilder
         { "cedarbend",   (new Color(0.10f, 0.46f, 0.42f), new Color(0.008f, 0.049f, 0.112f), new Color(0.15f, 0.44f, 0.40f), new Color(0.78f, 0.88f, 0.96f), 2.00f, 1.05f, 0.45f, 0.10f, 0.52f, 0.58f, 0.68f) },
         { "gulfwind",    (new Color(0.09f, 0.52f, 0.52f), new Color(0.008f, 0.064f, 0.148f), new Color(0.14f, 0.48f, 0.48f), new Color(0.80f, 0.91f, 0.98f), 2.05f, 1.05f, 0.45f, 0.09f, 0.56f, 0.64f, 0.70f) },
         { "harrowpond",  (new Color(0.10f, 0.47f, 0.44f), new Color(0.009f, 0.053f, 0.118f), new Color(0.14f, 0.44f, 0.41f), new Color(0.78f, 0.89f, 0.96f), 2.00f, 1.02f, 0.45f, 0.10f, 0.52f, 0.60f, 0.68f) },
-        { "heronmarsh",  (new Color(0.11f, 0.39f, 0.30f), new Color(0.010f, 0.045f, 0.072f), new Color(0.13f, 0.35f, 0.26f), new Color(0.76f, 0.86f, 0.94f), 1.90f, 0.95f, 0.45f, 0.11f, 0.48f, 0.44f, 0.66f) },
+        { "heronmarsh",  (new Color(0.580f, 0.375f, 0.115f), new Color(0.210f, 0.130f, 0.036f), new Color(0.540f, 0.365f, 0.140f), new Color(0.760f, 0.880f, 0.960f), 1.85f, 1.05f, 0.45f, 0.05f, 0.32f, 1.25f, 0.68f) },
         { "marrowind",   (new Color(0.09f, 0.49f, 0.48f), new Color(0.009f, 0.059f, 0.135f), new Color(0.14f, 0.46f, 0.44f), new Color(0.78f, 0.88f, 0.96f), 2.00f, 1.02f, 0.45f, 0.10f, 0.52f, 0.56f, 0.72f) },
-        { "saguaro",     (new Color(0.09f, 0.56f, 0.56f), new Color(0.008f, 0.056f, 0.155f), new Color(0.14f, 0.52f, 0.52f), new Color(0.80f, 0.91f, 1.00f), 1.95f, 1.00f, 0.50f, 0.09f, 0.54f, 0.64f, 0.68f) },
+        { "saguaro",     (new Color(0.145f, 0.810f, 0.775f), new Color(0.068f, 0.315f, 0.530f), new Color(0.220f, 0.720f, 0.695f), new Color(0.920f, 0.970f, 1.000f), 1.95f, 1.05f, 0.50f, 0.05f, 0.46f, 1.05f, 0.78f) },
         { "saltwhite",   (new Color(0.09f, 0.54f, 0.53f), new Color(0.008f, 0.066f, 0.156f), new Color(0.14f, 0.50f, 0.50f), new Color(0.80f, 0.91f, 0.98f), 2.05f, 1.04f, 0.45f, 0.09f, 0.56f, 0.64f, 0.68f) },
         { "tallpine",    (new Color(0.11f, 0.47f, 0.47f), new Color(0.010f, 0.057f, 0.138f), new Color(0.15f, 0.44f, 0.45f), new Color(0.78f, 0.89f, 0.96f), 2.00f, 1.04f, 0.45f, 0.10f, 0.50f, 0.48f, 0.66f) },
         { "villaserena", (new Color(0.09f, 0.51f, 0.57f), new Color(0.008f, 0.064f, 0.172f), new Color(0.13f, 0.47f, 0.53f), new Color(0.80f, 0.91f, 1.00f), 2.05f, 1.06f, 0.45f, 0.09f, 0.56f, 0.64f, 0.68f) },
@@ -415,6 +415,7 @@ public static partial class SkiViewBuilder
                 a[y, x, 0] = c.r / s; a[y, x, 1] = c.g / s; a[y, x, 2] = c.b / s; a[y, x, 3] = c.a / s;
             }
         td.SetAlphamaps(0, 0, a);
+        if (v.lake.id == "heronmarsh") SculptHeronMarshBanks(td, v.terrain.ymin);
         SmoothWaterlineAlphamaps(td, v.terrain.ymin, v.lake.id, v.lake.style);
         EditorUtility.SetDirty(td); AssetDatabase.SaveAssets();
         var tgo = Terrain.CreateTerrainGameObject(td);
@@ -430,6 +431,294 @@ public static partial class SkiViewBuilder
     // SV_U_colin_waterline_v02: smooth height-driven waterline splatmap band (0.5-1.5 m damp earth/sand -> grass)
     // Uses separable radius-6 3-pass blur on height to eliminate 3.1 m heightmap sawtooth on Saguaro,
     // removes dark waterline bands on Heron Marsh / Cedar Bend, and replaces Heron Marsh far-bank grey-brown strip with green grass.
+    // SV_U_colin_heronbanks_v01: sculpt flat levee plateaus & berm crease into gentle natural rolling marsh banks
+    internal static void SculptHeronMarshBanks(TerrainData td, float ymin)
+    {
+        if (td == null) return;
+        int hr = td.heightmapResolution;
+        float sy = td.size.y, sx = td.size.x, sz = td.size.z;
+        var H = td.GetHeights(0, 0, hr, hr);
+        var wH = new float[hr, hr];
+        for (int y = 0; y < hr; y++)
+            for (int x = 0; x < hr; x++)
+                wH[y, x] = H[y, x] * sy + ymin;
+
+        // 1. Wide 6-pass separable radius-7 box blur to melt the hard berm crease at h~0.8..1.35m
+        var tmp = new float[hr, hr];
+        var wSmooth = wH;
+        int rad = 7;
+        for (int pass = 0; pass < 6; pass++)
+        {
+            for (int y = 0; y < hr; y++)
+            {
+                float sum = 0f; int cnt = 0;
+                for (int k = 0; k <= rad && k < hr; k++) { sum += wSmooth[y, k]; cnt++; }
+                for (int x = 0; x < hr; x++)
+                {
+                    if (x + rad < hr && x > 0) { sum += wSmooth[y, x + rad]; cnt++; }
+                    if (x - rad - 1 >= 0) { sum -= wSmooth[y, x - rad - 1]; cnt--; }
+                    tmp[y, x] = sum / cnt;
+                }
+            }
+            var dst = new float[hr, hr];
+            for (int x = 0; x < hr; x++)
+            {
+                float sum = 0f; int cnt = 0;
+                for (int k = 0; k <= rad && k < hr; k++) { sum += tmp[k, x]; cnt++; }
+                for (int y = 0; y < hr; y++)
+                {
+                    if (y + rad < hr && y > 0) { sum += tmp[y + rad, x]; cnt++; }
+                    if (y - rad - 1 >= 0) { sum -= tmp[y - rad - 1, x]; cnt--; }
+                    dst[y, x] = sum / cnt;
+                }
+            }
+            wSmooth = dst;
+        }
+
+        // Building exclusion centers in Heron Marsh world space
+        Vector2[] bldgs = new[] { new Vector2(-15.22f, 28.52f), new Vector2(6.79f, 40.09f), new Vector2(-53.25f, 20.43f) };
+        float ox = -sx * 0.5f, oz = -sz * 0.5f;
+        float invSy = 1f / Mathf.Max(sy, 0.001f);
+        var HOut = new float[hr, hr];
+        for (int y = 0; y < hr; y++)
+        {
+            float wz = oz + (float)y / (hr - 1) * sz;
+            for (int x = 0; x < hr; x++)
+            {
+                float wx = ox + (float)x / (hr - 1) * sx;
+                float h = wH[y, x];
+                float bClear = 1f;
+                for (int bi = 0; bi < bldgs.Length; bi++)
+                {
+                    float bd = Vector2.Distance(new Vector2(wx, wz), bldgs[bi]);
+                    bClear = Mathf.Min(bClear, Mathf.SmoothStep(14f, 34f, bd));
+                }
+                // SV_U_colin_heronbanks_v02: smooth continuously across the waterline (-1.0..+2.2m) with NO hard h<0.30 cliff -> zero diagonal sawtooth
+                float wlSmoothW = Mathf.SmoothStep(-1.10f, -0.15f, h) * (1f - Mathf.SmoothStep(1.60f, 3.80f, h)) * bClear;
+                float baseH = Mathf.Lerp(h, wSmooth[y, x], wlSmoothW * 0.92f);
+
+                // Keep deep lakebed below -1.1m untouched; only add subtle rolling mounds well above the smooth waterline
+                float rollW = Mathf.SmoothStep(0.75f, 1.65f, baseH) * bClear;
+                float m1 = Mathf.PerlinNoise(wx * 0.013f + 41.2f, wz * 0.013f + 17.8f);
+                float m2 = Mathf.PerlinNoise(wx * 0.031f + 9.4f,  wz * 0.031f + 63.1f);
+                float roll = ((m1 - 0.42f) * 1.65f + (m2 - 0.50f) * 0.65f) * rollW;
+                float finalH = baseH + roll;
+                HOut[y, x] = Mathf.Clamp01((finalH - ymin) * invSy);
+            }
+        }
+        td.SetHeights(0, 0, HOut);
+        EditorUtility.SetDirty(td);
+        Debug.Log("[SkiView] SculptHeronMarshBanks: sculpted rolling banks & melted levee crease");
+    }
+
+    // SV_U_colin_heronbanks_v01: instanced far-bank reeds, shrubs, setback cypress/willow trees + terrain grass detail
+    internal static void PopulateHeronMarshBanks(Terrain ter, float ymin)
+    {
+        if (ter == null || ter.terrainData == null) return;
+        var td = ter.terrainData;
+        float sx = td.size.x, sz = td.size.z;
+        Vector3 tpos = ter.transform.position;
+
+        // 1. Assign darkened damp-earth texture to Heron Marsh TL_Gravel.terrainlayer
+        var dampTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SkiView/Lakes/heronmarsh/Materials/heron_damp_earth.png");
+        var tlGravel = AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/SkiView/Lakes/heronmarsh/Materials/TL_Gravel.terrainlayer");
+        if (dampTex != null && tlGravel != null) { tlGravel.diffuseTexture = dampTex; EditorUtility.SetDirty(tlGravel); }
+        var sedgeTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SkiView/Lakes/heronmarsh/Materials/heron_marsh_sedge.png");
+        var tlRough = AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/SkiView/Lakes/heronmarsh/Materials/TL_Rough.terrainlayer");
+        if (sedgeTex != null && tlRough != null) { tlRough.diffuseTexture = sedgeTex; EditorUtility.SetDirty(tlRough); }
+        var mossTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SkiView/Lakes/heronmarsh/Materials/heron_marsh_moss.png");
+        var tlForest = AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/SkiView/Lakes/heronmarsh/Materials/TL_Forest.terrainlayer");
+        if (mossTex != null && tlForest != null) { tlForest.diffuseTexture = mossTex; EditorUtility.SetDirty(tlForest); }
+
+        // 2. Terrain grass detail across the rolling banks
+        var grassTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SkiView/Lakes/heronmarsh/Materials/heron_marsh_grass_detail.png");
+        if (grassTex != null)
+        {
+            var dp = new DetailPrototype
+            {
+                prototypeTexture = grassTex,
+                renderMode = DetailRenderMode.GrassBillboard,
+                minWidth = 0.75f,
+                maxWidth = 1.45f,
+                minHeight = 0.45f,
+                maxHeight = 1.15f,
+                noiseSpread = 0.08f,
+                healthyColor = new Color(0.36f, 0.50f, 0.24f),
+                dryColor = new Color(0.46f, 0.48f, 0.24f),
+            };
+            td.detailPrototypes = new[] { dp };
+            td.SetDetailResolution(256, 16);
+            int dr = td.detailResolution;
+            var map = new int[dr, dr];
+            Vector2[] bldgs = new[] { new Vector2(-15.22f, 28.52f), new Vector2(6.79f, 40.09f), new Vector2(-53.25f, 20.43f) };
+            for (int y = 0; y < dr; y++)
+            {
+                float nv = (y + 0.5f) / dr;
+                float wz = tpos.z + nv * sz;
+                for (int x = 0; x < dr; x++)
+                {
+                    float nu = (x + 0.5f) / dr;
+                    float wx = tpos.x + nu * sx;
+                    float h = td.GetInterpolatedHeight(nu, nv) + ymin;
+                    if (h < 0.32f || h > 4.2f) continue;
+                    bool nearBldg = false;
+                    for (int bi = 0; bi < bldgs.Length; bi++)
+                        if (Vector2.Distance(new Vector2(wx, wz), bldgs[bi]) < 18f) { nearBldg = true; break; }
+                    if (nearBldg) continue;
+                    float n = Mathf.PerlinNoise(wx * 0.045f + 7.3f, wz * 0.045f + 13.7f);
+                    if (n > 0.36f)
+                        map[y, x] = Mathf.Clamp((int)((n - 0.34f) * 14f), 1, 6);
+                }
+            }
+            td.SetDetailLayer(0, 0, 0, map);
+            ter.detailObjectDistance = 240f;
+            ter.detailObjectDensity = 0.85f;
+        }
+
+        // 3. Instanced far-bank reeds, marsh shrubs, and setback cypress/willow trees
+        string[] prefPaths = new[]
+        {
+            "Assets/SkiView/Environment/Prefabs/ReedClump.prefab",
+            "Assets/SkiView/Environment/Prefabs/TallGrass.prefab",
+            "Assets/SkiView/Vegetation/Prefabs/veg_bald_cypress_a.prefab",
+            "Assets/SkiView/Vegetation/Prefabs/veg_bald_cypress_b.prefab",
+            "Assets/SkiView/Vegetation/Prefabs/veg_willow_a.prefab",
+        };
+        var protos = td.treePrototypes.ToList();
+        int[] pIdx = new int[prefPaths.Length];
+        for (int i = 0; i < prefPaths.Length; i++)
+        {
+            var go = AssetDatabase.LoadAssetAtPath<GameObject>(prefPaths[i]);
+            if (go == null) { pIdx[i] = -1; continue; }
+            // Ensure GPU instancing on prefab materials & LOD fadeMode None
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in r.sharedMaterials)
+                    if (m != null && !m.enableInstancing) { m.enableInstancing = true; EditorUtility.SetDirty(m); }
+            foreach (var lg in go.GetComponentsInChildren<LODGroup>(true))
+                if (lg.fadeMode != LODFadeMode.None) { lg.fadeMode = LODFadeMode.None; EditorUtility.SetDirty(go); }
+            int existing = protos.FindIndex(tp => tp.prefab == go);
+            if (existing >= 0) pIdx[i] = existing;
+            else { pIdx[i] = protos.Count; protos.Add(new TreePrototype { prefab = go }); }
+        }
+        td.treePrototypes = protos.ToArray();
+
+        // Keep existing trees (excluding any previously added bank-pass indices if re-run)
+        var insts = td.treeInstances.ToList();
+        var rng = new System.Random(20270102);
+        Vector2[] bldgs2 = new[] { new Vector2(-15.22f, 28.52f), new Vector2(6.79f, 40.09f), new Vector2(-53.25f, 20.43f) };
+
+        float SampleW(float wx, float wz)
+        {
+            float nu = (wx - tpos.x) / sx;
+            float nv = (wz - tpos.z) / sz;
+            if (nu < 0.02f || nu > 0.98f || nv < 0.02f || nv > 0.98f) return -10f;
+            return td.GetInterpolatedHeight(nu, nv) + ymin;
+        }
+        bool FarFromWater(float wx, float wz, float minDist)
+        {
+            for (int a = 0; a < 8; a++)
+            {
+                float ang = a * Mathf.PI * 0.25f;
+                if (SampleW(wx + Mathf.Cos(ang) * minDist, wz + Mathf.Sin(ang) * minDist) < 0.12f) return false;
+            }
+            return true;
+        }
+        bool ClearBldg(float wx, float wz, float r)
+        {
+            for (int bi = 0; bi < bldgs2.Length; bi++)
+                if (Vector2.Distance(new Vector2(wx, wz), bldgs2[bi]) < r) return false;
+            return true;
+        }
+
+        int addedReeds = 0, addedShrubs = 0, addedTrees = 0;
+        // Course basis for Heron Marsh (fS = (-0.951, -0.3091), pE = (+0.3091, -0.951))
+        Vector2 fS2 = new Vector2(-0.951f, -0.3091f);
+        Vector2 pE2 = new Vector2(0.3091f, -0.951f);
+        Vector2 CoursePt(float a, float p) => fS2 * a + pE2 * p;
+
+        // 1. SV_U_colin_heronbanks_v02: denser, taller inner-bank reeds near waterline + marsh shrubs + extended outer setback trees
+        for (int attempt = 0; attempt < 9500 && (addedReeds < 960 || addedShrubs < 640); attempt++)
+        {
+            float a = (float)(rng.NextDouble() * 620.0 - 310.0);
+            float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+            float p = side * (float)(28.0 + rng.NextDouble() * 155.0);
+            Vector2 wp = CoursePt(a, p);
+            float h = SampleW(wp.x, wp.y);
+            if (h < 0.08f || h > 4.5f) continue;
+            if (!ClearBldg(wp.x, wp.y, 18f)) continue;
+            float nu = (wp.x - tpos.x) / sx;
+            float nv = (wp.y - tpos.z) / sz;
+            float nh = (h - ymin) / td.size.y;
+
+            if (addedReeds < 960 && pIdx[0] >= 0 && Mathf.Abs(p) < 96f && FarFromWater(wp.x, wp.y, 1.6f))
+            {
+                float cl = Mathf.PerlinNoise(wp.x * 0.048f + 5.1f, wp.y * 0.048f + 9.2f);
+                if (cl > 0.30f)
+                {
+                    float sc = 1.75f + (float)rng.NextDouble() * 1.60f;
+                    insts.Add(new TreeInstance { prototypeIndex = pIdx[0], position = new Vector3(nu, nh, nv), widthScale = sc * 1.15f, heightScale = sc * (1.35f + (float)rng.NextDouble() * 0.50f), rotation = (float)(rng.NextDouble() * Math.PI * 2.0), color = Color.white, lightmapColor = Color.white });
+                    addedReeds++;
+                    continue;
+                }
+            }
+            if (addedShrubs < 580 && pIdx[1] >= 0 && Mathf.Abs(p) >= 52f && FarFromWater(wp.x, wp.y, 10.0f))
+            {
+                float sc = 1.80f + (float)rng.NextDouble() * 1.60f;
+                insts.Add(new TreeInstance { prototypeIndex = pIdx[1], position = new Vector3(nu, nh, nv), widthScale = sc, heightScale = sc * (0.90f + (float)rng.NextDouble() * 0.40f), rotation = (float)(rng.NextDouble() * Math.PI * 2.0), color = Color.white, lightmapColor = Color.white });
+                addedShrubs++;
+            }
+        }
+
+        // 2. Setback cypress & willow groves on both far-left and far-right rolling levee plateaus (>=22m back from water!)
+        for (int attempt = 0; attempt < 4200 && addedTrees < 195; attempt++)
+        {
+            float a = (float)(rng.NextDouble() * 620.0 - 310.0);
+            float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+            float p = side * (float)(62.0 + rng.NextDouble() * 125.0);
+            Vector2 wp = CoursePt(a, p);
+            float h = SampleW(wp.x, wp.y);
+            if (h < 0.72f || h > 5.0f) continue;
+            if (!ClearBldg(wp.x, wp.y, 26f)) continue;
+            if (!FarFromWater(wp.x, wp.y, 22f)) continue;
+            float grove = Mathf.PerlinNoise(wp.x * 0.022f + 19.3f, wp.y * 0.022f + 31.7f);
+            if (grove < 0.36f) continue;
+            int pick = 2 + rng.Next(3);
+            if (pIdx[pick] < 0) continue;
+            float nu = (wp.x - tpos.x) / sx;
+            float nv = (wp.y - tpos.z) / sz;
+            float nh = (h - ymin) / td.size.y;
+            float sc = 0.78f + (float)rng.NextDouble() * 0.52f;
+            insts.Add(new TreeInstance { prototypeIndex = pIdx[pick], position = new Vector3(nu, nh, nv), widthScale = sc, heightScale = sc * (0.90f + (float)rng.NextDouble() * 0.25f), rotation = (float)(rng.NextDouble() * Math.PI * 2.0), color = Color.white, lightmapColor = Color.white });
+            addedTrees++;
+        }
+
+        // 2b. SV_U_colin_heronbanks_v02: extend setback cypress & willow trees across outer flats behind far-left & far-right tree lines
+        int addedOuterTrees = 0;
+        int[] treePicks = new[] { pIdx[2], pIdx[3], pIdx[4] };
+        for (int attempt = 0; attempt < 4500 && addedOuterTrees < 420; attempt++)
+        {
+            float a = (float)(rng.NextDouble() * 720.0 - 360.0);
+            float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+            float p = side * (float)(92.0 + rng.NextDouble() * 175.0);
+            Vector2 wp = CoursePt(a, p);
+            float h = SampleW(wp.x, wp.y);
+            if (h < 0.12f || h > 6.0f) continue;
+            if (!ClearBldg(wp.x, wp.y, 24f)) continue;
+            int pi = treePicks[rng.Next(treePicks.Length)];
+            if (pi < 0) continue;
+            float nu = (wp.x - tpos.x) / sx;
+            float nv = (wp.y - tpos.z) / sz;
+            float nh = (h - ymin) / td.size.y;
+            float sc = 1.05f + (float)rng.NextDouble() * 0.65f;
+            insts.Add(new TreeInstance { prototypeIndex = pi, position = new Vector3(nu, nh, nv), widthScale = sc, heightScale = sc * (0.95f + (float)rng.NextDouble() * 0.30f), rotation = (float)(rng.NextDouble() * Math.PI * 2.0), color = Color.white, lightmapColor = Color.white });
+            addedOuterTrees++;
+        }
+                td.treeInstances = insts.ToArray();
+        EditorUtility.SetDirty(td);
+        EditorUtility.SetDirty(ter);
+        Debug.Log($"[SkiView] PopulateHeronMarshBanks: +{addedReeds} reeds, +{addedShrubs} shrubs, +{addedTrees} setback trees (total={insts.Count})");
+    }
+
     // SV_U_colin_waterline_v03: smooth TerrainData heightmap near y=0 waterline to remove 3.125 m/texel stair-step scalloping
     internal static void SmoothWaterlineHeightmap(TerrainData td, float ymin, string lakeId)
     {
@@ -563,17 +852,25 @@ public static partial class SkiViewBuilder
                 }
                 else if (isHeron)
                 {
-                    // Soft damp earth band at shoreline (-0.18 .. +0.42 m) feathering seamlessly into lush organic meadow grass
-                    // Zero hard contour step at h=0.70, zero flat pale far-bank bands!
-                    float dampBand = 1f - Mathf.SmoothStep(-0.18f, 0.42f + (n2 - 0.5f) * 0.12f, h);
-                    float farGrass = Mathf.SmoothStep(0.25f, 1.40f, h);
-                    float grassMix = 1f - dampBand;
-                    w3 = dampBand * 0.78f;
-                    float roughPatch = Mathf.Clamp01((nMix - 0.38f) * 1.4f) * (0.14f + 0.10f * farGrass);
-                    float forestPatch = Mathf.Clamp01((n1 - 0.62f) * 1.8f) * 0.08f * farGrass;
-                    w1 = grassMix * roughPatch;
-                    w2 = grassMix * forestPatch;
-                    w0 = Mathf.Max(0f, 1f - w3 - w1 - w2);
+                    // SV_U_colin_heronbanks_v02: restrict damp-earth band strictly to inner lake shoreline; repaint outer terrain behind tree lines to lush marsh grass/sedge/moss
+                    float wxA = ((x + 0.5f) / ar - 0.5f) * td.size.x;
+                    float wzA = ((y + 0.5f) / ar - 0.5f) * td.size.z;
+                    float pAbs = Mathf.Abs(wxA * 0.3091f - wzA * 0.951f);
+                    float aAbs = Mathf.Abs(-wxA * 0.951f - wzA * 0.3091f);
+                    float innerShoreMask = (1f - Mathf.SmoothStep(68f, 94f, pAbs)) * (1f - Mathf.SmoothStep(320f, 385f, aAbs));
+                    float outerMask = Mathf.SmoothStep(74f, 115f, pAbs);
+
+                    float n3 = Mathf.PerlinNoise(x * 0.014f + 27.9f, y * 0.014f + 5.2f);
+                    float dampBand = (1f - Mathf.SmoothStep(-0.12f, 0.30f + (n2 - 0.5f) * 0.10f, h)) * innerShoreMask;
+                    float farBank = Mathf.SmoothStep(0.28f, 1.10f, h);
+                    float swaleDamp = farBank * Mathf.Clamp01((0.34f - n3) * 2.4f) * 0.14f * (1f - outerMask);
+                    w3 = Mathf.Clamp01(dampBand * 0.88f + swaleDamp) * (1f - outerMask * 0.95f);
+                    float rem = Mathf.Max(0f, 1f - w3);
+                    float roughPatch = Mathf.Clamp01((nMix - 0.24f) * 1.65f) * (0.28f + 0.34f * Mathf.Max(farBank, outerMask));
+                    float forestPatch = Mathf.Clamp01((n3 - 0.36f) * 1.85f) * (0.16f + 0.40f * Mathf.Max(farBank, outerMask));
+                    w1 = rem * roughPatch;
+                    w2 = rem * forestPatch;
+                    w0 = Mathf.Max(0f, rem - w1 - w2);
                 }
                 else
                 {
@@ -728,7 +1025,8 @@ public static partial class SkiViewBuilder
         td.treePrototypes = vp.list.ToArray(); td.RefreshPrototypes();
         td.SetTreeInstances(list.ToArray(), true);
         if (mossAt.Count > 0) SpanishMoss(terrain.transform.parent, mossAt, mossScale, AssetDatabase.LoadAssetAtPath<GameObject>(ENVPRE + "BigleafMaple.prefab"));
-        terrain.treeDistance = 2400f; terrain.treeBillboardDistance = 2400f; terrain.treeCrossFadeLength = 0f;
+        if (v.lake.id == "heronmarsh") PopulateHeronMarshBanks(terrain, v.terrain.ymin);
+        terrain.treeDistance = 1200f; terrain.treeBillboardDistance = 180f; terrain.treeCrossFadeLength = 0f;
         terrain.treeMaximumFullLODCount = 50000; terrain.drawTreesAndFoliage = true; terrain.treeLODBiasMultiplier = 1f;
         EditorUtility.SetDirty(td);
         Debug.Log($"[SkiView] lake trees: {list.Count} instances (wall {byKind[0]}, forest {byKind[4]}, broadleaf {byKind[1]}, cottonwood {byKind[9]}, lawn firs {byKind[2]}, shrubs {byKind[3]}, grass {byKind[5]}, reeds {byKind[6]}, ferns {byKind[7]}, blackberry {byKind[8]}, +{extra} fillers/understory, {vp.count} vegetation-pack trees)");

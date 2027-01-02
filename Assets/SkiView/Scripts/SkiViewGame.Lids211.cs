@@ -65,7 +65,7 @@ namespace SkiView
         }
 
         /// <summary>SetAthlete hook (not used when a roster body is bound). Binds the v5 body for this athlete, or unbinds it (switch off / F pulled / asset missing).</summary>
-        void BindSkierV5_211(int idx, bool female)
+        void BindSkierV5_211(int idx, bool female) { if (IsMHSkierPackage) return; BindSkierV5_211_Impl(idx, female); } void BindSkierV5_211_Impl(int idx, bool female)
         {
             GameObject go = null;
             if (SkierV5On211 && (!female || SkierV5FOn211) && rig != null && rig.animator != null) go = EnsureSkierV5Body211(female);

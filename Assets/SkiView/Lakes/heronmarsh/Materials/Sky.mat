@@ -24,14 +24,14 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _Tex:
-        m_Texture: {fileID: 8900000, guid: 7a2c986d03db3c66792b3c9a39890ac1, type: 3}
+        m_Texture: {fileID: 8900000, guid: 3e22fe7ac55311c2d867f82924aa76f6, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Exposure: 0.95
-    - _Rotation: 108.29602
+    - _Exposure: 1
+    - _Rotation: 215
     m_Colors:
-    - _Tint: {r: 0.5, g: 0.5, b: 0.5, a: 0.5}
+    - _Tint: {r: 0.45, g: 0.56, b: 0.74, a: 0.5}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

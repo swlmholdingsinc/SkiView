@@ -225,16 +225,22 @@ public static partial class SkiViewBuilder
             // pass 6: thin sheets + droplets (stretched streaks), not puffs
             game.boatSpray = SkiSpray.MakeSystem("Boat_PropDroplets", game.boatSprayPoint, SprayMaterial(), 320, 0.75f, 1.0f, new Vector2(0.018f, 0.05f), 0.6f, 1.15f, true);
             game.boatSheet = SkiSpray.MakeSystem("Boat_TransomSheet", game.boatSprayPoint, SprayMaterial("sheet"), 320, 0.5f, 1.0f, new Vector2(0.022f, 0.06f), 0.5f, 1.2f, true);
+            CapBuiltSpray(game.boatSpray, 320);
+            CapBuiltSpray(game.boatSheet, 320);
         }
         // pass 12: water reacting to the skier. Crash sheet (soft, larger), crash droplets (streaks), DWS plow spray (streaks)
         var fxRoot = new GameObject("SkierWaterFx").transform; fxRoot.SetParent(root, false);
-        game.crashSheet = SkiSpray.MakeSystem("Crash_Sheet", fxRoot, SprayMaterial("sheet"), 900, 1.1f, 1.0f, new Vector2(0.35f, 0.8f), 0.22f, 2.4f, false);   // pass 14: torn translucent sheets as rotated billboards (no needles); pass 15: alpha 0.30 -> 0.22 (softer core)
+        game.crashSheet = SkiSpray.MakeSystem("Crash_Sheet", fxRoot, SprayMaterial("sheet"), 200, 1.1f, 1.0f, new Vector2(0.35f, 0.475f), 0.22f, 2.4f, false);   // pass 14: torn translucent sheets as rotated billboards (no needles); pass 15: alpha 0.30 -> 0.22 (softer core)
         { var mm = game.crashSheet.main; mm.startRotation = new ParticleSystem.MinMaxCurve(0f, 6.283f); }
-        game.crashMist = SkiSpray.MakeSystem("Crash_Mist", fxRoot, SprayMaterial("mist"), 700, 2.2f, 0.06f, new Vector2(0.3f, 0.8f), 0.11f, 3.6f, false);
+        game.crashMist = SkiSpray.MakeSystem("Crash_Mist", fxRoot, SprayMaterial("mist"), 90, 2.2f, 0.06f, new Vector2(0.3f, 0.475f), 0.11f, 3.6f, false);
         { var lv = game.crashMist.limitVelocityOverLifetime; lv.enabled = true; lv.dampen = 0.08f; lv.limit = 0.6f; }
-        game.crashDrops = SkiSpray.MakeSystem("Crash_Droplets", fxRoot, SprayMaterial(), 1400, 1.3f, 1.0f, new Vector2(0.015f, 0.04f), 0.85f, 1.0f, true);
+        game.crashDrops = SkiSpray.MakeSystem("Crash_Droplets", fxRoot, SprayMaterial(), 220, 1.3f, 1.0f, new Vector2(0.015f, 0.04f), 0.85f, 1.0f, true);
         { var rr = game.crashDrops.GetComponent<ParticleSystemRenderer>(); rr.velocityScale = 0.014f; rr.lengthScale = 1.0f; }   // pass 14: short motion streaks, not needles
-        game.plowSpray = SkiSpray.MakeSystem("DWS_PlowSpray", fxRoot, SprayMaterial(), 1400, 0.8f, 1.0f, new Vector2(0.025f, 0.07f), 0.6f, 1.3f, true);
+        game.plowSpray = SkiSpray.MakeSystem("DWS_PlowSpray", fxRoot, SprayMaterial(), 160, 0.8f, 1.0f, new Vector2(0.025f, 0.07f), 0.6f, 1.3f, true);
+        CapBuiltSpray(game.crashSheet, 200);
+        CapBuiltSpray(game.crashMist, 90);
+        CapBuiltSpray(game.crashDrops, 220);
+        CapBuiltSpray(game.plowSpray, 160);
          game.skier = skier.transform; game.skierBody = body; game.ski = ski; game.handle = handle;
         game.rope = lr; game.cam = cam; game.rig = skier.GetComponentInChildren<SkierRig>();
         BuildJumpGear(skier.transform, game, ski);
@@ -982,6 +988,29 @@ public static partial class SkiViewBuilder
         foreach (var o in AssetDatabase.LoadAllAssetsAtPath(MIXAMO + "Remy@" + name + ".fbx"))
             if (o is AnimationClip c && !c.name.StartsWith("__preview__")) return c;
         Debug.LogWarning("[SkiView] mixamo clip missing: " + name); return null;
+    }
+
+    /// <summary>Bake-time spray/wake cap so new scenes start inside the mobile ceilings. Runtime SkiSpray clamp still
+    /// re-applies these after every writer, including on already-baked lake scenes.</summary>
+    static void CapBuiltSpray(ParticleSystem ps, int maxP)
+    {
+        if (ps == null) return;
+        var m = ps.main;
+        m.maxParticles = Mathf.Min(m.maxParticles, maxP);
+        var ss = m.startSize;
+        if (ss.mode == ParticleSystemCurveMode.TwoConstants)
+        {
+            ss.constantMin = Mathf.Min(ss.constantMin, SkiSpray.SpraySizeCap);
+            ss.constantMax = Mathf.Min(ss.constantMax, SkiSpray.SpraySizeCap);
+            m.startSize = ss;
+        }
+        else if (ss.mode == ParticleSystemCurveMode.Constant && ss.constant > SkiSpray.SpraySizeCap)
+        {
+            ss.constant = SkiSpray.SpraySizeCap;
+            m.startSize = ss;
+        }
+        var r = ps.GetComponent<ParticleSystemRenderer>();
+        if (r != null) r.maxParticleSize = Mathf.Min(r.maxParticleSize, SkiSpray.SpraySizeCap);
     }
 
     /// <summary>Pass 14: soft spray materials on SkiView/SprayParticle (forward-scattering, soft-particle, water-faded).

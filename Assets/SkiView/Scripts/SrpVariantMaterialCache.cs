@@ -1,15 +1,52 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace SkiView
 {
-    /// <summary>Caches per-variant Material instances so renderers never use MaterialPropertyBlock
-    /// (preserving Unity URP SRP Batcher compatibility with zero per-frame allocations).</summary>
+    /// <summary>Caches runtime-only per-variant Material instances (HideFlags.DontSave) so renderers never use
+    /// MaterialPropertyBlock (preserving Unity URP SRP Batcher compatibility with zero per-frame allocations)
+    /// and never mutate shared .mat assets on disk. Instances are destroyed on scene unload.</summary>
     public static class SrpVariantMaterialCache
     {
         static readonly Dictionary<int, Dictionary<string, Material>> cache = new Dictionary<int, Dictionary<string, Material>>(128);
         static readonly Dictionary<int, Material> baseLookup = new Dictionary<int, Material>(128);
+        static bool hooked;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            cache.Clear();
+            baseLookup.Clear();
+            hooked = false;
+        }
+
+        static void EnsureHook()
+        {
+            if (hooked) return;
+            hooked = true;
+            SceneManager.sceneUnloaded += OnSceneUnloaded;
+        }
+
+        static void OnSceneUnloaded(Scene scene)
+        {
+            Clear();
+        }
+
+        public static void Clear()
+        {
+            foreach (var kv in cache)
+            {
+                if (kv.Value != null)
+                {
+                    if (Application.isPlaying) UnityEngine.Object.Destroy(kv.Value);
+                    else UnityEngine.Object.DestroyImmediate(kv.Value);
+                }
+            }
+            cache.Clear();
+            baseLookup.Clear();
+        }
 
         public static Material ResolveBase(Material mat)
         {
@@ -20,6 +57,7 @@ namespace SkiView
         public static Material GetOrCreate(Material baseMat, string variantKey, Action<Material> configure)
         {
             if (baseMat == null) return null;
+            EnsureHook();
             var root = ResolveBase(baseMat);
             int id = root.GetInstanceID();
             if (!cache.TryGetValue(id, out var byKey) || byKey == null)

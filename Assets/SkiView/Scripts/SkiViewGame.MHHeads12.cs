@@ -102,7 +102,7 @@ namespace SkiView
         /// <summary>Call at the END of SetAthlete(idx) (after the hair / vest loop, which disables any non-live "hair" renderer).
         /// Binds by athlete NAME (Holly 1:41 AM CT, LEGACY-HEAD-MAP.md): HANNAH BROOKS -> LINNET, SOFIA -> KESTREL. Always logs one line; never returns silently.
         /// A V5_F body alone is not a unique key (both READY heads declare it).</summary>
-        public void MhHeads12OnAthlete(int idx) { MhHeads12OnAthleteCore(idx); Mh12BodyWetApply(idx); }   // r2: head + body wet pair, body synced AFTER the head bind (SkiViewGame.MHLook12.cs)
+        public void MhHeads12OnAthlete(int idx) { if (IsMHSkierPackage) return; MhHeads12OnAthlete_Impl(idx); } void MhHeads12OnAthlete_Impl(int idx) { MhHeads12OnAthleteCore(idx); Mh12BodyWetApply(idx); }   // r2: head + body wet pair, body synced AFTER the head bind (SkiViewGame.MHLook12.cs)
         void MhHeads12OnAthleteCore(int idx)
         {
             Mh12HideCurrent();
@@ -385,7 +385,7 @@ namespace SkiView
         int Mh12RoleOfRuntime(int a, string matName) { return SkiMhHeadCore.RoleOfMaterial(mh12Man[a], matName); }
 
         /// <summary>PER FRAME (UpdateCamera, after the OSPREY re-assert). Zero allocation on the steady path.</summary>
-        void UpdateMhHeads12()
+        void UpdateMhHeads12() { if (IsMHSkierPackage) return; UpdateMhHeads12_Impl(); } void UpdateMhHeads12_Impl()
         {
             if (SkiMhHeadCore.BuildForcesLegacy) return;
             if (!mh12CrewDone && crewBodyDriver12 != null && crewBodySpotter12 != null) MhHeads12BindCrew();
