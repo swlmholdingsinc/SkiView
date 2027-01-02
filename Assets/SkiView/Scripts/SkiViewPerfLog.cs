@@ -33,8 +33,17 @@ namespace SkiView
         const int SRC_NONE = 0, SRC_FTM = 1, SRC_CPU_RENDER_FT = 2, SRC_RENDER_THREAD = 3;
         const int SRC_GFX_PROCESS = 4, SRC_GFX_WAIT_PRESENT = 5, SRC_GFX_PRESENT = 6;
         const int SRC_URP = 7, SRC_CAMERA_RENDER = 8, SRC_GPU_REC = 9;
+        const int SRC_UNAVAILABLE_BATCHMODE = 10;
+        const int MAIN_SRC_NONE = 0, MAIN_SRC_THREAD = 1, MAIN_SRC_FT = 2, MAIN_SRC_DT = 3, MAIN_SRC_FTM = 4;
+        const int SUB_SRC_NONE = 0, SUB_SRC_PLAYERLOOP = 1, SUB_SRC_CAMERA_STACK = 2, SUB_SRC_DO_RENDER_LOOP = 3;
         static readonly ProfilerRecorderOptions MarkerOpts =
             ProfilerRecorderOptions.Default | ProfilerRecorderOptions.SumAllSamplesInFrame;
+        static readonly string[] GpuSrcNames = {
+            "none", "ftm", "cpu_render_ft", "render_thread", "gfx_process", "gfx_wait_present",
+            "gfx_present", "urp", "camera_render", "gpu_rec", "unavailable_batchmode"
+        };
+        static readonly string[] MainSrcNames = { "none", "main_thread", "cpu_main_ft", "unscaled_dt", "ftm" };
+        static readonly string[] SubmitSrcNames = { "none", "playerloop", "inl_rendercamerastack", "dorenderloop_internal" };
 
         public static readonly string[] All13LakeScenes = {
             "Assets/SkiView/Scenes/SkiViewLake.unity",
@@ -97,16 +106,19 @@ namespace SkiView
         static ProfilerRecorder recMainThread, recRenderThread;
         static ProfilerRecorder recGfxProcess, recGfxWaitPresent, recGfxWaitPresentOnGfx, recGfxPresent;
         static ProfilerRecorder recUrpRender, recUrpRenderInl, recCameraRender;
+        static ProfilerRecorder recPlayerLoop, recRenderCameraStack, recDoRenderLoop;
         static readonly List<float> cpuMsSamples = new List<float>(4096);
         static readonly List<float> gpuMsSamples = new List<float>(4096);
+        static readonly List<float> submitMsSamples = new List<float>(4096);
         static readonly List<float> dtMsSamples = new List<float>(4096);
         static long maxTris, maxVerts, maxBatches, maxSetPass, maxGcB;
         static long maxMainBatches, maxMainSetPass, maxShadowBatches, maxShadowSetPass;
         static double maxTexMb, maxUnityMb;
         static uint lastFtSamples;
-        static int lastCpuRenderSrc, lastGpuSrc;
+        static int lastCpuRenderSrc, lastGpuSrc, lastCpuMainSrc, lastSubmitSrc;
         static int gpuMissingFrames, renderMissingFrames;
-        static int gpuValidSamples;
+        static int gpuValidSamples, submitValidSamples;
+        static bool batchModeTimingUnavailable;
 
         // Cached scene counters (refreshed on scene load and every 60 frames to avoid per-frame allocations)
         static int cachedRealtimeLights;
@@ -648,8 +660,12 @@ namespace SkiView
             lakeAggs.Clear();
             lastFtSamples = 0;
             lastCpuRenderSrc = lastGpuSrc = SRC_NONE;
+            lastCpuMainSrc = MAIN_SRC_NONE;
+            lastSubmitSrc = SUB_SRC_NONE;
             gpuMissingFrames = renderMissingFrames = 0;
             gpuValidSamples = 0;
+            submitValidSamples = 0;
+            batchModeTimingUnavailable = Application.isBatchMode;
 
             recTris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
             recVerts = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Vertices Count");
@@ -669,18 +685,21 @@ namespace SkiView
             recUrpRender = ProfilerRecorder.StartNew(ProfilerCategory.Render, "UniversalRenderPipeline.RenderSingleCamera", TIMING_CAP, MarkerOpts);
             recUrpRenderInl = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Inl_UniversalRenderPipeline.RenderSingleCameraInternal", TIMING_CAP, MarkerOpts);
             recCameraRender = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Camera.Render", TIMING_CAP, MarkerOpts);
+            recPlayerLoop = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "PlayerLoop", TIMING_CAP, MarkerOpts);
+            recRenderCameraStack = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Inl_RenderCameraStack", TIMING_CAP, MarkerOpts);
+            recDoRenderLoop = ProfilerRecorder.StartNew(ProfilerCategory.Render, "RenderPipelineManager.DoRenderLoop_Internal", TIMING_CAP, MarkerOpts);
 
             FrameTimingManager.CaptureFrameTimings();
 
             framesW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_frames.csv"), false, Encoding.UTF8);
-            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase,engine_batches,engine_setpass,main_batches,main_setpass,shadow_batches,shadow_setpass,refl_batches,refl_setpass,env_setpass,boat_setpass,skier_setpass,runtime_setpass,env_shadow_setpass,boat_shadow_setpass,skier_shadow_setpass,runtime_shadow_setpass,env_batches,boat_batches,skier_batches,runtime_batches,ft_samples,cpu_render_src,gpu_src");
+            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase,engine_batches,engine_setpass,main_batches,main_setpass,shadow_batches,shadow_setpass,refl_batches,refl_setpass,env_setpass,boat_setpass,skier_setpass,runtime_setpass,env_shadow_setpass,boat_shadow_setpass,skier_shadow_setpass,runtime_shadow_setpass,env_batches,boat_batches,skier_batches,runtime_batches,ft_samples,cpu_render_src,gpu_src,cpu_main_src,render_submit_ms,render_submit_src");
 
             eventsW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_events.csv"), false, Encoding.UTF8);
             eventsW.WriteLine("frame,t_s,event,detail");
 
             InitJointWriter(game);
             string initScene = SceneManager.GetActiveScene().name;
-            LogEvent("session_start", "seed=" + BENCH_SEED + ";capture60=" + (captureFramerate60 ? 1 : 0) + ";scene=" + initScene + ";rt=" + BENCH_RT_W + "x" + BENCH_RT_H + ";ft=" + (FrameTimingManager.IsFeatureEnabled() ? 1 : 0));
+            LogEvent("session_start", "seed=" + BENCH_SEED + ";capture60=" + (captureFramerate60 ? 1 : 0) + ";scene=" + initScene + ";rt=" + BENCH_RT_W + "x" + BENCH_RT_H + ";ft=" + (FrameTimingManager.IsFeatureEnabled() ? 1 : 0) + ";batchmode=" + (batchModeTimingUnavailable ? 1 : 0));
             BeginLakeAgg(initScene, 0.0);
 
             bool autoBench = benchArmed || HasCliFlag("-skiviewBench");
@@ -816,7 +835,24 @@ namespace SkiView
             return ms > 0.0;
         }
 
-        static void SampleTimings(out double cpuMain, out double cpuRender, out double gpuMs, out int cpuRenderSrc, out int gpuSrc)
+        static string SrcName(string[] names, int src)
+        {
+            if (src >= 0 && src < names.Length) return names[src];
+            return "none";
+        }
+
+        static void SampleSubmit(out double submitMs, out int submitSrc)
+        {
+            submitMs = TIMING_MISSING;
+            submitSrc = SUB_SRC_NONE;
+            if (TryRecMs(recRenderCameraStack, out submitMs)) submitSrc = SUB_SRC_CAMERA_STACK;
+            else if (TryRecMs(recDoRenderLoop, out submitMs)) submitSrc = SUB_SRC_DO_RENDER_LOOP;
+            else if (TryRecMs(recPlayerLoop, out submitMs)) submitSrc = SUB_SRC_PLAYERLOOP;
+            else { submitMs = TIMING_MISSING; submitSrc = SUB_SRC_NONE; }
+        }
+
+        static void SampleTimings(out double cpuMain, out double cpuRender, out double gpuMs,
+            out int cpuRenderSrc, out int gpuSrc, out int cpuMainSrc, out double submitMs, out int submitSrc)
         {
             // Capture every frame; GetLatestTimings returns lagged completed frames (typically 4).
             FrameTimingManager.CaptureFrameTimings();
@@ -824,60 +860,98 @@ namespace SkiView
             lastFtSamples = n;
 
             cpuMain = 0.0;
+            cpuMainSrc = MAIN_SRC_NONE;
             cpuRender = TIMING_MISSING;
             gpuMs = TIMING_MISSING;
             cpuRenderSrc = SRC_NONE;
             gpuSrc = SRC_NONE;
+            SampleSubmit(out submitMs, out submitSrc);
 
-            // Use the newest lagged sample only. Do not walk older frames or carry a previous value forward.
-            if (n > 0)
+            // Batchmode editor cannot provide GPU / render-thread timings. Mark them unavailable
+            // instead of logging a silent zero. Player and iOS Metal builds keep the FTM path.
+            if (batchModeTimingUnavailable)
             {
-                if (timings[0].cpuMainThreadFrameTime > 0.0) cpuMain = timings[0].cpuMainThreadFrameTime;
-                if (timings[0].cpuRenderThreadFrameTime > 0.0)
+                if (TryRecMs(recMainThread, out cpuMain)) cpuMainSrc = MAIN_SRC_THREAD;
+                else
                 {
-                    cpuRender = timings[0].cpuRenderThreadFrameTime;
-                    cpuRenderSrc = SRC_FTM;
+                    cpuMain = Time.unscaledDeltaTime * 1000.0;
+                    cpuMainSrc = MAIN_SRC_DT;
                 }
-                if (timings[0].gpuFrameTime > 0.0)
+                cpuRender = TIMING_MISSING;
+                gpuMs = TIMING_MISSING;
+                cpuRenderSrc = SRC_UNAVAILABLE_BATCHMODE;
+                gpuSrc = SRC_UNAVAILABLE_BATCHMODE;
+            }
+            else
+            {
+                // Use the newest lagged sample only. Do not walk older frames or carry a previous value forward.
+                if (n > 0)
                 {
-                    gpuMs = timings[0].gpuFrameTime;
-                    gpuSrc = SRC_FTM;
+                    if (timings[0].cpuMainThreadFrameTime > 0.0)
+                    {
+                        cpuMain = timings[0].cpuMainThreadFrameTime;
+                        cpuMainSrc = MAIN_SRC_FTM;
+                    }
+                    if (timings[0].cpuRenderThreadFrameTime > 0.0)
+                    {
+                        cpuRender = timings[0].cpuRenderThreadFrameTime;
+                        cpuRenderSrc = SRC_FTM;
+                    }
+                    if (timings[0].gpuFrameTime > 0.0)
+                    {
+                        gpuMs = timings[0].gpuFrameTime;
+                        gpuSrc = SRC_FTM;
+                    }
                 }
-            }
 
-            if (cpuMain <= 0.0 && !TryRecMs(recCpuMainFt, out cpuMain))
-                TryRecMs(recMainThread, out cpuMain);
-            if (cpuMain <= 0.0) cpuMain = Time.unscaledDeltaTime * 1000.0;
+                if (cpuMain <= 0.0 && TryRecMs(recMainThread, out cpuMain)) cpuMainSrc = MAIN_SRC_THREAD;
+                if (cpuMain <= 0.0 && TryRecMs(recCpuMainFt, out cpuMain)) cpuMainSrc = MAIN_SRC_FT;
+                if (cpuMain <= 0.0)
+                {
+                    cpuMain = Time.unscaledDeltaTime * 1000.0;
+                    cpuMainSrc = MAIN_SRC_DT;
+                }
 
-            if (cpuRender <= 0.0)
-            {
-                if (TryRecMs(recCpuRenderFt, out cpuRender)) cpuRenderSrc = SRC_CPU_RENDER_FT;
-                else if (TryRecMs(recRenderThread, out cpuRender)) cpuRenderSrc = SRC_RENDER_THREAD;
-                else if (TryRecMs(recGfxProcess, out cpuRender)) cpuRenderSrc = SRC_GFX_PROCESS;
-                else if (TryRecMs(recGfxWaitPresent, out cpuRender) || TryRecMs(recGfxWaitPresentOnGfx, out cpuRender))
-                    cpuRenderSrc = SRC_GFX_WAIT_PRESENT;
-                else if (TryRecMs(recGfxPresent, out cpuRender)) cpuRenderSrc = SRC_GFX_PRESENT;
-                else if (TryRecMs(recUrpRender, out cpuRender) || TryRecMs(recUrpRenderInl, out cpuRender))
-                    cpuRenderSrc = SRC_URP;
-                else if (TryRecMs(recCameraRender, out cpuRender)) cpuRenderSrc = SRC_CAMERA_RENDER;
-                else { cpuRender = TIMING_MISSING; cpuRenderSrc = SRC_NONE; }
-            }
+                if (cpuRender <= 0.0)
+                {
+                    if (TryRecMs(recCpuRenderFt, out cpuRender)) cpuRenderSrc = SRC_CPU_RENDER_FT;
+                    else if (TryRecMs(recRenderThread, out cpuRender)) cpuRenderSrc = SRC_RENDER_THREAD;
+                    else if (TryRecMs(recGfxProcess, out cpuRender)) cpuRenderSrc = SRC_GFX_PROCESS;
+                    else if (TryRecMs(recGfxWaitPresent, out cpuRender) || TryRecMs(recGfxWaitPresentOnGfx, out cpuRender))
+                        cpuRenderSrc = SRC_GFX_WAIT_PRESENT;
+                    else if (TryRecMs(recGfxPresent, out cpuRender)) cpuRenderSrc = SRC_GFX_PRESENT;
+                    else if (TryRecMs(recUrpRender, out cpuRender) || TryRecMs(recUrpRenderInl, out cpuRender))
+                        cpuRenderSrc = SRC_URP;
+                    else if (TryRecMs(recCameraRender, out cpuRender)) cpuRenderSrc = SRC_CAMERA_RENDER;
+                    else { cpuRender = TIMING_MISSING; cpuRenderSrc = SRC_NONE; }
+                }
 
-            if (gpuMs <= 0.0)
-            {
-                if (TryRecMs(recGpuFt, out gpuMs)) gpuSrc = SRC_GPU_REC;
-                else { gpuMs = TIMING_MISSING; gpuSrc = SRC_NONE; }
+                if (gpuMs <= 0.0)
+                {
+                    if (TryRecMs(recGpuFt, out gpuMs)) gpuSrc = SRC_GPU_REC;
+                    else { gpuMs = TIMING_MISSING; gpuSrc = SRC_NONE; }
+                }
             }
 
             if (cpuRenderSrc != lastCpuRenderSrc)
             {
-                LogEvent("cpu_render_src", "src=" + cpuRenderSrc + ";ft_samples=" + lastFtSamples);
+                LogEvent("cpu_render_src", "src=" + SrcName(GpuSrcNames, cpuRenderSrc) + ";ft_samples=" + lastFtSamples);
                 lastCpuRenderSrc = cpuRenderSrc;
             }
             if (gpuSrc != lastGpuSrc)
             {
-                LogEvent("gpu_src", "src=" + gpuSrc + ";ft_samples=" + lastFtSamples);
+                LogEvent("gpu_src", "src=" + SrcName(GpuSrcNames, gpuSrc) + ";ft_samples=" + lastFtSamples);
                 lastGpuSrc = gpuSrc;
+            }
+            if (cpuMainSrc != lastCpuMainSrc)
+            {
+                LogEvent("cpu_main_src", "src=" + SrcName(MainSrcNames, cpuMainSrc));
+                lastCpuMainSrc = cpuMainSrc;
+            }
+            if (submitSrc != lastSubmitSrc)
+            {
+                LogEvent("render_submit_src", "src=" + SrcName(SubmitSrcNames, submitSrc));
+                lastSubmitSrc = submitSrc;
             }
 
             if (cpuRender <= 0.0) renderMissingFrames++;
@@ -927,7 +1001,7 @@ namespace SkiView
             int shadowCasters, int pSpray, int pWake, int pTotal, int pSys, float pMaxScr, float overdrawEst,
             string modeStr, long engineBatches, long engineSetPass,
             int mainBatches, int mainSetPass, int shadowBatches, int shadowSetPass, int reflBatches, int reflSetPass,
-            uint ftSamples, int cpuRenderSrc, int gpuSrc)
+            uint ftSamples, int cpuRenderSrc, int gpuSrc, int cpuMainSrc, double submitMs, int submitSrc)
         {
             if (framesW == null) return;
             LClear();
@@ -977,8 +1051,11 @@ namespace SkiView
             LInt(ownerBatchN[OWNER_SKIER]); LComma();
             LInt(ownerBatchN[OWNER_RUNTIME]); LComma();
             LInt(ftSamples); LComma();
-            LInt(cpuRenderSrc); LComma();
-            LInt(gpuSrc);
+            LStr(SrcName(GpuSrcNames, cpuRenderSrc)); LComma();
+            LStr(SrcName(GpuSrcNames, gpuSrc)); LComma();
+            LStr(SrcName(MainSrcNames, cpuMainSrc)); LComma();
+            LFixed(submitMs, 3); LComma();
+            LStr(SrcName(SubmitSrcNames, submitSrc));
             framesW.WriteLine(lineBuf, 0, lp);
             if ((frameIndex & 31) == 0) framesW.Flush();
         }
@@ -1009,7 +1086,8 @@ namespace SkiView
 
             if (--counterRefreshCountdown <= 0) RefreshSceneCaches();
 
-            SampleTimings(out double cpuMain, out double cpuRender, out double gpuMs, out int cpuRenderSrc, out int gpuSrc);
+            SampleTimings(out double cpuMain, out double cpuRender, out double gpuMs, out int cpuRenderSrc, out int gpuSrc,
+                out int cpuMainSrc, out double submitMs, out int submitSrc);
             double dtMs = Time.unscaledDeltaTime * 1000.0;
             double tS = captureFramerate60 ? (frameIndex / 60.0) : (Time.realtimeSinceStartupAsDouble - startTime);
 
@@ -1050,6 +1128,7 @@ namespace SkiView
 
             cpuMsSamples.Add((float)cpuMain);
             if (gpuMs > 0.0) { gpuMsSamples.Add((float)gpuMs); gpuValidSamples++; }
+            if (submitMs > 0.0) { submitMsSamples.Add((float)submitMs); submitValidSamples++; }
             dtMsSamples.Add((float)dtMs);
 
             string modeStr = ModeName(game.mode);
@@ -1094,7 +1173,7 @@ namespace SkiView
             WriteFrameLine(tS, dtMs, cpuMain, cpuRender, gpuMs, tris, verts, batches, setPass, texMb, unityMb, gcB,
                 shadowCasters, pSpray, pWake, pTotal, pSys, pMaxScr, overdrawEst, modeStr, engineBatches, engineSetPass,
                 mainBatches, mainSetPass, shadowBatches, shadowSetPass, reflBatches, reflSetPass,
-                lastFtSamples, cpuRenderSrc, gpuSrc);
+                lastFtSamples, cpuRenderSrc, gpuSrc, cpuMainSrc, submitMs, submitSrc);
 
             if (jointsW != null && mixamoBones != null && mixamoBones.Length > 0)
             {
@@ -1251,8 +1330,15 @@ namespace SkiView
             j.AppendFormat(ci, "  \"gpu_p95_ms\": {0:F3},\n", PercentileValid(gpuMsSamples, 0.95f));
             j.AppendFormat(ci, "  \"gpu_valid_samples\": {0},\n", gpuValidSamples);
             j.AppendFormat(ci, "  \"ft_samples_last\": {0},\n", lastFtSamples);
-            j.AppendFormat(ci, "  \"cpu_render_src_last\": {0},\n", lastCpuRenderSrc);
-            j.AppendFormat(ci, "  \"gpu_src_last\": {0},\n", lastGpuSrc);
+            j.AppendFormat(ci, "  \"batchmode\": {0},\n", batchModeTimingUnavailable ? "true" : "false");
+            j.AppendFormat(ci, "  \"gpu_timing\": \"{0}\",\n", batchModeTimingUnavailable ? "unavailable_batchmode" : "player_ftm");
+            j.AppendFormat(ci, "  \"cpu_render_src_last\": \"{0}\",\n", SrcName(GpuSrcNames, lastCpuRenderSrc));
+            j.AppendFormat(ci, "  \"gpu_src_last\": \"{0}\",\n", SrcName(GpuSrcNames, lastGpuSrc));
+            j.AppendFormat(ci, "  \"cpu_main_src_last\": \"{0}\",\n", SrcName(MainSrcNames, lastCpuMainSrc));
+            j.AppendFormat(ci, "  \"render_submit_src_last\": \"{0}\",\n", SrcName(SubmitSrcNames, lastSubmitSrc));
+            j.AppendFormat(ci, "  \"render_submit_valid_samples\": {0},\n", submitValidSamples);
+            j.AppendFormat(ci, "  \"render_submit_p50_ms\": {0:F3},\n", PercentileValid(submitMsSamples, 0.50f));
+            j.AppendFormat(ci, "  \"render_submit_p95_ms\": {0:F3},\n", PercentileValid(submitMsSamples, 0.95f));
             j.AppendFormat(ci, "  \"dt_p95_ms\": {0:F3},\n", Percentile(dtMsSamples, 0.95f));
             j.AppendFormat(ci, "  \"max_tris\": {0},\n", maxTris);
             j.AppendFormat(ci, "  \"max_verts\": {0},\n", maxVerts);
@@ -1317,6 +1403,9 @@ namespace SkiView
             if (recUrpRender.Valid) recUrpRender.Dispose();
             if (recUrpRenderInl.Valid) recUrpRenderInl.Dispose();
             if (recCameraRender.Valid) recCameraRender.Dispose();
+            if (recPlayerLoop.Valid) recPlayerLoop.Dispose();
+            if (recRenderCameraStack.Valid) recRenderCameraStack.Dispose();
+            if (recDoRenderLoop.Valid) recDoRenderLoop.Dispose();
             if (benchRt != null) { foreach (var c in Camera.allCameras) { if (c != null && c.targetTexture == benchRt) c.targetTexture = null; } benchRt.Release(); UnityEngine.Object.DestroyImmediate(benchRt); benchRt = null; }
             initialized = false;
         }
