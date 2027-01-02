@@ -1401,11 +1401,11 @@ namespace SkiView
             Vector3 rest = skiFloatPos + drift;
             // The ski shader discards fragments below the waterline clip (0.045) while the vest float cover is on.
             // A deck parked at 0.03 m is entirely under that cut, so the floating ski disappears.
-            rest.y = 0.08f;
+            rest.y = 0.015f;
             float pop = Mathf.Clamp01(tt / 0.45f);
-            Vector3 from = skierPos; from.y = 0.12f;
+            Vector3 from = skierPos; from.y = 0.02f;
             Vector3 p = Vector3.Lerp(from, rest, pop);
-            p.y = Mathf.Min(p.y, 0.42f);
+            p.y = Mathf.Min(p.y, 0.02f);
             Quaternion flat = Quaternion.LookRotation(skiFloatDir) * Quaternion.Euler(0f, 0f, 4f);
             ski.SetPositionAndRotation(p, flat);
             // The V3 mesh can stand up along the body after the vest-float roll. Lay that mesh flat again.
@@ -1417,7 +1417,7 @@ namespace SkiView
                 // Bindings hang below the deck, so the assembly bottom can sit on the clip while the deck floats.
                 // Seat the ski deck itself just above the waterline clip.
                 float low = SkiDeckBottomY(ski);
-                const float seat = 0.050f;
+                const float seat = 0.015f;
                 if (!float.IsPositiveInfinity(low) && (low < seat - 0.003f || low > seat + 0.008f))
                     ski.position += Vector3.up * (seat - low);
             }

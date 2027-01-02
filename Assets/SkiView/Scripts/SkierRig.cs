@@ -834,7 +834,7 @@ namespace SkiView
             System.IO.File.AppendAllText(fc4Path, string.Format(ci, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10}\n", passId125, frameIdx125, capIdx125, lt4k3, fc4N, fc4F, fc4H, fc4Hip, fc4Rev, fb, lim6_125)); fc4Fb = ""; }
         static Vector3 chestRight4i(Vector3 bar) { return bar.sqrMagnitude > 1e-6f ? bar.normalized : Vector3.right; }   /* p4i A2 fallback axis */
         int off4j = 99; bool arm4k, bl4k; int n4k, lim6_125g4k; float ct4Max, ct4Ch, hd4Ch, hd4MinNZ; bool ct4On; static string ct4Path; static bool ct4Init; const float CT4CAP = 900f; float pp4k3; Vector3 ua4Prev, ua4Cur; bool ua4Init; int lt4k3, fc4N, fc4F; float fc4H, fc4Hip, fc4Rev; static string fc4Path; static bool fc4Init; string fc4Fb = "";   /* p4k3: candidate filter + elevation limiter state; feas log (LOG ONLY) */   /* p4k2: blend state; continuity-term log (LOG ONLY) */
-        const float PF211_STRAIGHT_DEG = 172f;   // kept arm: straight but not locked
+        const float PF211_STRAIGHT_DEG = 179.4f;  // 2.0.8: boat-side arm visibly straight (>= 179 deg, never > 180 deg)
         /// <summary>Kept (boat-side) wrist target moved along its own shoulder line toward a straight arm by w. Never shortens the arm.</summary>
         Vector3 KeptStraight211(bool left, Vector3 t, float w)
         {
