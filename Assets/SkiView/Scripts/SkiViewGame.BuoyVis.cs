@@ -29,7 +29,7 @@ namespace SkiView
         public static void PaintTournamentOrange(Material m)
         {
             if (m == null) return;
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", BUOY_ORANGE);
+            if (m.HasProperty("_BaseMap") && m.name != "M_BuoyCourse") m.SetTexture("_BaseMap", null); if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", BUOY_ORANGE);
             if (m.HasProperty("_Color")) m.SetColor("_Color", BUOY_ORANGE);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.18f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
@@ -53,7 +53,7 @@ namespace SkiView
             // the builder merges the course balls into one mesh per material (MergeRig); the named ball transforms stay as markers.
             // Draw each ball as its own sphere (so it can carry its own scale and sits in no LOD group) with the original materials.
             Material orig(string n) { foreach (var mr in course.GetComponentsInChildren<MeshRenderer>(true)) foreach (var m in mr.sharedMaterials) if (m != null && m.name.StartsWith(n)) return m; return null; }
-            Material turnO = orig("BuoyTurn"), gateO = orig("BuoyGate"), guideM = orig("BuoyGuide"), preM = orig("BuoyPreGate");
+            Material turnO = orig("BuoyTurn") ?? orig("M_BuoyCourse"), gateO = orig("BuoyGate") ?? orig("M_BuoyCourse"), guideM = orig("BuoyGuide") ?? orig("M_BuoyCourse"), preM = orig("BuoyPreGate") ?? orig("M_BuoyCourse");
             if (turnO == null) { Debug.LogWarning("[SkiView] buoys: BuoyTurn material not found, leaving the builder's course as is"); return; }
             var orange = new Material(turnO) { name = "BuoyTournamentOrange" };
             PaintTournamentOrange(orange);
@@ -64,7 +64,7 @@ namespace SkiView
             if (far.HasProperty("_Color")) far.SetColor("_Color", BUOY_ORANGE_FAR);
             if (far.HasProperty("_EmissionColor")) far.SetColor("_EmissionColor", BUOY_EMIT_FAR);
             buoyOrangeFar = far;
-            PaintTournamentOrange(turnO);
+            if (!turnO.name.StartsWith("M_BuoyCourse")) PaintTournamentOrange(turnO);
             if (gateO != null) PaintTournamentOrange(gateO);
             Debug.Log($"[SkiView] buoy orange base={orange.GetColor("_BaseColor")} emit={(orange.HasProperty("_EmissionColor") ? orange.GetColor("_EmissionColor") : Color.black)} smooth={(orange.HasProperty("_Smoothness") ? orange.GetFloat("_Smoothness") : -1f)}");
             if (guideM == null) guideM = turnO; if (preM == null) preM = turnO;
