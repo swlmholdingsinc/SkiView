@@ -186,6 +186,7 @@ namespace SkiView
         static int[] cachedRendererKeyCount;
         static int[] cachedPassKeys;
         static int[] cachedDepthKeys;
+        static int[] cachedDepthNKeys;
         static int[] cachedShadowKeys;
         static byte[] cachedCloneFlags;
         static int cachedPassKeyN;
@@ -215,6 +216,7 @@ namespace SkiView
         static readonly int[] ownerShadowMatN = new int[4];
         static readonly int[] ownerShadowBatchN = new int[4];
         static readonly int[] ownerTotalN = new int[4];
+        static readonly int[] reflOwnerN = new int[4];
         const int KEY_CAP = 512;
         static readonly int[] gMainKey = new int[KEY_CAP];
         static readonly int[] gMainVote = new int[KEY_CAP * 4];
@@ -226,14 +228,26 @@ namespace SkiView
         static int cachedUiSetPass;
         static int cachedCloneDrawN;
         static int ownerSumN;
+        static int pipelineSetPass;
+        static int reconSumN;
+        static int colinReflSetPass;
+        static int colinBudgetN, noraBudgetN, hollyBudgetN, runtimeBudgetN;
+        static int pipeCopyDepth, pipeCopyColor, pipeSkybox, pipePost, pipeUi, pipeFinalBlit, pipeDepthNormals;
         static int reconEngineSetPass;
         static float reconDeltaPct;
         static bool reconVerified;
+        static bool budgetPass;
         static bool cachedDepthPassOn;
+        static bool cachedOpaquePassOn;
+        static bool cachedPostOn;
+        static readonly int[] gReflKey = new int[KEY_CAP];
+        static readonly int[] gReflVote = new int[KEY_CAP * 4];
+        static int gReflN;
+        static ProfilerRecorder recCopyDepth, recCopyColor, recSkybox, recPost, recUi, recFinalBlit, recDepthNormals;
         static readonly int[] loggedBadBounds = new int[128];
         static int loggedBadBoundsN;
         static readonly char[] pathBuf = new char[256];
-        static readonly char[] lineBuf = new char[2304];
+        static readonly char[] lineBuf = new char[3072];
         static int lp;
 
         // Mode timeline & per-lake steady-state aggregation
@@ -474,9 +488,18 @@ namespace SkiView
         static int DepthPassKeyOf(Material mat)
         {
             if (mat == null || mat.shader == null) return 0;
-            int pass = FindPassIndex(mat, "DepthOnly", "DepthNormals", null);
+            int pass = FindPassIndex(mat, "DepthOnly", null, null);
             if (pass < 0) return 0;
-            string mode = mat.FindPass("DepthOnly") == pass ? "DepthOnly" : "DepthNormals";
+            if (!MaterialPassEnabled(mat, pass, "DepthOnly")) return 0;
+            return VariantPassKey(mat, pass);
+        }
+
+        static int DepthNormalsPassKeyOf(Material mat)
+        {
+            if (mat == null || mat.shader == null) return 0;
+            int pass = FindPassIndex(mat, "DepthNormals", "DepthNormalsOnly", null);
+            if (pass < 0) return 0;
+            string mode = mat.FindPass("DepthNormals") == pass ? "DepthNormals" : "DepthNormalsOnly";
             if (!MaterialPassEnabled(mat, pass, mode)) return 0;
             return VariantPassKey(mat, pass);
         }
@@ -703,6 +726,7 @@ namespace SkiView
             int cap = Mathf.NextPowerOfTwo(Mathf.Max(64, need));
             var next = new int[cap];
             var nextD = new int[cap];
+            var nextDN = new int[cap];
             var nextS = new int[cap];
             var nextC = new byte[cap];
             if (cachedPassKeys != null)
@@ -712,11 +736,13 @@ namespace SkiView
                 {
                     next[i] = cachedPassKeys[i];
                     nextD[i] = cachedDepthKeys[i];
+                    nextDN[i] = cachedDepthNKeys != null ? cachedDepthNKeys[i] : 0;
                     nextS[i] = cachedShadowKeys[i];
                     nextC[i] = cachedCloneFlags[i];
                 }
             }
             cachedPassKeys = next;
+            cachedDepthNKeys = nextDN;
             cachedDepthKeys = nextD;
             cachedShadowKeys = nextS;
             cachedCloneFlags = nextC;
@@ -887,6 +913,7 @@ namespace SkiView
                     EnsurePassKeyCap(cachedPassKeyN + 1);
                     cachedPassKeys[cachedPassKeyN] = PassKeyOf(mat);
                     cachedDepthKeys[cachedPassKeyN] = DepthPassKeyOf(mat);
+                    cachedDepthNKeys[cachedPassKeyN] = DepthNormalsPassKeyOf(mat);
                     cachedShadowKeys[cachedPassKeyN] = ShadowPassKeyOf(mat);
                     cachedCloneFlags[cachedPassKeyN] = IsMaterialClone(mat) ? (byte)1 : (byte)0;
                     cachedPassKeyN++;
@@ -915,14 +942,28 @@ namespace SkiView
             cachedCascades = Mathf.Max(1, QualitySettings.shadowCascades);
             var rp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             cachedDepthPassOn = rp != null && rp.supportsCameraDepthTexture;
+            cachedOpaquePassOn = rp != null && rp.supportsCameraOpaqueTexture;
             if (rp != null) cachedCascades = Mathf.Max(1, rp.shadowCascadeCount);
             cachedReflCam = null;
-            var cams = Camera.allCameras;
-            for (int i = 0; i < cams.Length; i++)
+            var colinRefl = UnityEngine.Object.FindFirstObjectByType<SkiViewPlanarReflectionColin>();
+            if (colinRefl != null) cachedReflCam = colinRefl.ReflectionCamera;
+            if (cachedReflCam == null)
             {
-                var c = cams[i];
-                if (c != null && c.enabled && c.name.IndexOf("PlanarReflection", StringComparison.OrdinalIgnoreCase) >= 0)
-                { cachedReflCam = c; break; }
+                var cams = Camera.allCameras;
+                for (int i = 0; i < cams.Length; i++)
+                {
+                    var c = cams[i];
+                    if (c == null) continue;
+                    if (c.name.IndexOf("PlanarRefl", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        c.name.IndexOf("PlanarReflection", StringComparison.OrdinalIgnoreCase) >= 0)
+                    { cachedReflCam = c; break; }
+                }
+            }
+            cachedPostOn = false;
+            if (game != null && game.cam != null)
+            {
+                var acd = game.cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                cachedPostOn = acd != null && acd.renderPostProcessing;
             }
 
             var pss = UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
@@ -987,6 +1028,7 @@ namespace SkiView
                     int slot = start + k;
                     VoteKey(gMainKey, gMainVote, ref gMainN, cachedPassKeys[slot], owner);
                     if (cachedDepthPassOn) VoteKey(gMainKey, gMainVote, ref gMainN, cachedDepthKeys[slot], owner);
+                    if (cachedDepthPassOn) VoteKey(gMainKey, gMainVote, ref gMainN, cachedDepthNKeys[slot], owner);
                     if (cachedCloneFlags[slot] != 0) cachedCloneDrawN++;
                 }
             }
@@ -1009,10 +1051,7 @@ namespace SkiView
 
             for (int t = 0; t < cachedTerrainSetPass; t++)
                 VoteKey(gMainKey, gMainVote, ref gMainN, 0x7E11A100 + t, OWNER_ENV);
-            if (cam != null && cam.clearFlags == CameraClearFlags.Skybox)
-                VoteKey(gMainKey, gMainVote, ref gMainN, 0x5B0B0001, OWNER_ENV);
-            for (int u = 0; u < cachedUiSetPass; u++)
-                VoteKey(gMainKey, gMainVote, ref gMainN, 0x0C1A0001 + u, OWNER_RUNTIME);
+            // Skybox and UI are pipeline-owned; they are counted in AuditPipeline, not in owner totals.
 
             // Each variant x pass is stored once globally, then assigned to a single owner.
             // Summing independent per-owner unique counts would double-count shared URP variants.
@@ -1052,25 +1091,104 @@ namespace SkiView
                 ownerTotalN[o] = ownerMatN[o];
             }
 
-            if (cachedReflCam != null)
+            AuditReflection(cam, out reflBatches, out reflSetPass);
+            AuditPipeline(cam);
+        }
+
+        static bool RendererDrawnByCamera(int i, Renderer r, Camera drawCam, Plane[] planes, bool havePlanes)
+        {
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) return false;
+            if (r.forceRenderingOff) return false;
+            if (!RendererLodActive(i, r)) return false;
+            if (drawCam != null && ((1 << r.gameObject.layer) & drawCam.cullingMask) == 0) return false;
+            Bounds bb = r.bounds;
+            if (!BoundsFinite(bb)) { LogBadBoundsOnce(r); return false; }
+            if (havePlanes && !GeometryUtility.TestPlanesAABB(planes, bb)) return false;
+            return true;
+        }
+
+        static void AuditReflection(Camera mainCam, out int reflBatches, out int reflSetPass)
+        {
+            reflBatches = 0;
+            reflSetPass = 0;
+            colinReflSetPass = 0;
+            gReflN = 0;
+            if (cachedReflCam == null) return;
+            if (cachedReflCam.targetTexture == null && !cachedReflCam.enabled) return;
+            GeometryUtility.CalculateFrustumPlanes(cachedReflCam, frustumPlanes);
+            for (int i = 0; i < cachedRendererN; i++)
             {
-                reflBatches = mainBatches;
-                reflSetPass = mainSetPass;
+                var r = cachedRenderers[i];
+                if (!RendererDrawnByCamera(i, r, cachedReflCam, frustumPlanes, true)) continue;
+                reflBatches += cachedRendererSubs[i];
+                int start = cachedRendererKeyStart[i];
+                int cnt = cachedRendererKeyCount[i];
+                for (int k = 0; k < cnt; k++)
+                    VoteKey(gReflKey, gReflVote, ref gReflN, cachedPassKeys[start + k], OWNER_ENV);
             }
+            if (cachedInstTrees != null && cachedInstTrees.enabled)
+            {
+                int treeRefl = cachedInstTrees.LastReflSetPass;
+                for (int s = 0; s < treeRefl; s++)
+                    VoteKey(gReflKey, gReflVote, ref gReflN, 0x2EF10000 + s, OWNER_ENV);
+                reflBatches += cachedInstTrees.LastReflDraws;
+            }
+            AssignVotes(gReflVote, gReflN, reflOwnerN);
+            colinReflSetPass = 0;
+            for (int o = 0; o < 4; o++) colinReflSetPass += reflOwnerN[o];
+            // Planar reflection camera passes count toward Colin, not pipeline.
+            reflSetPass = colinReflSetPass;
+        }
+
+        static bool MarkerRan(ProfilerRecorder rec)
+        {
+            if (!rec.Valid) return false;
+            return rec.LastValue > 0 || rec.Count > 0;
+        }
+
+        static void AuditPipeline(Camera cam)
+        {
+            pipeCopyDepth = 0; pipeCopyColor = 0; pipeSkybox = 0; pipePost = 0; pipeUi = 0; pipeFinalBlit = 0; pipeDepthNormals = 0;
+            bool anyMarker = recCopyDepth.Valid || recCopyColor.Valid || recSkybox.Valid || recPost.Valid || recUi.Valid || recFinalBlit.Valid || recDepthNormals.Valid;
+            if (anyMarker)
+            {
+                if (MarkerRan(recCopyDepth)) pipeCopyDepth = 1;
+                if (MarkerRan(recCopyColor)) pipeCopyColor = 1;
+                if (MarkerRan(recSkybox)) pipeSkybox = 1;
+                if (MarkerRan(recPost)) pipePost = 1;
+                if (MarkerRan(recUi)) pipeUi = cachedUiSetPass > 0 ? cachedUiSetPass : 1;
+                if (MarkerRan(recFinalBlit)) pipeFinalBlit = 1;
+                if (MarkerRan(recDepthNormals)) pipeDepthNormals = 1;
+            }
+            if (pipeCopyDepth == 0 && cachedDepthPassOn) pipeCopyDepth = 1;
+            if (pipeCopyColor == 0 && cachedOpaquePassOn) pipeCopyColor = 1;
+            if (pipeSkybox == 0 && cam != null && cam.clearFlags == CameraClearFlags.Skybox) pipeSkybox = 1;
+            if (pipePost == 0 && cachedPostOn) pipePost = 1;
+            if (pipeUi == 0 && cachedUiSetPass > 0) pipeUi = cachedUiSetPass;
+            if (pipeFinalBlit == 0) pipeFinalBlit = 1;
+            pipelineSetPass = pipeCopyDepth + pipeCopyColor + pipeSkybox + pipePost + pipeUi + pipeFinalBlit + pipeDepthNormals;
         }
 
         static void ReconcileSetPass(long engineSetPass)
         {
             ownerSumN = 0;
             for (int o = 0; o < 4; o++) ownerSumN += ownerMatN[o] + ownerShadowMatN[o];
+            ownerSumN += colinReflSetPass;
+            colinBudgetN = ownerMatN[OWNER_ENV] + colinReflSetPass;
+            noraBudgetN = ownerMatN[OWNER_BOAT] + ownerShadowMatN[OWNER_BOAT];
+            hollyBudgetN = ownerMatN[OWNER_SKIER] + ownerShadowMatN[OWNER_SKIER];
+            runtimeBudgetN = ownerMatN[OWNER_RUNTIME] + ownerShadowMatN[OWNER_RUNTIME];
+            reconSumN = ownerSumN + pipelineSetPass;
             reconEngineSetPass = (int)engineSetPass;
+            budgetPass = colinBudgetN <= 49 && noraBudgetN <= 8 && hollyBudgetN <= 4 &&
+                         runtimeBudgetN <= 7 && pipelineSetPass <= 8 && engineSetPass > 0 && engineSetPass <= 76;
             if (engineSetPass <= 0)
             {
                 reconDeltaPct = 100f;
                 reconVerified = false;
                 return;
             }
-            float delta = ownerSumN - engineSetPass;
+            float delta = reconSumN - engineSetPass;
             if (delta < 0f) delta = -delta;
             reconDeltaPct = (delta * 100f) / engineSetPass;
             reconVerified = reconDeltaPct <= 5f;
@@ -1305,11 +1423,18 @@ namespace SkiView
             recPlayerLoop = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "PlayerLoop", TIMING_CAP, MarkerOpts);
             recRenderCameraStack = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Inl_RenderCameraStack", TIMING_CAP, MarkerOpts);
             recDoRenderLoop = ProfilerRecorder.StartNew(ProfilerCategory.Render, "RenderPipelineManager.DoRenderLoop_Internal", TIMING_CAP, MarkerOpts);
+            recCopyDepth = ProfilerRecorder.StartNew(ProfilerCategory.Render, "CopyDepth", TIMING_CAP, MarkerOpts);
+            recCopyColor = ProfilerRecorder.StartNew(ProfilerCategory.Render, "CopyColor", TIMING_CAP, MarkerOpts);
+            recSkybox = ProfilerRecorder.StartNew(ProfilerCategory.Render, "DrawSkybox", TIMING_CAP, MarkerOpts);
+            recPost = ProfilerRecorder.StartNew(ProfilerCategory.Render, "UberPostProcess", TIMING_CAP, MarkerOpts);
+            recUi = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Canvas.RenderOverlays", TIMING_CAP, MarkerOpts);
+            recFinalBlit = ProfilerRecorder.StartNew(ProfilerCategory.Render, "FinalBlit", TIMING_CAP, MarkerOpts);
+            recDepthNormals = ProfilerRecorder.StartNew(ProfilerCategory.Render, "DepthNormalsPrepass", TIMING_CAP, MarkerOpts);
 
             FrameTimingManager.CaptureFrameTimings();
 
             framesW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_frames.csv"), false, Encoding.UTF8);
-            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase,engine_batches,engine_setpass,main_batches,main_setpass,shadow_batches,shadow_setpass,refl_batches,refl_setpass,env_setpass,boat_setpass,skier_setpass,runtime_setpass,env_shadow_setpass,boat_shadow_setpass,skier_shadow_setpass,runtime_shadow_setpass,env_batches,boat_batches,skier_batches,runtime_batches,ft_samples,cpu_render_src,gpu_src,cpu_main_src,render_submit_ms,render_submit_src,owner_sum,setpass_delta_pct,setpass_recon,material_clone_count");
+            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase,engine_batches,engine_setpass,main_batches,main_setpass,shadow_batches,shadow_setpass,refl_batches,refl_setpass,env_setpass,boat_setpass,skier_setpass,runtime_setpass,env_shadow_setpass,boat_shadow_setpass,skier_shadow_setpass,runtime_shadow_setpass,env_batches,boat_batches,skier_batches,runtime_batches,ft_samples,cpu_render_src,gpu_src,cpu_main_src,render_submit_ms,render_submit_src,owner_sum,pipeline_setpass,recon_sum,setpass_delta_pct,setpass_recon,material_clone_count,colin_main,colin_refl,colin_shadow,colin_total,colin_cap,nora_total,nora_cap,holly_total,holly_cap,runtime_total,runtime_cap,pipeline_cap,engine_gate,budget_recon,pipe_CopyDepth,pipe_CopyColor,pipe_DrawSkybox,pipe_UberPost,pipe_UI,pipe_FinalBlit,pipe_DepthNormals");
 
             eventsW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_events.csv"), false, Encoding.UTF8);
             eventsW.WriteLine("frame,t_s,event,detail");
@@ -1674,9 +1799,32 @@ namespace SkiView
             LFixed(submitMs, 3); LComma();
             LStr(SrcName(SubmitSrcNames, submitSrc)); LComma();
             LInt(ownerSumN); LComma();
+            LInt(pipelineSetPass); LComma();
+            LInt(reconSumN); LComma();
             LFixed(reconDeltaPct, 2); LComma();
             LStr(reconVerified ? "VERIFIED" : "UNVERIFIED"); LComma();
-            LInt(cachedCloneDrawN);
+            LInt(cachedCloneDrawN); LComma();
+            LInt(ownerMatN[OWNER_ENV]); LComma();
+            LInt(colinReflSetPass); LComma();
+            LInt(ownerShadowMatN[OWNER_ENV]); LComma();
+            LInt(colinBudgetN); LComma();
+            LInt(49); LComma();
+            LInt(noraBudgetN); LComma();
+            LInt(8); LComma();
+            LInt(hollyBudgetN); LComma();
+            LInt(4); LComma();
+            LInt(runtimeBudgetN); LComma();
+            LInt(7); LComma();
+            LInt(8); LComma();
+            LInt(76); LComma();
+            LStr(budgetPass ? "PASS" : "FAIL"); LComma();
+            LInt(pipeCopyDepth); LComma();
+            LInt(pipeCopyColor); LComma();
+            LInt(pipeSkybox); LComma();
+            LInt(pipePost); LComma();
+            LInt(pipeUi); LComma();
+            LInt(pipeFinalBlit); LComma();
+            LInt(pipeDepthNormals);
             framesW.WriteLine(lineBuf, 0, lp);
             if ((frameIndex & 31) == 0) framesW.Flush();
         }
@@ -1984,12 +2132,15 @@ namespace SkiView
             j.AppendFormat(ci, "  \"gpu_missing_frames\": {0},\n", gpuMissingFrames);
             j.AppendFormat(ci, "  \"render_missing_frames\": {0},\n", renderMissingFrames);
             j.AppendFormat(ci, "  \"lake_to_lake_tex_growth_mb\": {0:F2},\n", texGrowthMb);
-            j.Append("  \"setpass_budgets\": {\"env\": 57, \"env_reflection\": 6, \"boat_gear\": 8, \"skier\": 4, \"runtime_ui_post\": 7},\n");
-            j.Append("  \"setpass_gate\": {\"engine_max\": 76, \"owner_sum_tolerance_pct\": 5},\n");
+            j.Append("  \"setpass_budgets\": {\"colin\": 49, \"colin_main\": 43, \"colin_reflection\": 6, \"nora\": 8, \"holly\": 4, \"runtime\": 7, \"pipeline\": 8},\n");
+            j.Append("  \"setpass_gate\": {\"engine_max\": 76, \"owners_plus_pipeline_tolerance_pct\": 5},\n");
             j.AppendFormat(ci, "  \"last_owner_sum\": {0},\n", ownerSumN);
+            j.AppendFormat(ci, "  \"last_pipeline_setpass\": {0},\n", pipelineSetPass);
+            j.AppendFormat(ci, "  \"last_recon_sum\": {0},\n", reconSumN);
             j.AppendFormat(ci, "  \"last_engine_setpass\": {0},\n", reconEngineSetPass);
             j.AppendFormat(ci, "  \"last_setpass_delta_pct\": {0:F2},\n", reconDeltaPct);
             j.AppendFormat(ci, "  \"last_setpass_recon\": \"{0}\",\n", reconVerified ? "VERIFIED" : "UNVERIFIED");
+            j.AppendFormat(ci, "  \"last_budget_recon\": \"{0}\",\n", budgetPass ? "PASS" : "FAIL");
             j.AppendFormat(ci, "  \"last_material_clone_count\": {0},\n", cachedCloneDrawN);
             j.Append("  \"lakes_steady_after_5s\": [\n");
             for (int i = 0; i < lakeAggs.Count; i++)
@@ -2326,6 +2477,13 @@ namespace SkiView
             if (recPlayerLoop.Valid) recPlayerLoop.Dispose();
             if (recRenderCameraStack.Valid) recRenderCameraStack.Dispose();
             if (recDoRenderLoop.Valid) recDoRenderLoop.Dispose();
+            if (recCopyDepth.Valid) recCopyDepth.Dispose();
+            if (recCopyColor.Valid) recCopyColor.Dispose();
+            if (recSkybox.Valid) recSkybox.Dispose();
+            if (recPost.Valid) recPost.Dispose();
+            if (recUi.Valid) recUi.Dispose();
+            if (recFinalBlit.Valid) recFinalBlit.Dispose();
+            if (recDepthNormals.Valid) recDepthNormals.Dispose();
             if (benchRt != null) { foreach (var c in Camera.allCameras) { if (c != null && c.targetTexture == benchRt) c.targetTexture = null; } benchRt.Release(); UnityEngine.Object.DestroyImmediate(benchRt); benchRt = null; }
             initialized = false;
         }
