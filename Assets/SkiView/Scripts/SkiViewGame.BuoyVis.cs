@@ -11,16 +11,15 @@ namespace SkiView
     public partial class SkiViewGame
     {
         class Vis { public Transform t; public Vector3 basePos, baseScale; public float wl; public bool big; public int turnIdx = -1; public float bobT; }
-        List<Vis> buoyVis; bool buoyVisTried; float buoyVisScale = -1f; LakeDetail lakeDetail; bool slalomHidden; GameObject slalomCourse; Material buoyOrange;
+        List<Vis> buoyVis; bool buoyVisTried; float buoyVisScale = -1f; LakeDetail lakeDetail; bool slalomHidden; GameObject slalomCourse; Material buoyOrange; Material buoyOrangeFar;
         public static bool BuoyVisOff; public static float BuoyScreenH = -1f;   // capture hooks (BuoyScreenH no longer used for sizing)
         // Script SetColor stores these values directly. The linear decode of sRGB orange rendered as red, not tournament orange.
         // Near balls stay (1, 0.32, 0.01). Far course balls pick up a slightly hotter orange and emission so fog and water haze
         // cannot wash them to pale yellow at the far end of the course.
         public static readonly Color BUOY_ORANGE = new Color(1f, 0.32f, 0.01f, 1f);
         public static readonly Color BUOY_EMIT = new Color(0.62f, 0.16f, 0.012f, 1f);
-        static readonly Color BUOY_ORANGE_FAR = new Color(1f, 0.02f, 0.0f, 1f);
-        static readonly Color BUOY_EMIT_FAR = new Color(8.6f, 0.42f, 0.002f, 1f);
-        static MaterialPropertyBlock buoyFarBlock;
+        static readonly Color BUOY_ORANGE_FAR = new Color(1f, 0.18f, 0.0f, 1f);
+        static readonly Color BUOY_EMIT_FAR = new Color(1.15f, 0.26f, 0.008f, 1f);
         public const float PHONE_BUOY_SCALE = 1.25f;
         const int BUOY_KEEP_N = 24;
         static readonly int ID_BuoyKeep = Shader.PropertyToID("_SVBuoyKeep");
@@ -60,6 +59,12 @@ namespace SkiView
             var orange = new Material(turnO) { name = "BuoyTournamentOrange" };
             PaintTournamentOrange(orange);
             buoyOrange = orange;
+            var far = new Material(orange) { name = "BuoyTournamentOrangeFar" };
+            PaintTournamentOrange(far);
+            if (far.HasProperty("_BaseColor")) far.SetColor("_BaseColor", BUOY_ORANGE_FAR);
+            if (far.HasProperty("_Color")) far.SetColor("_Color", BUOY_ORANGE_FAR);
+            if (far.HasProperty("_EmissionColor")) far.SetColor("_EmissionColor", BUOY_EMIT_FAR);
+            buoyOrangeFar = far;
             PaintTournamentOrange(turnO);
             if (gateO != null) PaintTournamentOrange(gateO);
             Debug.Log($"[SkiView] buoy orange base={orange.GetColor("_BaseColor")} emit={(orange.HasProperty("_EmissionColor") ? orange.GetColor("_EmissionColor") : Color.black)} smooth={(orange.HasProperty("_Smoothness") ? orange.GetFloat("_Smoothness") : -1f)}");
@@ -157,11 +162,11 @@ namespace SkiView
         /// <summary>Capture cameras move after ApplyVisuals. Re-run the distance paint against the lens that will actually render.</summary>
         public void RefreshBuoyDistancePaint() { BoostDistantBuoys(); }
 
-        /// <summary>Far gate and turn balls sit in fog and water haze. Lift saturation and emission with distance so they stay tournament orange.</summary>
+        /// <summary>Far gate and turn balls sit in fog and water haze. Swap them onto a slightly hotter orange so they stay tournament orange.</summary>
         void BoostDistantBuoys()
         {
-            if (buoyVis == null || cam == null) return;
-            if (buoyFarBlock == null) buoyFarBlock = new MaterialPropertyBlock();
+            if (buoyVis == null || cam == null || buoyOrange == null) return;
+            Material far = buoyOrangeFar != null ? buoyOrangeFar : buoyOrange;
             Vector3 cp = cam.transform.position;
             for (int i = 0; i < buoyVis.Count; i++)
             {
@@ -171,14 +176,8 @@ namespace SkiView
                 if (mr == null) continue;
                 float dist = Vector3.Distance(cp, v.t.position);
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.5f, 14f, dist));
-                if (k < 0.03f) { mr.SetPropertyBlock(null); continue; }
-                buoyFarBlock.Clear();
-                Color baseC = Color.Lerp(BUOY_ORANGE, BUOY_ORANGE_FAR, k);
-                Color emit = Color.Lerp(BUOY_EMIT, BUOY_EMIT_FAR, k);
-                buoyFarBlock.SetColor("_BaseColor", baseC);
-                buoyFarBlock.SetColor("_Color", baseC);
-                buoyFarBlock.SetColor("_EmissionColor", emit);
-                mr.SetPropertyBlock(buoyFarBlock);
+                mr.SetPropertyBlock(null);
+                mr.sharedMaterial = k >= 0.45f ? far : buoyOrange;
             }
         }
 
