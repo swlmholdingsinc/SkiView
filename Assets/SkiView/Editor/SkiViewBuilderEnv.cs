@@ -640,16 +640,16 @@ public static partial class SkiViewBuilder
     static void WaterV5(GameObject water, Material wm, Camera cam)
     {
         water.layer = WATER_LAYER;
-        // SV_U_colin_waterpkg_v02: clear, wet, rich blue-green home lake defaults + dual scrolling normal maps
-        wm.SetColor("_ShallowColor", new Color(0.07f, 0.34f, 0.30f));
-        wm.SetColor("_DeepColor", new Color(0.014f, 0.085f, 0.115f));
-        wm.SetColor("_BedTint", new Color(0.28f, 0.38f, 0.26f));
-        wm.SetFloat("_DepthFade", 2.6f); wm.SetFloat("_BedClarity", 1.75f); wm.SetFloat("_ShoreFade", 0.50f);
+        // SV_U_colin_waterpkg_v03: clear light-teal shallows -> rich blue-dominant deep blue-green + irrational normal scales
+        wm.SetColor("_ShallowColor", new Color(0.10f, 0.50f, 0.48f));
+        wm.SetColor("_DeepColor", new Color(0.012f, 0.072f, 0.148f));
+        wm.SetColor("_BedTint", new Color(0.14f, 0.48f, 0.46f));
+        wm.SetFloat("_DepthFade", 2.0f); wm.SetFloat("_BedClarity", 1.45f); wm.SetFloat("_ShoreFade", 0.45f);
         wm.SetVector("_WaveA", new Vector4(1, 0.3f, 0.008f, 9.0f));
         wm.SetVector("_WaveB", new Vector4(-0.35f, 1, 0.006f, 5.3f));
         wm.SetVector("_WaveC", new Vector4(0.8f, -0.55f, 0.005f, 3.1f));
         wm.SetVector("_WaveD", new Vector4(-0.95f, -0.25f, 0.004f, 1.9f));
-        wm.SetFloat("_NormalScaleA", 0.042f); wm.SetFloat("_NormalScaleB", 0.145f);
+        wm.SetFloat("_NormalScaleA", 0.037f); wm.SetFloat("_NormalScaleB", 0.163f);
         wm.SetVector("_NormalSpeedA", new Vector4(0.018f, 0.011f, 0f, 0f));
         wm.SetVector("_NormalSpeedB", new Vector4(-0.025f, 0.019f, 0f, 0f));
         wm.SetFloat("_NormalStrength", 0.60f);
