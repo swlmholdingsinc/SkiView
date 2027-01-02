@@ -24,7 +24,7 @@ Shader "SkiView/HumanSkin"
         _TransMaskG ("Transmittance x MaskMS.G (OSPREY only; 0 = off)", Float) = 0
         _HeadClipPlane ("Head Clip Plane WS", Vector) = (0,1,0,-100000)
         _HeadClipOrigin ("Head Clip Origin & Radius WS", Vector) = (0,10000,0,0.132)
-        // ---- 6d2n (Justin macro brief #2 + Holly 6d2n 1.5). EVERY toggle defaults 0 -> output identical to e5e254fb (Face125/roster untouched).
+        // ---- 6d2n (Justin macro brief #2 + Holly 6d2n 1.5). EVERY toggle defaults 0 -> output identical to e5e254fb (legacy head/roster untouched).
         _N6SSS ("6d2n SSS: albedo-tinted thickness transmission (0 = legacy rust rim)", Float) = 0
         _N6ThickSel ("6d2n thickness channel (MaskMS dot)", Vector) = (0,1,0,0)
         _N6ThickFloor ("6d2n thickness floor where mask = 0", Range(0,1)) = 0
@@ -171,7 +171,7 @@ Shader "SkiView/HumanSkin"
                 #endif
                 // Chest-deep sit and vest float: hide skin below the waterline. The lake shader alone leaves the body drawn on top.
                 if (_SVSkierCover.w > 0.05 && i.ws.y < _SVWaterClipY) discard;
-                // r6b5: head-only clip = world plane at mid-neck along head up (set per frame by SkierHeadClip); Face125 neck extends below it into the vest collar
+                // r6b5: head-only clip = world plane at mid-neck along head up (set per frame by SkierHeadClip); legacy head neck extends below it into the vest collar
                 if (_ClipHeadUV > 0.5) { float3 dClip = i.ws - _HeadClipOrigin.xyz; float hClip = dot(_HeadClipPlane.xyz, dClip); float3 rClip = dClip - _HeadClipPlane.xyz * hClip; if (hClip > 0.0 && hClip < 0.30 && dot(rClip, rClip) < _HeadClipOrigin.w * _HeadClipOrigin.w) discard; }
                 float4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
                 float4 mask = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uv);
