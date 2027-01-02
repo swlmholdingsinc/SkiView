@@ -10,6 +10,25 @@ public static class SkiViewBuild
 {
     static string Root => Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
 
+    [UnityEditor.Callbacks.PostProcessBuild(950)]
+    public static void OnPostProcessBuildIosFileSharing(BuildTarget target, string pathToBuiltProject)
+    {
+        if (target != BuildTarget.iOS) return;
+        string plistPath = Path.Combine(pathToBuiltProject, "Info.plist");
+        if (!File.Exists(plistPath)) return;
+        string txt = File.ReadAllText(plistPath);
+        if (txt.Contains("UIFileSharingEnabled")) return;
+        int idx = txt.LastIndexOf("</dict>", StringComparison.Ordinal);
+        if (idx >= 0)
+        {
+            txt = txt.Insert(idx, "  <key>UIFileSharingEnabled</key>
+  <true/>
+");
+            File.WriteAllText(plistPath, txt);
+            Debug.Log("[SkiView] iOS Info.plist: set UIFileSharingEnabled=true");
+        }
+    }
+
 
     /// <summary>Play upload key for com.swlm.cutline. Reads /workspace/waterski-game/signing/keystore.properties (chmod 600). Never logs passwords.</summary>
     static bool ApplyCutlineUploadSigning()
@@ -87,7 +106,7 @@ public static class SkiViewBuild
     }
 
     // code-audit: one version for every store build (Play versionCode / App Store buildNumber must be monotonic)
-    public const string Version = "2.0.7"; public const int BuildCode = 216;   /* 2.0.7 / 216: iOS 2.0.6 (214) went to App Review and iOS build 215 was uploaded; Google Play last released 2.0.5 (213) */ public const string AppId = "com.swlm.cutline";
+    public const string Version = "2.0.8"; public const int BuildCode = 217;   /* 2.0.7 / 216: iOS 2.0.6 (214) went to App Review and iOS build 215 was uploaded; Google Play last released 2.0.5 (213) */ public const string AppId = "com.swlm.cutline";
     static void ApplyReleaseVersion()
     {
         PlayerSettings.bundleVersion = Version;
@@ -311,6 +330,8 @@ public static class SkiViewBuild
         PlayerSettings.SetArchitecture(t, 1);   // 1 = ARM64
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.iOS, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.iOS, new[] { UnityEngine.Rendering.GraphicsDeviceType.Metal });
+        PlayerSettings.enableFrameTimingStats = true;
+        PlayerSettings.iOS.appleEnableProMotion = false;
         PlayerSettings.iOS.targetOSVersionString = "15.0";
         PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
         PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;

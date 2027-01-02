@@ -41,9 +41,9 @@ on:
         type: boolean
         default: false
       ios_build_number:
-        description: "CFBundleVersion / CURRENT_PROJECT_VERSION. Must be > 202."
+        description: "CFBundleVersion / CURRENT_PROJECT_VERSION. Must be > 216."
         type: string
-        default: "203"
+        default: "217"
       xcode_path:
         description: "Xcode.app to select on the runner"
         type: string
@@ -64,7 +64,7 @@ jobs:
     env:
       BUNDLE_ID: com.swlm.cutline
       SCHEME: Unity-iPhone
-      MARKETING_VERSION: "2.0.2"
+      MARKETING_VERSION: "2.0.8"
       APPLE_TEAM_ID: NGK9AFWK5C
     steps:
       - name: Refuse a checkout of the Unity tree
