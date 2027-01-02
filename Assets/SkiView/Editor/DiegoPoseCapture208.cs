@@ -32,7 +32,7 @@ public static class DiegoPoseCapture208
 
     public static void Run()
     {
-        string outDir = @"D:\SkiViewBuilds\diego\pose_v10";
+        string outDir = @"D:\SkiViewBuilds\diego\pose_v19";
         Directory.CreateDirectory(outDir);
         string sha = Environment.GetEnvironmentVariable("SKIVIEW_SHA") ?? "wip";
         SessionState.SetString("DiegoPoseCap_Out", outDir);
@@ -58,7 +58,7 @@ public static class DiegoPoseCapture208
 
         SessionState.SetBool("DiegoPoseCap_Active", false);
         EditorApplication.update -= Tick;
-        string outDir = SessionState.GetString("DiegoPoseCap_Out", @"D:\SkiViewBuilds\diego\pose_v10");
+        string outDir = SessionState.GetString("DiegoPoseCap_Out", @"D:\SkiViewBuilds\diego\pose_v19");
         string sha = SessionState.GetString("DiegoPoseCap_Sha", "wip");
         RenderTexture rt = null;
 
