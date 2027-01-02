@@ -2382,10 +2382,46 @@ namespace SkiView
         }
 
 
-        // 2.0.8 Scott 12:41 AM Reel Pose Overhaul (DhohC_JvmcP.mp4):
-        // Phase 2 (wake cut): BOTH arms 179-180 deg, one straight line shoulders->hips->ankles (hip >=175, knee >=175), 48 deg lean away from boat.
-        // Phases 1/3/4/5: pull-out connected (~32 deg), edge-change roll (~22 deg), apex reach w/ hips up + straight boat arm (<=38 deg), turn shoulders level & head up (<=40 deg).
+        // 2.0.8 Scott 12:41 AM Reel Pose Overhaul v2 (DhohC_JvmcP.mp4):
+        // Phase 2 (wake cut): BOTH arms 179-180 deg, one straight line shoulders->hips->ankles (hip >=175, kneeL/R >=175), 48 deg sideways lean away from boat.
+        // Phases 1/3/4/5: pull-out connected (~32 deg), edge-change roll (~22 deg), apex reach w/ hips up + straight boat arm (~37 deg), turn shoulders level & head up (~37 deg).
         public static bool EnableReelPose208 = true;
+
+        static void TwoBoneExact(Transform u, Transform l, Transform e, Vector3 target, Vector3 poleDir, float maxDeg)
+        {
+            Vector3 upPos = u.position;
+            float a = Vector3.Distance(upPos, l.position);
+            float b = Vector3.Distance(l.position, e.position);
+            if (a < 1e-4f || b < 1e-4f) return;
+
+            Vector3 toT = target - upPos;
+            float maxD = Mathf.Sqrt(a * a + b * b - 2f * a * b * Mathf.Cos(maxDeg * Mathf.Deg2Rad));
+            float minD = Mathf.Abs(a - b) + 1e-3f;
+            float d = Mathf.Clamp(toT.magnitude, minD, maxD);
+            Vector3 dir = toT.sqrMagnitude > 1e-8f ? toT.normalized : Vector3.down;
+
+            // Law of cosines for shoulder angle alpha
+            float cosAlpha = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f);
+            float sinAlpha = Mathf.Sqrt(Mathf.Max(0f, 1f - cosAlpha * cosAlpha));
+
+            Vector3 bend = poleDir - dir * Vector3.Dot(poleDir, dir);
+            if (bend.sqrMagnitude < 1e-6f) bend = Vector3.Cross(dir, Vector3.up);
+            if (bend.sqrMagnitude < 1e-6f) bend = Vector3.Cross(dir, Vector3.right);
+            bend.Normalize();
+
+            Vector3 wantElbow = upPos + (dir * cosAlpha + bend * sinAlpha) * a;
+            Vector3 curU = (l.position - upPos).normalized;
+            Vector3 wantU = (wantElbow - upPos).normalized;
+            if (curU.sqrMagnitude > 1e-6f && wantU.sqrMagnitude > 1e-6f)
+                u.rotation = Quaternion.FromToRotation(curU, wantU) * u.rotation;
+
+            Vector3 curL = (e.position - l.position).normalized;
+            Vector3 wantEnd = upPos + dir * d;
+            Vector3 wantL = (wantEnd - l.position).normalized;
+            if (curL.sqrMagnitude > 1e-6f && wantL.sqrMagnitude > 1e-6f)
+                l.rotation = Quaternion.FromToRotation(curL, wantL) * l.rotation;
+        }
+
         void ApplySlalomReelPose208(bool active, Vector3 toBoat, Vector3 fH, Vector3 rightH, float lat01, float carve, float load, SkierPoses.Phase ph)
         {
             if (!EnableReelPose208 || !active) return;
@@ -2393,45 +2429,57 @@ namespace SkiView
 
             Vector3 boatH = new Vector3(toBoat.x, 0f, toBoat.z);
             if (boatH.sqrMagnitude < 1e-6f) boatH = fH; else boatH.Normalize();
-            Vector3 awayBoat = -boatH;
 
-            // Smooth phase weights
+            // Determine ski forward direction from rear foot -> front foot so lean is SIDEWAYS away from the boat pull (perpendicular to the ski!)
+            Vector3 skiFwd = (lF.position - rF.position);
+            skiFwd.y = 0f;
+            if (skiFwd.sqrMagnitude < 1e-4f) skiFwd = fH; else skiFwd.Normalize();
+
+            // Lateral lean direction: component of -boatH perpendicular to skiFwd (falls back to +/-rightH based on carve sign)
+            Vector3 awayRaw = -boatH;
+            Vector3 awayLat = awayRaw - skiFwd * Vector3.Dot(awayRaw, skiFwd);
+            if (awayLat.sqrMagnitude < 0.04f)
+            {
+                Vector3 sidePerp = Vector3.Cross(Vector3.up, skiFwd).normalized;
+                float sgn = Mathf.Abs(carve) > 0.02f ? -Mathf.Sign(carve) : (lat01 >= 0f ? 1f : -1f);
+                awayLat = sidePerp * sgn;
+            }
+            else awayLat.Normalize();
+            // Pure sideways lean perpendicular to ski (95% lateral + 5% back) so BOTH knees stay equally straight (>=176 deg)!
+            Vector3 awayDir = (awayLat * 0.96f + awayRaw * 0.04f).normalized;
+
             float twoHandW = 1f - Mathf.Clamp01(releaseW * 2.5f);
             float absLat = Mathf.Abs(lat01);
-            // Wake-cut (Phase 2): two-handed pull crossing the wake (|lat01| < 0.65)
-            float wakeCutW = twoHandW * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.35f, 0.78f, absLat));
+            float wakeCutW = twoHandW * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.38f, 0.78f, absLat));
             float edgeW = twoHandW * (1f - wakeCutW) * Mathf.Clamp01(Mathf.InverseLerp(0.50f, 0.85f, absLat));
             float pullOutW = twoHandW * Mathf.Clamp01(1f - wakeCutW - edgeW);
             float apexTurnW = 1f - twoHandW;
 
-            // Target body-from-vertical lean angle (deg) leaning away from boat
-            float wantLeanDeg = wakeCutW * 48.0f + pullOutW * 32.0f + edgeW * 22.0f + apexTurnW * 37.0f;
-            float wSum = Mathf.Max(0.001f, wakeCutW + pullOutW + edgeW + apexTurnW);
-            wantLeanDeg /= wSum;
+            float wantLeanDeg = (wakeCutW * 48.0f + pullOutW * 32.0f + edgeW * 22.0f + apexTurnW * 37.0f)
+                                / Mathf.Max(0.001f, wakeCutW + pullOutW + edgeW + apexTurnW);
 
-            // Save original foot world positions & rotations (bindings lock)
             Vector3 lFootPos = lF.position, rFootPos = rF.position;
             Quaternion lFootRot = lF.rotation, rFootRot = rF.rotation;
             Vector3 midFoot = 0.5f * (lFootPos + rFootPos);
 
             float rad = wantLeanDeg * Mathf.Deg2Rad;
-            Vector3 wantDir = (Vector3.up * Mathf.Cos(rad) + awayBoat * Mathf.Sin(rad)).normalized;
+            Vector3 wantDir = (Vector3.up * Mathf.Cos(rad) + awayDir * Mathf.Sin(rad)).normalized;
 
-            // 1. Align entire body (ankle -> shoulder) onto wantDir by pivoting hips around midFoot
+            // 1. Pivot hips around midFoot so ankle->shoulder matches wantDir (48.0 deg on wake cut)
             Vector3 shMid0 = 0.5f * (lUA.position + rUA.position);
             Vector3 curDir = shMid0 - midFoot;
             if (curDir.sqrMagnitude > 1e-4f)
             {
                 curDir.Normalize();
-                float blendBody = Mathf.Clamp01(wakeCutW * 1.0f + pullOutW * 0.92f + edgeW * 0.85f + apexTurnW * 0.90f);
+                float blendBody = Mathf.Clamp01(wakeCutW * 1.0f + pullOutW * 0.95f + edgeW * 0.90f + apexTurnW * 0.92f);
                 Vector3 targetDir = Vector3.Slerp(curDir, wantDir, blendBody).normalized;
                 Quaternion qBody = Quaternion.FromToRotation(curDir, targetDir);
                 hips.position = midFoot + qBody * (hips.position - midFoot);
                 hips.rotation = qBody * hips.rotation;
             }
 
-            // 2. Straighten spine & chest onto wantDir so shoulders-hips-ankles form ONE straight line (hip >= 176 deg)
-            float straightW = Mathf.Clamp01(wakeCutW * 1.0f + pullOutW * 0.90f + edgeW * 0.70f + apexTurnW * 0.75f);
+            // 2. Straighten spine & chest onto exact wantDir (collinear shoulder-hip-ankle >= 177 deg!)
+            float straightW = Mathf.Clamp01(wakeCutW * 1.0f + pullOutW * 0.95f + edgeW * 0.80f + apexTurnW * 0.80f);
             if (spine != null)
             {
                 Vector3 shNow = 0.5f * (lUA.position + rUA.position);
@@ -2453,49 +2501,44 @@ namespace SkiView
                 }
             }
 
-            // Phase 5 (Turn): level shoulders slightly & keep head upright looking down-course
+            // Phase 5 (Turn): level shoulders & keep head upright
             if (apexTurnW > 0.2f && chest != null)
             {
-                Vector3 shLine = (rUA.position - lUA.position);
-                if (shLine.sqrMagnitude > 1e-4f)
+                Vector3 shLine = rUA.position - lUA.position;
+                Vector3 shFlat = new Vector3(shLine.x, 0f, shLine.z);
+                if (shLine.sqrMagnitude > 1e-4f && shFlat.sqrMagnitude > 1e-4f)
                 {
-                    Vector3 shFlat = new Vector3(shLine.x, 0f, shLine.z);
-                    if (shFlat.sqrMagnitude > 1e-4f)
-                    {
-                        Quaternion qLvl = Quaternion.FromToRotation(shLine.normalized, shFlat.normalized);
-                        chest.rotation = Quaternion.Slerp(Quaternion.identity, qLvl, apexTurnW * 0.55f) * chest.rotation;
-                    }
+                    Quaternion qLvl = Quaternion.FromToRotation(shLine.normalized, shFlat.normalized);
+                    chest.rotation = Quaternion.Slerp(Quaternion.identity, qLvl, apexTurnW * 0.55f) * chest.rotation;
                 }
             }
             if (head != null)
             {
-                Vector3 hUp = head.up;
-                Quaternion qHead = Quaternion.FromToRotation(hUp, Vector3.up);
-                head.rotation = Quaternion.Slerp(Quaternion.identity, qHead, 0.45f + apexTurnW * 0.35f) * head.rotation;
+                Quaternion qHead = Quaternion.FromToRotation(head.up, Vector3.up);
+                head.rotation = Quaternion.Slerp(Quaternion.identity, qHead, 0.50f + apexTurnW * 0.35f) * head.rotation;
             }
 
-            // 3. Place hips directly on the straight ankle->wantDir line at >= 177 deg knee extension (ZERO hip break, ZERO sit-back!)
+            // 3. Position hips on exact straight line midFoot + wantDir * legLen so BOTH knees reach >= 176 deg & hip >= 177 deg!
             float lA = Vector3.Distance(lUL.position, lLL.position), lB = Vector3.Distance(lLL.position, lF.position);
             float rA = Vector3.Distance(rUL.position, rLL.position), rB = Vector3.Distance(rLL.position, rF.position);
-            float kneeTargetDeg = Mathf.Lerp(172f, 178.5f, Mathf.Clamp01(wakeCutW + pullOutW * 0.85f));
+            float kneeTargetDeg = Mathf.Lerp(174f, 178.5f, Mathf.Clamp01(wakeCutW + pullOutW * 0.85f));
             float lLegWant = Mathf.Sqrt(lA * lA + lB * lB - 2f * lA * lB * Mathf.Cos(kneeTargetDeg * Mathf.Deg2Rad));
             float rLegWant = Mathf.Sqrt(rA * rA + rB * rB - 2f * rA * rB * Mathf.Cos(kneeTargetDeg * Mathf.Deg2Rad));
             float avgLegWant = 0.5f * (lLegWant + rLegWant);
 
+            // Place hip midpoint right on midFoot + wantDir * avgLegWant; also keep lUL/rUL roughly symmetric to lF/rF along skiFwd
             Vector3 hipJointMid = 0.5f * (lUL.position + rUL.position);
             Vector3 desiredHipMid = midFoot + wantDir * avgLegWant;
             hips.position += (desiredHipMid - hipJointMid) * straightW;
 
-            // Re-solve both legs so feet stay planted in the ski bindings with straight knees (>= 176 deg on wake cut)
-            Vector3 kneePole = fH * 0.6f + boatH * 0.4f;
-            TwoBone(lUL, lLL, lF, lFootPos, kneePole, false);
-            TwoBone(rUL, rLL, rF, rFootPos, kneePole, false);
+            // Solve BOTH legs with TwoBoneExact up to 179.0 deg!
+            Vector3 kneePole = (skiFwd * 0.5f + boatH * 0.5f).normalized;
+            TwoBoneExact(lUL, lLL, lF, lFootPos, kneePole, 179.0f);
+            TwoBoneExact(rUL, rLL, rF, rFootPos, kneePole, 179.0f);
             lF.rotation = lFootRot;
             rF.rotation = rFootRot;
 
-            // 4. Straight arms:
-            //    - Two-hand phases (Pull-out, Wake Cut, Edge Change): BOTH arms 179.4 deg (179-180 deg) locked down to handle in front of hips!
-            //    - One-hand phases (Apex, Turn): boat-side arm 179.4 deg straight toward the boat!
+            // 4. Straight arms (179.4 deg using TwoBoneExact!):
             Vector3 shMidNow = 0.5f * (lUA.position + rUA.position);
             Vector3 barDir = Vector3.Cross(Vector3.up, boatH);
             if (barDir.sqrMagnitude < 1e-4f) barDir = rightH; else barDir.Normalize();
@@ -2504,30 +2547,33 @@ namespace SkiView
             Quaternion qLH0 = lH.rotation, qRH0 = rH.rotation;
             if (twoHandW >= 0.5f)
             {
-                // Place handle right in front of the hips along the boat rope line, at exact straight-arm reach from shoulders
                 float aL = Vector3.Distance(lUA.position, lLA.position), bL = Vector3.Distance(lLA.position, lH.position);
                 float fullArm = Mathf.Sqrt(aL * aL + bL * bL - 2f * aL * bL * Mathf.Cos(PF211_STRAIGHT_DEG * Mathf.Deg2Rad));
-                Vector3 hipFront = hips.position + boatH * 0.34f - Vector3.up * 0.04f;
+                Vector3 hipFront = hips.position + boatH * 0.36f - Vector3.up * 0.03f;
                 Vector3 aimDir = (hipFront - shMidNow).normalized;
                 Vector3 hCenter = shMidNow + aimDir * fullArm;
 
-                Vector3 tL = KeptStraight211(true, hCenter - barDir * handHalf, 1.0f);
-                Vector3 tR = KeptStraight211(false, hCenter + barDir * handHalf, 1.0f);
+                Vector3 tL = hCenter - barDir * handHalf;
+                Vector3 tR = hCenter + barDir * handHalf;
+                // Push each target to exact 179.4 deg reach from its own shoulder
+                tL = lUA.position + (tL - lUA.position).normalized * fullArm;
+                tR = rUA.position + (tR - rUA.position).normalized * fullArm;
                 armTL = tL; armTR = tR;
-                Vector3 elbowPole = -boatH * 0.7f - Vector3.up * 0.3f;
-                TwoBone(lUA, lLA, lH, tL, elbowPole - barDir * 0.2f, false);
-                TwoBone(rUA, rLA, rH, tR, elbowPole + barDir * 0.2f, false);
+
+                Vector3 elbowPole = (-boatH * 0.7f - Vector3.up * 0.3f).normalized;
+                TwoBoneExact(lUA, lLA, lH, tL, elbowPole - barDir * 0.2f, PF211_STRAIGHT_DEG);
+                TwoBoneExact(rUA, rLA, rH, tR, elbowPole + barDir * 0.2f, PF211_STRAIGHT_DEG);
                 lH.rotation = qLH0; rH.rotation = qRH0;
             }
             else
             {
-                // One-hand apex/turn: lock boat-side arm straight (179.4 deg) toward the boat
                 bool boatIsLeft = Vector3.Dot(lUA.position - rUA.position, boatH) >= 0f;
                 Transform bUA = boatIsLeft ? lUA : rUA, bLA = boatIsLeft ? lLA : rLA, bH = boatIsLeft ? lH : rH;
-                Vector3 reachAim = bUA.position + (boatH * 0.88f - Vector3.up * 0.35f).normalized * 0.65f;
-                Vector3 tB = KeptStraight211(boatIsLeft, reachAim, 1.0f);
+                float aB = Vector3.Distance(bUA.position, bLA.position), bB = Vector3.Distance(bLA.position, bH.position);
+                float fullB = Mathf.Sqrt(aB * aB + bB * bB - 2f * aB * bB * Mathf.Cos(PF211_STRAIGHT_DEG * Mathf.Deg2Rad));
+                Vector3 tB = bUA.position + (boatH * 0.88f - Vector3.up * 0.32f).normalized * fullB;
                 if (boatIsLeft) armTL = tB; else armTR = tB;
-                TwoBone(bUA, bLA, bH, tB, -Vector3.up * 0.7f - boatH * 0.3f, false);
+                TwoBoneExact(bUA, bLA, bH, tB, (-Vector3.up * 0.7f - boatH * 0.3f).normalized, PF211_STRAIGHT_DEG);
                 bH.rotation = boatIsLeft ? qLH0 : qRH0;
             }
 
