@@ -37,29 +37,29 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BedClarity: 1.4
+    - _BedClarity: 1.05
     - _BreezeScale: 0.014
     - _DepthFade: 2
-    - _GlassyRipple: 0.22
-    - _NormalScaleA: 0.037
-    - _NormalScaleB: 0.163
-    - _NormalStrength: 0.56
-    - _ReflBlur: 0.14
+    - _GlassyRipple: 0.24
+    - _NormalScaleA: 0.043
+    - _NormalScaleB: 0.217
+    - _NormalStrength: 0.68
+    - _ReflBlur: 0.1
     - _ReflDistort: 0.22
-    - _ReflMax: 0.36
+    - _ReflMax: 0.52
     - _RippleStrength: 0.08
     - _ShoreFade: 0.45
-    - _SunSharpness: 1100
-    - _SunSpec: 0.48
+    - _SunSharpness: 920
+    - _SunSpec: 0.58
     - _WakeHeight: 0.85
     m_Colors:
-    - _BedTint: {r: 0.14, g: 0.46, b: 0.43, a: 1}
-    - _DeepColor: {r: 0.012, g: 0.07, b: 0.14, a: 1}
+    - _BedTint: {r: 0.15, g: 0.44, b: 0.4, a: 1}
+    - _DeepColor: {r: 0.008, g: 0.049, b: 0.112, a: 1}
     - _FoamColor: {r: 0.94, g: 0.96, b: 0.98, a: 1}
     - _NormalSpeedA: {r: 0.017, g: 0.011, b: 0, a: 0}
-    - _NormalSpeedB: {r: -0.023, g: 0.018, b: 0, a: 0}
-    - _ReflTint: {r: 0.64, g: 0.78, b: 0.92, a: 1}
-    - _ShallowColor: {r: 0.1, g: 0.48, b: 0.45, a: 1}
+    - _NormalSpeedB: {r: -0.025, g: 0.019, b: 0, a: 0}
+    - _ReflTint: {r: 0.78, g: 0.88, b: 0.96, a: 1}
+    - _ShallowColor: {r: 0.1, g: 0.46, b: 0.42, a: 1}
     - _WaveA: {r: 1, g: 0.3, b: 0.008, a: 9}
     - _WaveB: {r: -0.35, g: 1, b: 0.006, a: 5.3}
     - _WaveC: {r: 0.8, g: -0.55, b: 0.005, a: 3.1}

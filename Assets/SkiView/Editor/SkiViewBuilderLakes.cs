@@ -34,15 +34,15 @@ public static partial class SkiViewBuilder
     static readonly Dictionary<string, (Color shallow, Color deep, Color bedTint, Color refl, float depthFade, float bedClarity, float shoreFade, float reflBlur, float reflMax, float sunSpec, float normalStrength)> LAKE_WATER_V01 =
         new Dictionary<string, (Color, Color, Color, Color, float, float, float, float, float, float, float)>
     {
-        { "cedarbend",   (new Color(0.14f, 0.58f, 0.52f), new Color(0.010f, 0.060f, 0.135f), new Color(0.17f, 0.54f, 0.48f), new Color(0.74f, 0.86f, 0.96f), 2.6f, 1.85f, 0.45f, 0.11f, 0.40f, 0.78f, 0.70f) },
-        { "gulfwind",    (new Color(0.12f, 0.64f, 0.62f), new Color(0.010f, 0.080f, 0.180f), new Color(0.16f, 0.58f, 0.58f), new Color(0.78f, 0.90f, 0.98f), 2.6f, 1.80f, 0.45f, 0.10f, 0.46f, 0.88f, 0.72f) },
-        { "harrowpond",  (new Color(0.13f, 0.58f, 0.54f), new Color(0.011f, 0.066f, 0.142f), new Color(0.16f, 0.54f, 0.50f), new Color(0.76f, 0.88f, 0.96f), 2.5f, 1.75f, 0.45f, 0.11f, 0.42f, 0.82f, 0.70f) },
-        { "heronmarsh",  (new Color(0.13f, 0.56f, 0.46f), new Color(0.010f, 0.058f, 0.115f), new Color(0.16f, 0.52f, 0.42f), new Color(0.72f, 0.84f, 0.94f), 2.5f, 1.75f, 0.45f, 0.12f, 0.38f, 0.68f, 0.68f) },
-        { "marrowind",   (new Color(0.12f, 0.60f, 0.58f), new Color(0.011f, 0.072f, 0.162f), new Color(0.16f, 0.56f, 0.54f), new Color(0.74f, 0.86f, 0.96f), 2.6f, 1.75f, 0.45f, 0.11f, 0.42f, 0.72f, 0.74f) },
-        { "saguaro",     (new Color(0.10f, 0.68f, 0.66f), new Color(0.010f, 0.085f, 0.195f), new Color(0.14f, 0.62f, 0.62f), new Color(0.78f, 0.90f, 1.00f), 2.7f, 1.70f, 0.50f, 0.09f, 0.45f, 0.92f, 0.70f) },
-        { "saltwhite",   (new Color(0.11f, 0.66f, 0.64f), new Color(0.010f, 0.084f, 0.190f), new Color(0.15f, 0.60f, 0.60f), new Color(0.78f, 0.90f, 0.98f), 2.7f, 1.80f, 0.45f, 0.10f, 0.45f, 0.88f, 0.70f) },
-        { "tallpine",    (new Color(0.14f, 0.58f, 0.58f), new Color(0.012f, 0.070f, 0.165f), new Color(0.17f, 0.54f, 0.56f), new Color(0.76f, 0.88f, 0.96f), 2.5f, 1.80f, 0.45f, 0.11f, 0.40f, 0.55f, 0.68f) },
-        { "villaserena", (new Color(0.11f, 0.62f, 0.68f), new Color(0.010f, 0.078f, 0.210f), new Color(0.14f, 0.56f, 0.64f), new Color(0.78f, 0.90f, 1.00f), 2.7f, 1.85f, 0.45f, 0.09f, 0.46f, 0.88f, 0.70f) },
+        { "cedarbend",   (new Color(0.10f, 0.46f, 0.42f), new Color(0.008f, 0.049f, 0.112f), new Color(0.15f, 0.44f, 0.40f), new Color(0.78f, 0.88f, 0.96f), 2.00f, 1.05f, 0.45f, 0.10f, 0.52f, 0.58f, 0.68f) },
+        { "gulfwind",    (new Color(0.09f, 0.52f, 0.52f), new Color(0.008f, 0.064f, 0.148f), new Color(0.14f, 0.48f, 0.48f), new Color(0.80f, 0.91f, 0.98f), 2.05f, 1.05f, 0.45f, 0.09f, 0.56f, 0.64f, 0.70f) },
+        { "harrowpond",  (new Color(0.10f, 0.47f, 0.44f), new Color(0.009f, 0.053f, 0.118f), new Color(0.14f, 0.44f, 0.41f), new Color(0.78f, 0.89f, 0.96f), 2.00f, 1.02f, 0.45f, 0.10f, 0.52f, 0.60f, 0.68f) },
+        { "heronmarsh",  (new Color(0.11f, 0.39f, 0.30f), new Color(0.010f, 0.045f, 0.072f), new Color(0.13f, 0.35f, 0.26f), new Color(0.76f, 0.86f, 0.94f), 1.90f, 0.95f, 0.45f, 0.11f, 0.48f, 0.44f, 0.66f) },
+        { "marrowind",   (new Color(0.09f, 0.49f, 0.48f), new Color(0.009f, 0.059f, 0.135f), new Color(0.14f, 0.46f, 0.44f), new Color(0.78f, 0.88f, 0.96f), 2.00f, 1.02f, 0.45f, 0.10f, 0.52f, 0.56f, 0.72f) },
+        { "saguaro",     (new Color(0.09f, 0.56f, 0.56f), new Color(0.008f, 0.056f, 0.155f), new Color(0.14f, 0.52f, 0.52f), new Color(0.80f, 0.91f, 1.00f), 1.95f, 1.00f, 0.50f, 0.09f, 0.54f, 0.64f, 0.68f) },
+        { "saltwhite",   (new Color(0.09f, 0.54f, 0.53f), new Color(0.008f, 0.066f, 0.156f), new Color(0.14f, 0.50f, 0.50f), new Color(0.80f, 0.91f, 0.98f), 2.05f, 1.04f, 0.45f, 0.09f, 0.56f, 0.64f, 0.68f) },
+        { "tallpine",    (new Color(0.11f, 0.47f, 0.47f), new Color(0.010f, 0.057f, 0.138f), new Color(0.15f, 0.44f, 0.45f), new Color(0.78f, 0.89f, 0.96f), 2.00f, 1.04f, 0.45f, 0.10f, 0.50f, 0.48f, 0.66f) },
+        { "villaserena", (new Color(0.09f, 0.51f, 0.57f), new Color(0.008f, 0.064f, 0.172f), new Color(0.13f, 0.47f, 0.53f), new Color(0.80f, 0.91f, 1.00f), 2.05f, 1.06f, 0.45f, 0.09f, 0.56f, 0.64f, 0.68f) },
     };
     [Serializable] class LakeMood
     {
