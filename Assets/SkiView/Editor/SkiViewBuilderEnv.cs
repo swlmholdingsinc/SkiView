@@ -153,8 +153,8 @@ public static partial class SkiViewBuilder
         RenderSettings.reflectionIntensity = 1f;
         // aerial perspective on the far fir line: exp2 haze matched to the HDRI horizon
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.00045f;
-        RenderSettings.fogColor = new Color(0.74f, 0.83f, 0.93f);
+        RenderSettings.fogDensity = 0.00022f;
+        RenderSettings.fogColor = new Color(0.56f, 0.72f, 0.90f);
     }
 
     static void BuildVolumeV5(Transform root)
@@ -640,23 +640,23 @@ public static partial class SkiViewBuilder
     static void WaterV5(GameObject water, Material wm, Camera cam)
     {
         water.layer = WATER_LAYER;
-        // SV_U_colin_waterpkg_v01: clear teal-emerald home lake defaults + dual scrolling normal maps
-        wm.SetColor("_ShallowColor", new Color(0.14f, 0.44f, 0.40f));
-        wm.SetColor("_DeepColor", new Color(0.03f, 0.14f, 0.17f));
-        wm.SetColor("_BedTint", new Color(0.36f, 0.56f, 0.49f));
-        wm.SetFloat("_DepthFade", 2.8f); wm.SetFloat("_BedClarity", 1.4f); wm.SetFloat("_ShoreFade", 0.55f);
+        // SV_U_colin_waterpkg_v02: clear, wet, rich blue-green home lake defaults + dual scrolling normal maps
+        wm.SetColor("_ShallowColor", new Color(0.07f, 0.34f, 0.30f));
+        wm.SetColor("_DeepColor", new Color(0.014f, 0.085f, 0.115f));
+        wm.SetColor("_BedTint", new Color(0.28f, 0.38f, 0.26f));
+        wm.SetFloat("_DepthFade", 2.6f); wm.SetFloat("_BedClarity", 1.75f); wm.SetFloat("_ShoreFade", 0.50f);
         wm.SetVector("_WaveA", new Vector4(1, 0.3f, 0.008f, 9.0f));
         wm.SetVector("_WaveB", new Vector4(-0.35f, 1, 0.006f, 5.3f));
         wm.SetVector("_WaveC", new Vector4(0.8f, -0.55f, 0.005f, 3.1f));
         wm.SetVector("_WaveD", new Vector4(-0.95f, -0.25f, 0.004f, 1.9f));
-        wm.SetFloat("_NormalScaleA", 0.045f); wm.SetFloat("_NormalScaleB", 0.135f);
+        wm.SetFloat("_NormalScaleA", 0.042f); wm.SetFloat("_NormalScaleB", 0.145f);
         wm.SetVector("_NormalSpeedA", new Vector4(0.018f, 0.011f, 0f, 0f));
-        wm.SetVector("_NormalSpeedB", new Vector4(-0.024f, 0.019f, 0f, 0f));
-        wm.SetFloat("_NormalStrength", 0.38f);
-        wm.SetFloat("_RippleStrength", 0.08f); wm.SetFloat("_GlassyRipple", 0.18f); wm.SetFloat("_BreezeScale", 0.010f);
-        wm.SetFloat("_ReflDistort", 0.20f); wm.SetColor("_ReflTint", new Color(0.92f, 0.96f, 1.00f));
-        wm.SetFloat("_ReflBlur", 0.30f); wm.SetFloat("_ReflMax", 0.52f);
-        wm.SetFloat("_SunSharpness", 900f); wm.SetFloat("_SunSpec", 0.65f); wm.SetFloat("_WakeHeight", 0.85f);
+        wm.SetVector("_NormalSpeedB", new Vector4(-0.025f, 0.019f, 0f, 0f));
+        wm.SetFloat("_NormalStrength", 0.60f);
+        wm.SetFloat("_RippleStrength", 0.08f); wm.SetFloat("_GlassyRipple", 0.22f); wm.SetFloat("_BreezeScale", 0.014f);
+        wm.SetFloat("_ReflDistort", 0.22f); wm.SetColor("_ReflTint", new Color(0.68f, 0.80f, 0.92f));
+        wm.SetFloat("_ReflBlur", 0.14f); wm.SetFloat("_ReflMax", 0.38f);
+        wm.SetFloat("_SunSharpness", 1100f); wm.SetFloat("_SunSpec", 0.55f); wm.SetFloat("_WakeHeight", 0.85f);
         foreach (var (np, slot) in new[] { (ENV + "Water/water_normal_a.png", "_NormalMapA"), (ENV + "Water/water_normal_b.png", "_NormalMapB") })
         {
             if (AssetImporter.GetAtPath(np) is TextureImporter ni && (ni.textureType != TextureImporterType.NormalMap || ni.maxTextureSize != 512 || ni.wrapMode != TextureWrapMode.Repeat))

@@ -1,20 +1,20 @@
-// SKI VIEW lake water (URP 17.3.0 mobile, self-written, SV_U_colin_waterpkg_v01 — Colin Reid).
-// Clear, shallow, see-to-the-bottom lake water with Beer-Lambert depth absorption, fake lakebed refraction/clarity,
-// soft camera-depth shoreline fade, two world-space scrolling normal maps (zero mesh-boundary seams), Fresnel-limited
-// blurred cubemap / reflection-probe reflection, and a small energy-capped sun glint.
-// No GrabPass. No planar reflection on Low/Med mobile tiers; High tier enables _SKIVIEW_PLANAR_REFLECTION via PlanarReflection.cs.
-// Mobile texture budget: 3 texture reads per open-water pixel (_CameraDepthTexture, _NormalMapA, _NormalMapB) + env cubemap;
-// _FoamTex is dynamically branched on wake/churn pixels only.
+// SKI VIEW lake water (URP 17.3.0 mobile, self-written, SV_U_colin_waterpkg_v02 — Colin Reid).
+// Clear, wet, see-to-the-bottom lake water: Beer-Lambert depth absorption (clear emerald-teal shallows -> rich dark
+// blue-green deep centre), true near-shore transparency + warm-natural shallow refraction tint, soft camera-depth
+// shoreline fade, two world-space scrolling normal maps (zero mesh seams) with mid-distance contrast + subtle non-tiling
+// wind-lane variation, HDR-compressed sky-tinted cubemap reflection with clamped grazing Fresnel (0.32..0.42), and a
+// small crisp sun glint. No GrabPass. Low/Med mobile compiles out planar reflection via _SKIVIEW_PLANAR_REFLECTION.
+// Mobile texture budget: 3 texture reads/pixel on open water (_CameraDepthTexture, _NormalMapA, _NormalMapB) + cubemap.
 Shader "SkiView/Water"
 {
     Properties
     {
-        _ShallowColor ("Shallow", Color) = (0.14, 0.44, 0.40, 1)
-        _DeepColor ("Deep", Color) = (0.03, 0.14, 0.17, 1)
-        _DepthFade ("Depth fade (m)", Float) = 2.8
-        _BedClarity ("Lake bed visibility depth (m, 0 = bed never shows)", Range(0, 3)) = 1.4
-        _BedTint ("Lakebed Refraction Tint", Color) = (0.36, 0.56, 0.49, 1)
-        _ShoreFade ("Shoreline Soft Fade (m)", Range(0.05, 2.0)) = 0.55
+        _ShallowColor ("Shallow", Color) = (0.07, 0.34, 0.30, 1)
+        _DeepColor ("Deep", Color) = (0.014, 0.085, 0.115, 1)
+        _DepthFade ("Depth fade (m)", Float) = 2.6
+        _BedClarity ("Lake bed visibility depth (m, 0 = bed never shows)", Range(0, 3)) = 1.7
+        _BedTint ("Lakebed Refraction Tint", Color) = (0.28, 0.38, 0.26, 1)
+        _ShoreFade ("Shoreline Soft Fade (m)", Range(0.05, 2.0)) = 0.50
         _FoamColor ("Foam", Color) = (0.94, 0.96, 0.98, 1)
         _WaveA ("Wave A (dir.xy, steep, length)", Vector) = (1, 0.3, 0.008, 9.0)
         _WaveB ("Wave B", Vector) = (-0.35, 1, 0.006, 5.3)
@@ -22,20 +22,20 @@ Shader "SkiView/Water"
         _WaveD ("Wave D", Vector) = (-0.95, -0.25, 0.004, 1.9)
         _NormalMapA ("Normal Map A (primary swell)", 2D) = "bump" {}
         _NormalMapB ("Normal Map B (capillary ripples)", 2D) = "bump" {}
-        _NormalScaleA ("Normal Scale A (world 1/m)", Float) = 0.045
-        _NormalScaleB ("Normal Scale B (world 1/m)", Float) = 0.135
+        _NormalScaleA ("Normal Scale A (world 1/m)", Float) = 0.042
+        _NormalScaleB ("Normal Scale B (world 1/m)", Float) = 0.145
         _NormalSpeedA ("Normal Speed A (xy)", Vector) = (0.018, 0.011, 0, 0)
-        _NormalSpeedB ("Normal Speed B (xy)", Vector) = (-0.024, 0.019, 0, 0)
-        _NormalStrength ("Normal Map Strength", Range(0, 1)) = 0.38
+        _NormalSpeedB ("Normal Speed B (xy)", Vector) = (-0.025, 0.019, 0, 0)
+        _NormalStrength ("Normal Map Strength", Range(0, 1)) = 0.60
         _RippleStrength ("Ripple normal strength", Float) = 0.08
-        _GlassyRipple ("Ripple strength in glassy lanes (x)", Range(0,1)) = 0.18
-        _BreezeScale ("Breeze patch scale (1/m)", Float) = 0.010
-        _ReflDistort ("Reflection distortion", Float) = 0.20
-        _ReflTint ("Reflection tint", Color) = (0.92, 0.96, 1.0, 1)
-        _ReflBlur ("Cubemap Reflection Blur (0..1)", Range(0, 1)) = 0.30
-        _ReflMax ("Max Fresnel Reflection", Range(0.1, 0.85)) = 0.52
-        _SunSharpness ("Sun glint sharpness", Float) = 900
-        _SunSpec ("Sun glint strength (per lake)", Float) = 0.65
+        _GlassyRipple ("Ripple strength in glassy lanes (x)", Range(0,1)) = 0.22
+        _BreezeScale ("Breeze patch scale (1/m)", Float) = 0.014
+        _ReflDistort ("Reflection distortion", Float) = 0.22
+        _ReflTint ("Reflection tint", Color) = (0.68, 0.80, 0.92, 1)
+        _ReflBlur ("Cubemap Reflection Blur (0..1)", Range(0, 1)) = 0.14
+        _ReflMax ("Max Fresnel Reflection", Range(0.1, 0.65)) = 0.38
+        _SunSharpness ("Sun glint sharpness", Float) = 1100
+        _SunSpec ("Sun glint strength (per lake)", Float) = 0.55
         _WakeHeight ("Wake crest slope", Float) = 0.85
         _FoamTex ("Foam texture (R density, tileable)", 2D) = "gray" {}
     }
@@ -82,15 +82,14 @@ Shader "SkiView/Water"
 
             float _SVTime;
             float _SVWaterDebug;
-            float4 _WakePts[40];   // xyz: stern x, boat speed, stern z ; w: spawn time
+            float4 _WakePts[40];
             float _WakeCount;
-            float4 _SkiPts[24];    // x, speed01, z, time
+            float4 _SkiPts[24];
             float _SkiCount;
-            float4 _SVSplash[6];   // x, z, start time, strength
+            float4 _SVSplash[6];
             float4 _BoatPos, _BoatFwd;
             float _WakeLambda;
             float _WakeAmp;
-            // WAVE1 / WAVE2 runtime globals (preserved for C# WaterLookWave1 / WaterWakeWave2 compatibility)
             float _SVW1On, _SVW1Tier, _SVW1FoamGlint, _SVW1DualCrest, _SVW1PropWash;
             float4 _SVW1CutPos;
             float _SVW2On, _SVW2Surf, _SVW2Wake, _SVW2Tier;
@@ -437,7 +436,7 @@ Shader "SkiView/Water"
                 float3 V = normalize(GetWorldSpaceViewDir(P));
                 float dist = length(_WorldSpaceCameraPos - P);
 
-                // 1. Base swell normal + boat/skier wake (world-space, zero mesh UVs -> zero seams)
+                // 1. Base swell normal + boat/skier wake (strictly world-space, zero mesh UVs -> zero seams)
                 float3 n;
                 Waves(P, n, t);
                 float wakeBubbles, wash, caps, slick;
@@ -445,34 +444,37 @@ Shader "SkiView/Water"
                 float4 wk = Wake(P.xz, wakeBubbles, wash, caps, slick, track);
                 float tur10 = exp(-track.y / 9.0) * saturate(wash * 3.0);
 
-                // 2. Two scrolling world-space normal maps (replaces heavy procedural RippleSlope)
+                // 2. Two scrolling world-space normal maps + faint non-tiling wind-lane variation (0 extra texture reads)
                 float2 uvA = P.xz * _NormalScaleA + _NormalSpeedA.xy * t;
                 float2 uvB = P.xz * _NormalScaleB + _NormalSpeedB.xy * t;
                 float3 nA = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalMapA, sampler_NormalMapA, uvA), _NormalStrength);
-                float3 nB = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalMapB, sampler_NormalMapB, uvB), _NormalStrength * 0.65);
+                float3 nB = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalMapB, sampler_NormalMapB, uvB), _NormalStrength * 0.75);
 
-                // Gentle distance fade prevents aliasing/sparkle on far water and lake_far_water meshes
-                float distFade = 1.0 - saturate(dist / 320.0) * 0.80;
-                float rough = max(lerp(_GlassyRipple, 1.0, 0.55), wk.y);
-                float2 normalSlope = (nA.xy + nB.xy) * distFade * lerp(0.45, 1.0, rough);
+                // Subtle large-scale wind lanes (~60-120 m) break up matte wide/drone views without tiling
+                float2 laneUV = P.xz * max(_BreezeScale, 0.008) + float2(t * 0.003, -t * 0.002);
+                float windLane = smoothstep(0.28, 0.78, vnoise(laneUV) * 0.65 + vnoise(laneUV * 2.3 + 5.7) * 0.35);
+
+                // Keep crisp mid-distance normal contrast alive out to 650 m
+                float distFade = 1.0 - saturate(dist / 650.0) * 0.55;
+                float rough = max(lerp(_GlassyRipple, 1.0, windLane), wk.y);
+                float2 normalSlope = (nA.xy + nB.xy) * distFade * lerp(0.55, 1.15, rough);
                 float2 rs = normalSlope + wk.zw;
 
-                // Aerial anti-aliasing safeguard (camera > 60 m)
                 float fp = length(fwidth(P.xz));
                 float aerialT4 = 0.0;
                 if (_WorldSpaceCameraPos.y > 60.0)
                 {
-                    aerialT4 = saturate((_WorldSpaceCameraPos.y - 60.0) / 60.0) * smoothstep(0.15, 0.6, fp);
-                    rs *= (1.0 - aerialT4);
+                    aerialT4 = saturate((_WorldSpaceCameraPos.y - 60.0) / 60.0) * smoothstep(0.18, 0.65, fp);
+                    rs *= (1.0 - aerialT4 * 0.75);
                 }
                 n = normalize(n + float3(-rs.x, 0.0, -rs.y));
 
-                // 3. Camera depth texture: vertical water depth + soft shoreline fade
+                // 3. Camera depth texture: true vertical depth + soft shoreline fade
                 float2 suv = i.screenPos.xy / i.screenPos.w;
                 float rawDepth = SampleSceneDepth(suv);
                 float sceneEye = LinearEyeDepth(rawDepth, _ZBufferParams);
                 float thick = max(0.0, sceneEye - i.screenPos.w);
-                float vdepth = thick * saturate(abs(V.y) + 0.18);
+                float vdepth = thick * saturate(abs(V.y) + 0.16);
 
                 float skierCover = 0.0;
                 if (_SVSkierCover.w > 0.05)
@@ -481,38 +483,43 @@ Shader "SkiView/Water"
                     skierCover = saturate((_SVSkierCover.w - dSkier) / 1.15);
                 }
 
-                // 4. Lighting + Beer-Lambert depth absorption (light teal-green shallows -> blue-green deep)
+                // 4. Clear, wet, saturated Beer-Lambert water body (no chalky/milky paint)
                 float4 shadowCoord = TransformWorldToShadowCoord(P);
                 Light L = GetMainLight(shadowCoord);
                 float shadow = L.shadowAttenuation;
-                float sunLift = (0.68 + 0.32 * saturate(L.direction.y)) * lerp(0.84, 1.0, shadow);
+                float sunLift = (0.62 + 0.38 * saturate(L.direction.y)) * lerp(0.82, 1.0, shadow);
 
-                // Per-channel Beer-Lambert extinction: red absorbs fastest, teal/blue-green lingers
-                float3 absorb = exp(-vdepth / max(_DepthFade, 0.25) * float3(1.65, 0.85, 0.70));
+                // Per-channel Beer-Lambert extinction: red dies fastest, clear emerald-teal shallows -> rich dark blue-green deep centre
+                float3 absorb = exp(-vdepth / max(_DepthFade, 0.25) * float3(2.10, 0.95, 0.72));
                 float3 body = lerp(_DeepColor.rgb, _ShallowColor.rgb, absorb);
 
-                // Subtle sunlit shallow in-scatter + sky ambient fill so water never crushes to black
+                // Subtle sunlit shallow clarity glow (keeps water luminous and wet, never chalky)
                 float midScatter = 4.0 * absorb.g * (1.0 - absorb.g);
-                body += _ShallowColor.rgb * (0.14 * midScatter);
+                body += _ShallowColor.rgb * (0.10 * midScatter * sunLift);
+
+                // Grounded lighting without milky flat ambient boost
                 float3 skyFill = SampleSH(float3(0.0, 1.0, 0.0));
-                body = body * (L.color * sunLift * 0.65 + skyFill * 0.55 + 0.18);
+                float3 waterLight = L.color * sunLift * 0.78 + skyFill * 0.32 + float3(0.02, 0.04, 0.05);
+                body *= waterLight;
 
-                // Fake refraction: shallow lakebed tint lifts the clear water near shores & turn islands
-                float bedVis = exp(-vdepth / max(_BedClarity, 0.05));
-                body = lerp(body, _BedTint.rgb * (0.65 + 0.35 * sunLift), bedVis * 0.38);
+                // Subtle warm-natural shallow refraction tint right near the shore (does not paint over the bed)
+                float bedVis = exp(-vdepth / max(_BedClarity, 0.10));
+                body = lerp(body, _BedTint.rgb * waterLight, bedVis * 0.20);
 
-                // Wake aeration inside the trough (subtle, natural turquoise-white churn)
+                // Wake aeration inside the trough
                 float aer15 = exp(-track.y / 15.0) * saturate(wash * 2.0);
-                float3 gapCol = lerp(_ShallowColor.rgb, _BedTint.rgb, 0.35) * (0.75 + 0.25 * sunLift);
-                float3 aerCol = float3(0.62, 0.74, 0.74) * (0.75 + 0.25 * sunLift);
-                float3 churn = lerp(gapCol, aerCol, aer15 * 0.60);
+                float3 gapCol = lerp(_ShallowColor.rgb, _DeepColor.rgb, 0.35) * waterLight;
+                float3 aerCol = float3(0.55, 0.68, 0.68) * waterLight;
+                float3 churn = lerp(gapCol, aerCol, aer15 * 0.58);
                 body = lerp(body, churn, saturate(wash * 1.4 - 0.10) * (1.0 - 0.55 * slick) * smoothstep(32.0, 10.0, track.y));
-                body += float3(0.03, 0.06, 0.06) * wakeBubbles * smoothstep(32.0, 10.0, track.y);
+                body += float3(0.02, 0.05, 0.05) * wakeBubbles * smoothstep(32.0, 10.0, track.y);
 
-                // 5. Fresnel-limited reflection: blurred cubemap / reflection probe on phone; optional planar on High tier
+                // 5. Darker, sky-tinted, HDR-compressed reflection (kills pinkish-white / horizon washout)
                 float3 R = reflect(-V, n);
-                R.y = max(R.y, 0.02);
-                float envBlur = saturate(_ReflBlur + 0.18 * rough);
+                // Sample above the blown-out horizon strip so grazing reflections read clean sky blue, not pink/white glare
+                R.y = max(R.y, 0.14);
+                R = normalize(R);
+                float envBlur = saturate(_ReflBlur + 0.14 * rough);
                 float3 refl = GlossyEnvironmentReflection(R, envBlur, 1.0);
 
                 #ifdef _SKIVIEW_PLANAR_REFLECTION
@@ -529,21 +536,27 @@ Shader "SkiView/Water"
                     refl = lerp(refl, pr, 0.72);
                 }
                 #endif
-                refl *= _ReflTint.rgb;
+
+                // Soft HDR shoulder prevents raw HDRI horizon/sun spikes (>2.0) from washing the lake white/pink
+                refl = refl / (1.0 + refl * 1.35);
+                // Sky-tinted darker probe reflection + faint wind-lane reflection variation for wide/drone depth
+                float3 skyBias = lerp(_ReflTint.rgb * 0.72, float3(0.38, 0.54, 0.72), 0.35);
+                refl *= skyBias * lerp(0.84, 1.14, windLane);
 
                 float NoV = saturate(dot(n, V));
-                float fres = 0.03 + (_ReflMax - 0.03) * pow(1.0 - NoV, 4.0);
-                // Keep looking-down angles clear so the tinted water & lakebed show instead of a black mirror
+                float maxRefl = min(_ReflMax, 0.44);
+                float fres = 0.025 + (maxRefl - 0.025) * pow(1.0 - NoV, 5.0);
+                // Keep looking-down angles rich and clear; cap grazing Fresnel cleanly
                 float reflW = saturate(fres * (1.0 - 0.35 * wakeBubbles) * (1.0 - 0.85 * saturate(wash * 1.4) * (1.0 - 0.65 * slick)));
-                reflW *= lerp(0.18, 1.0, smoothstep(0.0, 0.65, 1.0 - NoV));
+                reflW = min(reflW, maxRefl);
                 float3 col = lerp(body, refl, reflW);
 
-                // 6. Small, crisp, energy-capped sun highlight (no giant sun bloom)
+                // 6. Small, crisp, energy-capped sun glint (never washes out water or triggers bloom)
                 float3 H = normalize(L.direction + V);
                 float NoH = saturate(dot(n, H));
-                float specPow = max(64.0, _SunSharpness * 0.45);
-                float spec = pow(NoH, specPow) * _SunSpec * 0.55;
-                spec = min(spec, 0.85) * (1.0 - 0.85 * aerialT4);
+                float specPow = max(180.0, _SunSharpness * 0.65);
+                float spec = pow(NoH, specPow) * _SunSpec * 0.48;
+                spec = min(spec, 0.55) * (1.0 - 0.85 * aerialT4);
                 col += L.color * spec * shadow * saturate(L.direction.y * 2.5);
 
                 // 7. Wake & subtle shore foam (branched so open lake pixels skip _FoamTex read completely)
@@ -559,26 +572,27 @@ Shader "SkiView/Water"
                     float capFoam = smoothstep(0.32, 0.62, caps * (0.35 + 0.85 * ftS)) * smoothstep(40.0, 4.0, track.y);
                     foam = saturate(max(sprayFoam, max(washFoam, capFoam)));
                 }
-                float shoreFoam = saturate(1.0 - thick / 0.22) * saturate(nB.x * 1.5 + 0.4) * 0.18;
+                float shoreFoam = saturate(1.0 - thick / 0.18) * saturate(nB.x * 1.5 + 0.35) * 0.14;
                 foam = saturate(foam + shoreFoam);
 
                 if (foam > 0.005)
                 {
-                    float3 foamCol = _FoamColor.rgb * (0.65 + 0.35 * sunLift) + skyFill * 0.18;
-                    col = lerp(col, foamCol, foam * 0.72);
+                    float3 foamCol = _FoamColor.rgb * (0.62 + 0.38 * sunLift) + skyFill * 0.14;
+                    col = lerp(col, foamCol, foam * 0.75);
                 }
 
-                // 8. Soft shoreline fade + clear shallow lakebed visibility (keeps skierCover & buoyKeep intact)
+                // 8. Soft shoreline fade + true clear near-shore transparency (shows lakebed cleanly!)
                 float shoreAlpha = smoothstep(0.0, max(_ShoreFade, 0.05), thick);
                 float alpha = max(shoreAlpha, max(foam, wash * 0.75));
                 if (_BedClarity > 0.01 && skierCover < 0.02)
                 {
-                    float bedT = saturate(bedVis * (1.0 - 0.45 * reflW) * (1.0 - max(foam, wash))) * 0.68;
+                    // Reveal the actual opaque lakebed clearly in the shallows, transitioning smoothly into rich deep water
+                    float bedT = saturate(bedVis * (1.0 - 0.35 * reflW) * (1.0 - max(foam, wash))) * 0.84;
                     alpha *= (1.0 - bedT);
                 }
                 if (skierCover > 0.01)
                 {
-                    alpha = max(alpha, lerp(alpha, 0.86, skierCover * skierCover));
+                    alpha = max(alpha, lerp(alpha, 0.88, skierCover * skierCover));
                 }
                 if (_SVBuoyKeepN > 0.5)
                 {
