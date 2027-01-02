@@ -329,7 +329,6 @@ public static class SkiViewBuild
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.iOS, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.iOS, new[] { UnityEngine.Rendering.GraphicsDeviceType.Metal });
         PlayerSettings.enableFrameTimingStats = true;
-        PlayerSettings.iOS.appleEnableProMotion = false;
         PlayerSettings.iOS.targetOSVersionString = "15.0";
         PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
         PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
