@@ -175,26 +175,25 @@ namespace SkiView
                 else if (rend.reflectionProbeUsage == ReflectionProbeUsage.Simple)
                     rend.reflectionProbeUsage = ReflectionProbeUsage.BlendProbesAndSkybox;
                 var shared = rend.sharedMaterials;
-                Material[] inst = null;
+                bool changed = false;
                 for (int i = 0; i < shared.Length; i++)
                 {
                     Slot s;
                     if (!slots.TryGetValue(Key(rend, i), out s) || s == Slot.Skip || s == Slot.Interior) continue;
                     if (shared[i] == null) continue;
-                    if (inst == null) inst = rend.materials; // one instantiate pass per renderer
-                    var mat = inst[i];
-                    if (mat == null) continue;
-                    instanced.Add(mat);
-                    EnableClearCoat(mat);
-                    rend.GetPropertyBlock(mpb, i);
-                    ApplySlot(mpb, s, mat);
-                    rend.SetPropertyBlock(mpb, i);
+                    var vm = SrpVariantMaterialCache.GetOrCreate(shared[i], "blw1_" + s, m =>
+                    {
+                        EnableClearCoat(m);
+                        ApplySlot(m, s);
+                    });
+                    if (!ReferenceEquals(shared[i], vm)) { shared[i] = vm; changed = true; }
                     if (s == Slot.Gelcoat) nGel++;
                     else if (s == Slot.Chrome) nChr++;
                     else if (s == Slot.Glass) nGl++;
                 }
+                if (changed) rend.sharedMaterials = shared;
             }
-            Debug.Log($"[SkiView] wave1 boatlook clearcoat gelcoat={nGel} chrome={nChr} glass={nGl} (MPB; BoatPalette _BaseColor untouched)");
+            Debug.Log($"[SkiView] wave1 boatlook clearcoat gelcoat={nGel} chrome={nChr} glass={nGl} (SRP cached variant; BoatPalette _BaseColor untouched)");
         }
 
         static void EnableClearCoat(Material mat)
@@ -204,27 +203,27 @@ namespace SkiView
             if (mat.HasProperty("_ClearCoat")) mat.SetFloat("_ClearCoat", 1f);
         }
 
-        static void ApplySlot(MaterialPropertyBlock mpb, Slot s, Material mat)
+        static void ApplySlot(Material mat, Slot s)
         {
             // Do not write _BaseColor (BoatPalette owns gelcoat tints) or accent _Metallic already set by palette.
             switch (s)
             {
                 case Slot.Gelcoat:
-                    mpb.SetFloat("_Smoothness", GelcoatSmoothness(mat));   // skis-r1 BOATLOOK: was a forced 0.90
-                    mpb.SetFloat("_ClearCoatMask", 1.00f);
-                    mpb.SetFloat("_ClearCoatSmoothness", 0.88f);
+                    mat.SetFloat("_Smoothness", GelcoatSmoothness(mat));   // skis-r1 BOATLOOK: was a forced 0.90
+                    mat.SetFloat("_ClearCoatMask", 1.00f);
+                    mat.SetFloat("_ClearCoatSmoothness", 0.88f);
                     break;
                 case Slot.Chrome:
-                    mpb.SetFloat("_Metallic", 1.00f);
-                    mpb.SetFloat("_Smoothness", 0.96f);
-                    mpb.SetFloat("_ClearCoatMask", 0.35f);
-                    mpb.SetFloat("_ClearCoatSmoothness", 0.95f);
+                    mat.SetFloat("_Metallic", 1.00f);
+                    mat.SetFloat("_Smoothness", 0.96f);
+                    mat.SetFloat("_ClearCoatMask", 0.35f);
+                    mat.SetFloat("_ClearCoatSmoothness", 0.95f);
                     break;
                 case Slot.Glass:
-                    mpb.SetFloat("_Metallic", 0.04f);
-                    mpb.SetFloat("_Smoothness", 0.97f);
-                    mpb.SetFloat("_ClearCoatMask", 1.00f);
-                    mpb.SetFloat("_ClearCoatSmoothness", 0.98f);
+                    mat.SetFloat("_Metallic", 0.04f);
+                    mat.SetFloat("_Smoothness", 0.97f);
+                    mat.SetFloat("_ClearCoatMask", 1.00f);
+                    mat.SetFloat("_ClearCoatSmoothness", 0.98f);
                     break;
             }
         }

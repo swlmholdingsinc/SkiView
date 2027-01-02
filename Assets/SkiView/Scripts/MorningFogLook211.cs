@@ -55,12 +55,12 @@ namespace SkiView
         bool active, baselineTaken, started;
         float w;
         Volume vol; VolumeProfile prof;
-        MaterialPropertyBlock mpb; Renderer[] hazeR;
+        Renderer[] hazeR;
 
         Quaternion bSunRot; Color bSunCol; float bSunI, bSunShadow;
         AmbientMode bAmbMode; Color bSky, bEq, bGr; float bAmbI;
         bool bFog; FogMode bFogMode; Color bFogCol; float bFogDen;
-        Color[] bHaze; float[] bHazeDen; bool[] bHazeBlock;
+        Color[] bHaze; float[] bHazeDen; Material[] bHazeMat;
         // BackdropHaze has its own exp2 density. Left at the lake's clear-day value the hills (from 860 m) stay sharper than the fogged trees in front of them.
         const float HazeDensityOn = 0.0015f;
 
@@ -151,18 +151,16 @@ namespace SkiView
             if (sun != null) { bSunRot = sun.transform.rotation; bSunCol = sun.color; bSunI = sun.intensity; bSunShadow = sun.shadowStrength; }
             bAmbMode = RenderSettings.ambientMode; bSky = RenderSettings.ambientSkyColor; bEq = RenderSettings.ambientEquatorColor; bGr = RenderSettings.ambientGroundColor; bAmbI = RenderSettings.ambientIntensity;
             bFog = RenderSettings.fog; bFogMode = RenderSettings.fogMode; bFogCol = RenderSettings.fogColor; bFogDen = RenderSettings.fogDensity;
-            var hz = new System.Collections.Generic.List<Renderer>(); var hc = new System.Collections.Generic.List<Color>(); var hd = new System.Collections.Generic.List<float>(); var hp = new System.Collections.Generic.List<bool>();
-            mpb ??= new MaterialPropertyBlock();
+            var hz = new System.Collections.Generic.List<Renderer>(); var hc = new System.Collections.Generic.List<Color>(); var hd = new System.Collections.Generic.List<float>(); var hm = new System.Collections.Generic.List<Material>();
             foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
-                var m = r.sharedMaterial;
+                var m = SrpVariantMaterialCache.ResolveBase(r.sharedMaterial);
                 if (m == null || !m.HasProperty("_HazeColor")) continue;
-                bool block = r.HasPropertyBlock(); if (block) r.GetPropertyBlock(mpb);   // another look may have set its own haze already
-                hz.Add(r); hp.Add(block);
-                hc.Add(block && mpb.HasColor("_HazeColor") ? mpb.GetColor("_HazeColor") : m.GetColor("_HazeColor"));
-                hd.Add(block && mpb.HasFloat("_FogDensity") ? mpb.GetFloat("_FogDensity") : m.HasProperty("_FogDensity") ? m.GetFloat("_FogDensity") : 0f);
+                hz.Add(r); hm.Add(m);
+                hc.Add(m.GetColor("_HazeColor"));
+                hd.Add(m.HasProperty("_FogDensity") ? m.GetFloat("_FogDensity") : 0f);
             }
-            hazeR = hz.ToArray(); bHaze = hc.ToArray(); bHazeDen = hd.ToArray(); bHazeBlock = hp.ToArray();
+            hazeR = hz.ToArray(); bHaze = hc.ToArray(); bHazeDen = hd.ToArray(); bHazeMat = hm.ToArray();
             baselineTaken = true;
         }
 
@@ -232,8 +230,10 @@ namespace SkiView
                 for (int i = 0; i < hazeR.Length; i++)
                 {
                     if (hazeR[i] == null) continue;
-                    if (f <= 0f && !bHazeBlock[i]) { hazeR[i].SetPropertyBlock(null); continue; }
-                    mpb ??= new MaterialPropertyBlock(); hazeR[i].GetPropertyBlock(mpb); mpb.SetColor("_HazeColor", Color.Lerp(bHaze[i], FogColor, f)); if (bHazeDen[i] > 0f) mpb.SetFloat("_FogDensity", Mathf.Lerp(bHazeDen[i], Mathf.Max(bHazeDen[i], HazeDensityOn), f)); hazeR[i].SetPropertyBlock(mpb);
+                    int step = Mathf.RoundToInt(Mathf.Clamp01(f) * 20f);
+                    if (step <= 0) { hazeR[i].sharedMaterial = bHazeMat[i]; continue; }
+                    float fq = step / 20f; Color hcCol = Color.Lerp(bHaze[i], FogColor, fq); float fd = bHazeDen[i] > 0f ? Mathf.Lerp(bHazeDen[i], Mathf.Max(bHazeDen[i], HazeDensityOn), fq) : 0f;
+                    hazeR[i].sharedMaterial = SrpVariantMaterialCache.GetOrCreate(bHazeMat[i], "mfog_" + step, m => { m.SetColor("_HazeColor", hcCol); if (fd > 0f && m.HasProperty("_FogDensity")) m.SetFloat("_FogDensity", fd); });
                 }
 
             if (vol != null) { vol.weight = GradeOn ? w : 0f; vol.enabled = vol.weight > 0f; }

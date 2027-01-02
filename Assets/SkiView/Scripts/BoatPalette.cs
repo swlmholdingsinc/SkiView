@@ -2,8 +2,7 @@ using UnityEngine;
 
 namespace SkiView
 {
-    /// <summary>Per-lake gelcoat tint (Christopher's boat README snippet): one MaterialPropertyBlock per gelcoat/livery slot
-    /// on every LOD renderer. MPBs aren't serialized, so this re-applies on enable (edit mode too).</summary>
+    /// <summary>Per-lake gelcoat tint: cached per-variant shared Material instances (SRP Batcher compatible, zero MPB).</summary>
     [ExecuteAlways]
     public class BoatPalette : MonoBehaviour
     {
@@ -17,21 +16,30 @@ namespace SkiView
 
         public void Apply()
         {
-            var mpb = new MaterialPropertyBlock();
             foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
             {
                 var mats = r.sharedMaterials;
+                bool changed = false;
                 for (int i = 0; i < mats.Length; i++)
                 {
-                    if (mats[i] == null) continue;
-                    string n = mats[i].name;
+                    var baseMat = SrpVariantMaterialCache.ResolveBase(mats[i]);
+                    if (baseMat == null) continue;
+                    string n = baseMat.name;
                     Color? c = n.StartsWith("M_Gelcoat_Deck") ? deck : (n.StartsWith("M_Gelcoat_Band") || n.StartsWith("M_Driver_SWLM")) ? band
                              : n.StartsWith("M_Gelcoat_Accent") ? accent : n.StartsWith("M_Livery") ? livery : (Color?)null;
                     if (c == null) continue;
-                    r.GetPropertyBlock(mpb, i); mpb.SetColor("_BaseColor", c.Value);
-                    if (n.StartsWith("M_Gelcoat_Accent")) mpb.SetFloat("_Metallic", accentMetallic);
-                    r.SetPropertyBlock(mpb, i);
+                    bool isAccent = n.StartsWith("M_Gelcoat_Accent");
+                    Color col = c.Value;
+                    float met = accentMetallic;
+                    string key = "bp_" + SrpVariantMaterialCache.ColorKey(col) + (isAccent ? "_" + Mathf.RoundToInt(met * 100f) : "");
+                    var vm = SrpVariantMaterialCache.GetOrCreate(baseMat, key, m =>
+                    {
+                        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
+                        if (isAccent && m.HasProperty("_Metallic")) m.SetFloat("_Metallic", met);
+                    });
+                    if (!ReferenceEquals(mats[i], vm)) { mats[i] = vm; changed = true; }
                 }
+                if (changed) r.sharedMaterials = mats;
             }
         }
     }

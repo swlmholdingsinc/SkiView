@@ -69,7 +69,7 @@ namespace SkiView
 
     public partial class SkiViewGame
     {
-        static readonly MaterialPropertyBlock a11yMpb = new MaterialPropertyBlock();
+        static readonly System.Collections.Generic.Dictionary<Renderer, Material> a11yOrigMat = new System.Collections.Generic.Dictionary<Renderer, Material>();
         static readonly int a11yBaseColor = Shader.PropertyToID("_BaseColor"), a11yColor = Shader.PropertyToID("_Color");
         readonly System.Collections.Generic.List<Renderer> a11yRends = new System.Collections.Generic.List<Renderer>(8);
         object a11yBuoyList; int a11yBuoyMode = -1, a11yBuoyCount = -1;
@@ -88,10 +88,14 @@ namespace SkiView
                 uint c = v.turnIdx >= 0 ? A11yContrast.Buoy[1] : A11yContrast.BuoyAlt[1];
                 var col = new Color(A11yContrast.R(c), A11yContrast.G(c), A11yContrast.B(c), A11yContrast.A(c));
                 v.t.GetComponentsInChildren(true, a11yRends);
+                string cKey = "a11y_" + SrpVariantMaterialCache.ColorKey(col);
                 for (int k = 0; k < a11yRends.Count; k++)
                 {
-                    if (hcRow == 0) { a11yRends[k].SetPropertyBlock(null); continue; }
-                    a11yMpb.Clear(); a11yMpb.SetColor(a11yBaseColor, col); a11yMpb.SetColor(a11yColor, col); a11yRends[k].SetPropertyBlock(a11yMpb);
+                    var rr = a11yRends[k]; if (rr == null) continue;
+                    if (hcRow == 0) { if (a11yOrigMat.TryGetValue(rr, out var om) && om != null) rr.sharedMaterial = om; continue; }
+                    if (!a11yOrigMat.ContainsKey(rr)) a11yOrigMat[rr] = SrpVariantMaterialCache.ResolveBase(rr.sharedMaterial);
+                    var bm = a11yOrigMat[rr];
+                    if (bm != null) rr.sharedMaterial = SrpVariantMaterialCache.GetOrCreate(bm, cKey, m => { if (m.HasProperty(a11yBaseColor)) m.SetColor(a11yBaseColor, col); if (m.HasProperty(a11yColor)) m.SetColor(a11yColor, col); });
                 }
             }
         }

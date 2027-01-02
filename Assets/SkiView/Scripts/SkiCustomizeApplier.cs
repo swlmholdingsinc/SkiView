@@ -29,7 +29,7 @@ namespace SkiView
         public CustomizeCatalog Catalog;
         readonly Slot[] slots = new Slot[MaxSlots]; int n;
         readonly List<Pal> pals = new List<Pal>(4);
-        readonly MaterialPropertyBlock mpb = new MaterialPropertyBlock();
+        
         readonly List<Renderer> rbuf = new List<Renderer>(128);
         readonly List<Material> mbuf = new List<Material>(8);
         readonly List<BoatPalette> pbuf = new List<BoatPalette>(4);
@@ -114,34 +114,32 @@ namespace SkiView
             bool accent = s.role == SkiCustomizeCore.RoleSkiAccent;
             Color c = ToColor(accent ? it.Accent : it.Primary);
             var tex = accent ? null : Tex(it.TextureKey);
-            s.r.GetPropertyBlock(mpb, s.mi);
-            if (tex != null) { mpb.SetTexture(P_BaseMap, tex); c = Color.white; }
-            mpb.SetColor(P_BaseColor, c); mpb.SetColor(P_Color, c);
-            if (s.role != SkiCustomizeCore.RoleVest && !s.masked)   // vest: tint only (6h vest + G125 wet values stay authoritative); masked maps own smooth/metal
+            if (s.origMat == null) { s.r.GetSharedMaterials(mbuf); s.origMat = s.mi < mbuf.Count ? SrpVariantMaterialCache.ResolveBase(mbuf[s.mi]) : null; }
+            if (s.origMat == null) return;
+            if (tex != null) c = Color.white;
+            bool writeSurf = s.role != SkiCustomizeCore.RoleVest && !s.masked;
+            bool hs = s.hasSmooth, hm = s.hasMetal;
+            float smVal = SkiCustomizeCore.Smoothness(it.Finish), mtVal = SkiCustomizeCore.Metallic(it.Finish);
+            string vKey = "cust_" + it.Id + "_" + s.role + "_" + SrpVariantMaterialCache.ColorKey(c);
+            var vm = SrpVariantMaterialCache.GetOrCreate(s.origMat, vKey, m =>
             {
-                if (s.hasSmooth) mpb.SetFloat(P_Smooth, SkiCustomizeCore.Smoothness(it.Finish));
-                if (s.hasMetal) mpb.SetFloat(P_Metal, SkiCustomizeCore.Metallic(it.Finish));
-            }
-            s.r.SetPropertyBlock(mpb, s.mi); s.written = true;
+                if (tex != null && m.HasProperty(P_BaseMap)) m.SetTexture(P_BaseMap, tex);
+                if (m.HasProperty(P_BaseColor)) m.SetColor(P_BaseColor, c);
+                if (m.HasProperty(P_Color)) m.SetColor(P_Color, c);
+                if (writeSurf)
+                {
+                    if (hs && m.HasProperty(P_Smooth)) m.SetFloat(P_Smooth, smVal);
+                    if (hm && m.HasProperty(P_Metal)) m.SetFloat(P_Metal, mtVal);
+                }
+            });
+            SrpVariantMaterialCache.SetSharedSlot(s.r, s.mi, vm); s.written = true;
         }
 
         void RestoreSlot(int k)
         {
             ref Slot s = ref slots[k];
             if (!s.written || s.r == null) { s.written = false; return; }
-            if (!s.foreign) { s.r.SetPropertyBlock(null, s.mi); s.written = false; return; }   // exact legacy (SRP Batcher compatible again)
-            s.r.GetSharedMaterials(mbuf);
-            var m = s.mi < mbuf.Count ? mbuf[s.mi] : null;
-            if (m != null)
-            {
-                s.r.GetPropertyBlock(mpb, s.mi);
-                if (m.HasProperty(P_BaseColor)) mpb.SetColor(P_BaseColor, m.GetColor(P_BaseColor));
-                if (m.HasProperty(P_Color)) mpb.SetColor(P_Color, m.GetColor(P_Color));
-                if (m.HasProperty(P_BaseMap)) { var t = m.GetTexture(P_BaseMap); if (t != null) mpb.SetTexture(P_BaseMap, t); }
-                if (s.hasSmooth) mpb.SetFloat(P_Smooth, m.GetFloat(P_Smooth));
-                if (s.hasMetal) mpb.SetFloat(P_Metal, m.GetFloat(P_Metal));
-                s.r.SetPropertyBlock(mpb, s.mi);
-            }
+            if (s.origMat != null) SrpVariantMaterialCache.SetSharedSlot(s.r, s.mi, s.origMat);
             s.written = false;
         }
 

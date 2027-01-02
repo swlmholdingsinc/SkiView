@@ -96,7 +96,7 @@ namespace SkiView
         {
             public SkiSpray s; public Transform root; public Transform ski; public Vector3 axDir; public int side; public int sig = int.MinValue;   // ski = node whose subtree holds this ski's geometry/anchors (jump: the SprayEmitter's parent)
             public float tailF, sheetF, bootsF, halfW = 0.088f, len; public bool ok; public byte srcTail, srcSheet;   // 0 none 1 anchor 2 socket 3 legacy empty 4 bounds
-            public readonly Renderer[] rs = new Renderer[MaxSlots]; public readonly int[] idx = new int[MaxSlots]; public readonly float[] mul = new float[MaxSlots], baseS = new float[MaxSlots]; public readonly bool[] hadBlock = new bool[MaxSlots];
+            public readonly Renderer[] rs = new Renderer[MaxSlots]; public readonly int[] idx = new int[MaxSlots]; public readonly float[] mul = new float[MaxSlots], baseS = new float[MaxSlots]; public readonly Material[] baseMat = new Material[MaxSlots];
             public int n, skipped; public float wet, lastMul;
         }
         readonly Track[] tracks = { new Track(), new Track(), new Track() };   // 0 slalom/trick (game.ski), 1 jump L, 2 jump R
@@ -333,7 +333,7 @@ namespace SkiView
                     float mx = SlotMul(m.name.ToLowerInvariant());
                     if (mx <= 1f) continue;
                     if (m.shader == null || m.shader.name != "Universal Render Pipeline/Lit" || !m.HasProperty(ID_MSMap) || m.GetTexture(ID_MSMap) == null || !m.HasProperty(ID_Smooth)) { t.skipped++; continue; }
-                    t.rs[t.n] = r; t.idx[t.n] = k; t.mul[t.n] = mx; t.baseS[t.n] = m.GetFloat(ID_Smooth); t.hadBlock[t.n] = r.HasPropertyBlock(); t.n++;
+                    t.rs[t.n] = r; t.idx[t.n] = k; t.mul[t.n] = mx; t.baseS[t.n] = m.GetFloat(ID_Smooth); t.baseMat[t.n] = SrpVariantMaterialCache.ResolveBase(m); t.n++;
                 }
             }
             t.wet = 0f; t.lastMul = 0f;
@@ -360,16 +360,17 @@ namespace SkiView
             float dt = Time.deltaTime, tau = target > t.wet ? 0.12f : 1.4f;   // fast wet-up in the cut, slow sheeting off
             t.wet += (target - t.wet) * (1f - Mathf.Exp(-dt / tau));
             float w = t.wet < 0.01f ? 0f : t.wet;
-            float q = Mathf.Round(w * 50f) / 50f;   // 0.02 steps: an MPB write only when the lift visibly changes
+            int step = Mathf.RoundToInt(Mathf.Clamp01(w) * 10f);
+            float q = step / 10f;
             if (q == t.lastMul) return;
             t.lastMul = q;
             for (int i = 0; i < t.n; i++)
             {
-                var r = t.rs[i]; if (r == null) continue;
-                if (q == 0f && !t.hadBlock[i]) { mpb.Clear(); r.SetPropertyBlock(mpb, t.idx[i]); continue; }   // dry: empty block = exact legacy material (SRP Batcher kept)
-                r.GetPropertyBlock(mpb, t.idx[i]);
-                mpb.SetFloat(ID_Smooth, t.baseS[i] * (1f + (t.mul[i] - 1f) * q));
-                r.SetPropertyBlock(mpb, t.idx[i]);
+                var r = t.rs[i]; var bm = t.baseMat[i]; if (r == null || bm == null) continue;
+                if (step == 0) { SrpVariantMaterialCache.SetSharedSlot(r, t.idx[i], bm); continue; }
+                float sm = t.baseS[i] * (1f + (t.mul[i] - 1f) * q);
+                var vm = SrpVariantMaterialCache.GetOrCreate(bm, "skilook_" + step, m => m.SetFloat(ID_Smooth, sm));
+                SrpVariantMaterialCache.SetSharedSlot(r, t.idx[i], vm);
             }
         }
 
@@ -378,8 +379,7 @@ namespace SkiView
             for (int i = 0; i < t.n; i++)
             {
                 var r = t.rs[i]; if (r == null) continue;
-                if (!t.hadBlock[i]) { mpb.Clear(); r.SetPropertyBlock(mpb, t.idx[i]); }
-                else { r.GetPropertyBlock(mpb, t.idx[i]); mpb.SetFloat(ID_Smooth, t.baseS[i]); r.SetPropertyBlock(mpb, t.idx[i]); }
+                if (t.baseMat[i] != null) SrpVariantMaterialCache.SetSharedSlot(r, t.idx[i], t.baseMat[i]);
                 t.rs[i] = null;
             }
             t.n = 0; t.wet = 0f; t.lastMul = 0f;

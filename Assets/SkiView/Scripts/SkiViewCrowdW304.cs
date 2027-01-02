@@ -100,8 +100,9 @@ namespace SkiView
                 if (lod[i] == null) continue;
                 var c = new GameObject("LOD" + i); c.transform.SetParent(go.transform, false);
                 c.AddComponent<MeshFilter>().sharedMesh = lod[i];
-                var r = c.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = i == 2 ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
-                var mpb = new MaterialPropertyBlock(); mpb.SetColor("_CrowdTint", tint); mpb.SetFloat("_CrowdPhase", phase); r.SetPropertyBlock(mpb);
+                var r = c.AddComponent<MeshRenderer>(); r.shadowCastingMode = i == 2 ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
+                int phBucket = Mathf.Clamp(Mathf.FloorToInt(phase * 8f), 0, 7); float bPhase = (phBucket + 0.5f) / 8f;
+                r.sharedMaterial = SrpVariantMaterialCache.GetOrCreate(mat, "crowd_" + SrpVariantMaterialCache.ColorKey(tint) + "_" + phBucket, m => { if (m.HasProperty("_CrowdTint")) m.SetColor("_CrowdTint", tint); if (m.HasProperty("_CrowdPhase")) m.SetFloat("_CrowdPhase", bPhase); });
                 rs[i].Add(r);
             }
             var lg = go.AddComponent<LODGroup>();
