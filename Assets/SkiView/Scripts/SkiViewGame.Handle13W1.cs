@@ -22,7 +22,7 @@ namespace SkiView
         static void W1HandleLoad()
         {
             if (w1HandleOn >= 0) return;
-            w1HandleOn = System.Environment.GetEnvironmentVariable("SKIVIEW_W1HANDLE") == "1" ? 1 : 0;
+            w1HandleOn = System.Environment.GetEnvironmentVariable("SKIVIEW_W1HANDLE") == "0" ? 0 : 1;
             w1HandHalfOn = w1HandleOn == 1 && System.Environment.GetEnvironmentVariable("SKIVIEW_W1HANDHALF") != "0" ? 1 : 0;
             w1RopeColOn = System.Environment.GetEnvironmentVariable("SKIVIEW_W1ROPECOLOR") == "0" ? 0 : 1;
             Debug.Log("[SkiView] foldin w1handle " + (w1HandleOn == 1 ? "ON" : "OFF") + " (SKIVIEW_W1HANDLE, default OFF) handhalf0625 " + (w1HandHalfOn == 1 ? "ON" : "OFF")
@@ -33,7 +33,7 @@ namespace SkiView
 
         // Christopher / Nora RopeColor_cs_recommended (sRGB), index = sim.ropeIndex (0 = 15 off ... 8 = 43 off).
         static readonly Color[] RopeColorsW1 = {
-            new Color(0.784f, 0.157f, 0.157f),   // 15 off   red     #C82828
+            Color.white,                          // 15 off   white vertex tint (multiplies charcoal material)
             new Color(0.878f, 0.416f, 0.118f),   // 22 off   orange
             new Color(0.886f, 0.725f, 0.149f),   // 28 off   yellow
             new Color(0.169f, 0.541f, 0.267f),   // 32 off   green

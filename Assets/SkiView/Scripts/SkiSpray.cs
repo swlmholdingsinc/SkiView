@@ -231,11 +231,9 @@ namespace SkiView
                 if (sr != null)
                 {
                     // Round droplets, small on screen, so the carve reads as a curtain rather than a white sheet.
-                    sr.renderMode = ParticleSystemRenderMode.Billboard;
-                    sr.velocityScale = 0f;
-                    sr.lengthScale = 1f;
-                    sr.velocityScale = 0f;
-                    sr.lengthScale = 1f;
+                    sr.renderMode = ParticleSystemRenderMode.Stretch;
+                    sr.velocityScale = 0.055f;
+                    sr.lengthScale = 1.65f;
                     sr.maxParticleSize = 0.048f;
                     var dropTex = WallCoreTex125();
                     if (dropTex != null && sr.sharedMaterial != null && sr.sharedMaterial.HasProperty("_BaseMap"))
@@ -261,9 +259,9 @@ namespace SkiView
                 var rr = rooster.GetComponent<ParticleSystemRenderer>();
                 if (rr != null)
                 {
-                    rr.renderMode = ParticleSystemRenderMode.Billboard;
-                    rr.velocityScale = 0f;
-                    rr.lengthScale = 1f;
+                    rr.renderMode = ParticleSystemRenderMode.Stretch;
+                    rr.velocityScale = 0.064f;
+                    rr.lengthScale = 1.88f;
                     rr.maxParticleSize = 0.032f;
                 }
             }

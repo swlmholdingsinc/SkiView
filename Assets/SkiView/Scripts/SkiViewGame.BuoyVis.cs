@@ -16,10 +16,10 @@ namespace SkiView
         // Script SetColor stores these values directly. The linear decode of sRGB orange rendered as red, not tournament orange.
         // Near balls stay (1, 0.32, 0.01). Far course balls pick up a slightly hotter orange and emission so fog and water haze
         // cannot wash them to pale yellow at the far end of the course.
-        public static readonly Color BUOY_ORANGE = new Color(1f, 0.32f, 0.01f, 1f);
-        public static readonly Color BUOY_EMIT = new Color(0.62f, 0.16f, 0.012f, 1f);
-        static readonly Color BUOY_ORANGE_FAR = new Color(1f, 0.18f, 0.0f, 1f);
-        static readonly Color BUOY_EMIT_FAR = new Color(1.15f, 0.26f, 0.008f, 1f);
+        public static readonly Color BUOY_ORANGE = new Color(1f, 0.0452f, 0.003f, 1f);
+        public static readonly Color BUOY_EMIT = new Color(0.35f, 0.0158f, 0.0011f, 1f);
+        static readonly Color BUOY_ORANGE_FAR = new Color(1f, 0.0452f, 0.003f, 1f);
+        static readonly Color BUOY_EMIT_FAR = new Color(0.45f, 0.0203f, 0.0014f, 1f);
         public const float PHONE_BUOY_SCALE = 1.25f;
         const int BUOY_KEEP_N = 24;
         static readonly int ID_BuoyKeep = Shader.PropertyToID("_SVBuoyKeep");
@@ -43,8 +43,7 @@ namespace SkiView
                 m.SetColor("_EmissionColor", BUOY_EMIT);
                 m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             }
-            // Per-ball distance paint uses property blocks. Instancing would ignore those blocks and leave far balls on the near orange.
-            m.enableInstancing = false;
+            // GPU instancing kept enabled per Package 1 material setup.
         }
 
         void InitBuoyVis()
@@ -86,6 +85,33 @@ namespace SkiView
                 r.sharedMaterial = (turn || gate) ? orange : guide ? guideM : preM;
                 int tIdx = -1; if (turn && t.name.Length == 5 && t.name[4] >= '1' && t.name[4] <= '6') tIdx = t.name[4] - '1';
                 buoyVis.Add(new Vis { t = go.transform, basePos = t.position, baseScale = Vector3.one * d0, big = turn || gate, wl = t.position.y + d0 * 0.5f - (turn ? 0.09f : 0.115f), turnIdx = tIdx });
+            }
+            // Ensure Guide / PreGate / Gate visual buoy pairs clear the boat hull (>= 1.52 m half-width from course centerline).
+            const float MIN_HULL_CLEAR_HALF = 1.52f;
+            var pairMap = new Dictionary<string, Vis>();
+            foreach (var v in buoyVis)
+            {
+                string n = v.t.name.Replace("_vis", "");
+                if ((n.StartsWith("Guide") || n.StartsWith("PreGate") || n.StartsWith("Gate")) && (n.EndsWith("_L") || n.EndsWith("_R")))
+                    pairMap[n] = v;
+            }
+            foreach (var kv in pairMap)
+            {
+                if (!kv.Key.EndsWith("_L")) continue;
+                string rKey = kv.Key.Substring(0, kv.Key.Length - 2) + "_R";
+                if (!pairMap.TryGetValue(rKey, out var vr)) continue;
+                var vl = kv.Value;
+                Vector3 mid = 0.5f * (vl.basePos + vr.basePos);
+                Vector3 diff = vl.basePos - mid; diff.y = 0f;
+                float half = diff.magnitude;
+                if (half > 0.05f && half < MIN_HULL_CLEAR_HALF)
+                {
+                    Vector3 dir = diff / half;
+                    vl.basePos = new Vector3(mid.x + dir.x * MIN_HULL_CLEAR_HALF, vl.basePos.y, mid.z + dir.z * MIN_HULL_CLEAR_HALF);
+                    vr.basePos = new Vector3(mid.x - dir.x * MIN_HULL_CLEAR_HALF, vr.basePos.y, mid.z - dir.z * MIN_HULL_CLEAR_HALF);
+                    vl.t.position = vl.basePos;
+                    vr.t.position = vr.basePos;
+                }
             }
             foreach (var mr in course.GetComponentsInChildren<MeshRenderer>(true)) if (!mr.name.EndsWith("_vis")) mr.enabled = false;
             RepaintCourseBuoys(orange);

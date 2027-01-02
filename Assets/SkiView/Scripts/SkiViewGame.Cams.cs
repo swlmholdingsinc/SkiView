@@ -62,7 +62,7 @@ namespace SkiView
         Vector3 fpDir, fpDirVel, ccFwd, ccFwdVel, ccVel; float fpRoll, fpRollVel, fpEyeY, fpEyeYVel;
         Transform headBone; bool headLooked;
         [Header("Cameras (pass 17)")] public float camBlendTime = 0.7f, fpRollScale = 0.3f, fpRollMax = 9f, fpRollSmooth = 0.5f, fpFov = 80f, fpPitch = 24f, fpPitchMax = 40f, fpSkiYawShare = 0.35f, fpEyeBack = 0.14f, fpLookDownDeg = 26f,
-                                       ccBack = 5.0f, ccHeight = 1.55f, ccFov = 62f, ccTurnSmooth = 0.07f, dynFovMax = 5.5f;
+                                       ccBack = 5.2f, ccHeight = 2.15f, ccFov = 60f, ccTurnSmooth = 0.07f, dynFovMax = 5.5f;
         float dynFovCur, dynFovVel;
         /// <summary>Wave 1: subtle dynamic speed/load FOV breathing (+3..6 deg, strictly 0 under ReducedMotion or Fallen/Sink).</summary>
         float DynamicFovBonus(float dt, bool hard, float maxDeg)

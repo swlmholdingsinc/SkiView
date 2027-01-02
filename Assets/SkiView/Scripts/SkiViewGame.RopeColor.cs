@@ -12,7 +12,7 @@ namespace SkiView
         // IWWF 2026 5.09e: 18.25 red, 16.00 orange, 14.25 yellow, 13.00 green, 12.00 blue,
         // 11.25 violet (blue/white), 10.75 white, 10.25 pink, 9.75 black. Index matches SkierSim.ROPE_LABEL.
         public static readonly Color[] RopeColors = {
-            new Color(0.86f, 0.10f, 0.10f),   // 15 off  red
+            Color.white,                       // 15 off  white vertex tint (multiplies charcoal material)
             new Color(0.95f, 0.45f, 0.05f),   // 22 off  orange
             new Color(0.95f, 0.82f, 0.10f),   // 28 off  yellow
             new Color(0.12f, 0.62f, 0.22f),   // 32 off  green
@@ -54,7 +54,7 @@ namespace SkiView
         // 6d2n ROPEWIDTH6N (Diego, Karthik GO 12:44 PM CT Nov 27): the builder rope is 22 mm wide (real slalom rope ~6-8 mm; read as a ribbon in
         //   wide/rear/tower). Default ON at 9 mm. SKIVIEW_ROPEWIDTH6N=0 keeps the builder 22 mm; a number in metres (0.004..0.03) overrides,
         //   e.g. SKIVIEW_ROPEWIDTH6N=0.010. Width only: colours, shader (Colin 01), length, sag and SkierSim untouched.
-        const float ROPEWIDTH6N_DEF = 0.009f; static float ropeWidth6n = -2f; static bool ropeWidthLogged6n;
+        const float ROPEWIDTH6N_DEF = 0.0065f; static float ropeWidth6n = -2f; static bool ropeWidthLogged6n;
         void RopeWidth6n()
         {
             if (ropeWidth6n < -1f)
@@ -66,9 +66,17 @@ namespace SkiView
             }
             if (ropeWidth6n < 0f) { if (!ropeWidthLogged6n) { ropeWidthLogged6n = true; Debug.Log($"[SkiView] 6d2n ropewidth6n OFF (builder {rope.startWidth * rope.widthMultiplier * 1000f:0.0} mm; SKIVIEW_ROPEWIDTH6N=0)"); } return; }
             if (Mathf.Abs(rope.widthMultiplier - 1f) > 1e-4f) rope.widthMultiplier = 1f;
-            if (Mathf.Abs(rope.startWidth - ropeWidth6n) > 1e-5f || Mathf.Abs(rope.endWidth - ropeWidth6n) > 1e-5f)
+            float wNow = ropeWidth6n;
+            if (cam != null && cam.pixelHeight > 0)
             {
-                float was = rope.startWidth * 1000f; rope.startWidth = rope.endWidth = ropeWidth6n;
+                Vector3 rMid = 0.5f * ((boatTow != null ? boatTow.position : boatPos) + skierPos);
+                float dist = Mathf.Max(1f, Vector3.Distance(cam.transform.position, rMid));
+                float pxWorld = 2f * dist * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / cam.pixelHeight;
+                wNow = Mathf.Clamp(Mathf.Max(ropeWidth6n, pxWorld * 1.5f), ropeWidth6n, 0.03f);
+            }
+            if (Mathf.Abs(rope.startWidth - wNow) > 1e-5f || Mathf.Abs(rope.endWidth - wNow) > 1e-5f)
+            {
+                float was = rope.startWidth * 1000f; rope.startWidth = rope.endWidth = wNow;
                 if (!ropeWidthLogged6n) { ropeWidthLogged6n = true; Debug.Log($"[SkiView] 6d2n ropewidth6n ON {was:0.0} -> {ropeWidth6n * 1000f:0.0} mm (SKIVIEW_ROPEWIDTH6N; 0 = builder 22 mm, number = metres)"); }
             }
         }

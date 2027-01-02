@@ -26,8 +26,8 @@ namespace SkiView
         [Range(0f, 1f)] public float forearmTwistShare = 0.95f;
         public float maxWristBendDeg = 35f;
         public float curlGateNear = 0.015f, curlGateFar = 0.05f, holdRelease = 0.05f;        // releasing hand only: its bar centre to the kept hand's bar line
-        public float barRadius = 0.0135f, glovePad = 0.0028f, fingerRadius = 0.0085f;
-        public float palmSkinL = 0.0140f, palmSkinR = 0.0158f;         // barfit.py: v2, v3 and v3m all 14.0 / 15.8 mm
+        public float barRadius = 0.0105f, glovePad = 0.0015f, fingerRadius = 0.0080f;
+        public float palmSkinL = 0.0120f, palmSkinR = 0.0135f;         // barfit.py: v2, v3 and v3m all 14.0 / 15.8 mm
         public float[] wrapLimit = { 95, 105, 85 }, thumbLimit = { 45, 55, 80 };
         public float thumbAlongBar = 1f, thumbSink = -0.003f, thumbBand = 0.004f;   // THUMB-v1: 0 = v4 thumb axis (folds INTO the bar), 1 = axis projected onto the bar axis (thumb rolls AROUND the bar like the fingers)
         [Range(0f, 1f)] public float thumbHandleLine = 1f;   // GRIP-ELBOW-v1f: each thumb must also clear the palm-to-palm handle line (the visible handle), not only its hand's own bar axis (they differ by the hand tilt)
