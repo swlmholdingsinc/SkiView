@@ -417,7 +417,7 @@ namespace SkiView
         // Weight = smoothstep of that side's release weight (0.20 -> 0.80), so it follows the release (-0.40 s) and fades with the re-grab (by +0.46 s); rate-limited
         // world offset (P4_RATE_MPS), only that arm is re-solved. Runs after 6e-P3r and BEFORE WristCapLast211. SkierSim untouched. env SKIVIEW_ARM6E_P4=0 = off.
         [Tooltip("6e-P4r: free palm <=0.25 m from its own hip, elbow 75-105, below the shoulder-hip midpoint; env SKIVIEW_ARM6E_P4=0 = off")] public bool arm6eP4 = true; bool arm6eP4Env;
-        public const float P4_HIP_M = 0.23f, P4_ELB_MIN = 58f, P4_ELB_MAX = 66f, P4_REL0 = 0.20f, P4_REL1 = 0.80f, P4_RATE_MPS = 3.0f, P4_MAX_OFF_M = 0.45f;
+        public const float P4_HIP_M = 0.23f, P4_ELB_MIN = 76f, P4_ELB_MAX = 104f, P4_REL0 = 0.20f, P4_REL1 = 0.80f, P4_RATE_MPS = 1.0f, P4_MAX_OFF_M = 0.45f;
         Vector3 p4OffL, p4OffR; float p4WL, p4WR; Transform p4MidL, p4MidR; bool p4MidInit;
         public float P4WeightL6e => p4WL; public float P4WeightR6e => p4WR;
         // 6e-P3r (GATE_211 P3 + OSPREY rank-1 gate, checklist 37d72d8e; all styles; re-staged 2026-11-20 so every value traces to Ray MOTION-REF 211 / PT2 v2):
@@ -1831,7 +1831,7 @@ namespace SkiView
         //   toward the boat) instead of only bending the elbows. One rigid offset for both hands (grip width unchanged). Arms only: lean, knee,
         //   hip, HN1 untouched. Offline check on Colin 6d2m pd/mo1 (verify/mo1_edgehandle_sim.py): edge f86 4.73 -> 7.50, wake f82/f83 +0.04/+0.13,
         //   pull f47 / outbound f118 0.00. Off: SKIVIEW_EDGEHANDLE6N=0 (exact 6d2m).
-        static int edgeHandle6n = -1; static float edgeHandleM6n = 0.035f, edgeHandleSwing6n = 1.00f;
+        static int edgeHandle6n = -1; static float edgeHandleM6n = 0.075f, edgeHandleSwing6n = 0.35f;
         [System.NonSerialized] public float edgeHandleOffM6n, edgeBellW6n; float edgeHandleD6n;
         void EdgeHandle6n(bool on)
         {
@@ -2562,9 +2562,9 @@ namespace SkiView
 
             // Phase-matched lean, knee flex (interior deg = 180 - bend), and hip collinearity error (deg) from pro reel MediaPipe targets
             float wantLeanDeg = (wakeCutW * 48.0f + pullOutW * 29.5f + edgeW * 19.0f + apexW * 39.5f + turnW * 39.0f) / wSum;
-            float kneeBendL = (wakeCutW * 6.5f + pullOutW * 4.3f + edgeW * 2.0f + apexW * 32.0f + turnW * 26.5f) / wSum;
-            float kneeBendR = (wakeCutW * 5.1f + pullOutW * 1.4f + edgeW * 19.4f + apexW * 15.0f + turnW * 48.2f) / wSum;
-            float wantCollinDeg = (wakeCutW * 0.0f + pullOutW * 15.0f + edgeW * 3.5f + apexW * 15.5f + turnW * 16.0f) / wSum;
+            float kneeBendL = (wakeCutW * 6.5f + pullOutW * 4.3f + edgeW * 2.0f + apexW * 42.0f + turnW * 48.0f) / wSum;
+            float kneeBendR = (wakeCutW * 5.1f + pullOutW * 1.4f + edgeW * 34.0f + apexW * 15.0f + turnW * 48.2f) / wSum;
+            float wantCollinDeg = (wakeCutW * 0.0f + pullOutW * 15.0f + edgeW * 3.5f + apexW * 18.0f + turnW * 16.0f) / wSum;
 
             float lKneeInt = Mathf.Clamp(180f - kneeBendL, 115f, 179.5f);
             float rKneeInt = Mathf.Clamp(180f - kneeBendR, 115f, 179.5f);
@@ -2633,7 +2633,7 @@ namespace SkiView
             float rA = Vector3.Distance(rUL.position, rLL.position), rB = Vector3.Distance(rLL.position, rF.position);
             float lLegWant = Mathf.Sqrt(lA * lA + lB * lB - 2f * lA * lB * Mathf.Cos(lKneeInt * Mathf.Deg2Rad));
             float rLegWant = Mathf.Sqrt(rA * rA + rB * rB - 2f * rA * rB * Mathf.Cos(rKneeInt * Mathf.Deg2Rad));
-            float avgLegWant = 0.5f * (lLegWant + rLegWant) + 0.010f * wakeCutW;
+            float avgLegWant = 0.5f * (lLegWant + rLegWant) + 0.010f * wakeCutW - 0.022f * apexTurnW - 0.018f * edgeW;
 
             Vector3 hipJointMid = 0.5f * (lUL.position + rUL.position);
             Vector3 desiredHipMid = midFoot + legWantDir * avgLegWant;
@@ -2663,7 +2663,7 @@ namespace SkiView
                 float aL = Vector3.Distance(lUA.position, lLA.position), bL = Vector3.Distance(lLA.position, lH.position);
                 float aR = Vector3.Distance(rUA.position, rLA.position), bR = Vector3.Distance(rLA.position, rH.position);
                 // On wakeCutW: BOTH arms straight (179.9). On edgeW: left elbow softens to ~133 deg, right to ~146 deg. On pullOutW: boat-side straight, outside ~135 deg.
-                float elL = (wakeCutW * STRAIGHT_ARM + pullOutW * (boatIsLeft ? STRAIGHT_ARM : 148f) + edgeW * 152.0f) / Mathf.Max(0.001f, wakeCutW + pullOutW + edgeW);
+                float elL = (wakeCutW * STRAIGHT_ARM + pullOutW * (boatIsLeft ? STRAIGHT_ARM : 148f) + edgeW * 165.0f) / Mathf.Max(0.001f, wakeCutW + pullOutW + edgeW);
                 float elR = (wakeCutW * STRAIGHT_ARM + pullOutW * (boatIsLeft ? 138f : STRAIGHT_ARM) + edgeW * 146.0f) / Mathf.Max(0.001f, wakeCutW + pullOutW + edgeW);
                 float dL = Mathf.Sqrt(aL * aL + bL * bL - 2f * aL * bL * Mathf.Cos(elL * Mathf.Deg2Rad));
                 float dR = Mathf.Sqrt(aR * aR + bR * bR - 2f * aR * bR * Mathf.Cos(elR * Mathf.Deg2Rad));
@@ -2672,17 +2672,17 @@ namespace SkiView
                 Vector3 barDir = Vector3.Cross(Vector3.up, boatH);
                 if (barDir.sqrMagnitude < 1e-4f) barDir = rightH; else barDir.Normalize();
                 if (Vector3.Dot(barDir, rUA.position - lUA.position) < 0f) barDir = -barDir;
-                Vector3 reachDir = (boatH * 0.90f - Vector3.up * 0.28f).normalized;
+                Vector3 reachDir = (boatH * 0.90f - Vector3.up * 0.255f).normalized;
                 Vector3 hCenter = shMid + reachDir * (0.5f * (dL + dR));
-                float barHalf = 0.21f; Vector3 tL = hCenter - barDir * barHalf;
+                float barHalf = 0.185f; Vector3 tL = hCenter - barDir * barHalf;
                 Vector3 tR = hCenter + barDir * barHalf;
                 tL = lUA.position + (tL - lUA.position).normalized * dL;
                 tR = rUA.position + (tR - rUA.position).normalized * dR;
                 armTL = tL; armTR = tR;
 
-                Vector3 elbowPole = (-Vector3.up * 0.75f - boatH * 0.25f).normalized;
+                Vector3 elbowPole = Vector3.Lerp((-Vector3.up * 0.75f - boatH * 0.25f).normalized, (-boatH).normalized, wakeCutW * 0.85f).normalized;
                 TwoBoneExact(lUA, lLA, lH, tL, elbowPole - barDir * 0.15f, elL);
-                TwoBoneExact(rUA, rLA, rH, tR, elbowPole + barDir * 0.15f, elR);
+                TwoBoneExact(rUA, rLA, rH, tR, Vector3.Lerp(elbowPole + barDir * 0.15f, Vector3.up * 0.25f - boatH * 0.95f, wakeCutW * 0.6f), elR);
                 lH.rotation = qLH0; rH.rotation = qRH0;
             }
             else
@@ -2695,10 +2695,10 @@ namespace SkiView
                 Vector3 tB = bUA.position + (boatH * 0.88f - Vector3.up * 0.30f).normalized * fullB;
                 TwoBoneExact(bUA, bLA, bH, tB, (-Vector3.up * 0.75f - boatH * 0.25f).normalized, STRAIGHT_ARM);
 
-                float freeEl = (apexW * 91.0f + turnW * 91.0f) / Mathf.Max(0.001f, apexW + turnW);
+                float freeEl = (apexW * 85.5f + turnW * 84.5f) / Mathf.Max(0.001f, apexW + turnW);
                 float aF2 = Vector3.Distance(fUA.position, fLA.position), bF2 = Vector3.Distance(fLA.position, fH2.position);
                 float dF2 = Mathf.Sqrt(aF2 * aF2 + bF2 * bF2 - 2f * aF2 * bF2 * Mathf.Cos(freeEl * Mathf.Deg2Rad));
-                Vector3 freeDir = (awayDir * 0.45f + boatH * 0.35f - Vector3.up * 0.55f).normalized;
+                Vector3 freeDir = (awayDir * 0.48f + boatH * 0.32f - Vector3.up * 0.52f).normalized;
                 Vector3 tF = fUA.position + freeDir * dF2;
                 TwoBoneExact(fUA, fLA, fH2, tF, (-Vector3.up * 0.7f + awayDir * 0.3f).normalized, freeEl);
                 if (boatIsLeft) { armTL = tB; armTR = tF; } else { armTR = tB; armTL = tF; }
