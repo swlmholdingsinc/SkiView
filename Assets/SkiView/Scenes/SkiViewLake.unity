@@ -5940,7 +5940,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: c8119e52a7121623ea6b56de3151517d, type: 2}
+  - {fileID: 0}
   - {fileID: 2100000, guid: 6fc990d84ca947f5934acbe8cc171571, type: 2}
   - {fileID: 2100000, guid: 689deb15f55ec65cf903098cec3aa765, type: 2}
   m_StaticBatchInfo:
@@ -166117,9 +166117,9 @@ MonoBehaviour:
   fallOtf: {fileID: 0}
   fallEdge: {fileID: 0}
   fallHandle: {fileID: 0}
-  frontBoot: {fileID: 0}
-  rearBoot: {fileID: 0}
-  ankleAboveSole: 0.075
+  frontBoot: {fileID: 1130765297}
+  rearBoot: {fileID: 4157359293514824376}
+  ankleAboveSole: 0.12
   pelvisFwd: 0
   crouchPull: 0.72
   crouchGlide: 0.76

@@ -56452,9 +56452,9 @@ MonoBehaviour:
   fallOtf: {fileID: 0}
   fallEdge: {fileID: 0}
   fallHandle: {fileID: 0}
-  frontBoot: {fileID: 0}
-  rearBoot: {fileID: 0}
-  ankleAboveSole: 0.075
+  frontBoot: {fileID: 1130765297}
+  rearBoot: {fileID: 4157359293514824376}
+  ankleAboveSole: 0.12
   pelvisFwd: 0
   crouchPull: 0.72
   crouchGlide: 0.76
