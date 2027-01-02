@@ -249,6 +249,23 @@ namespace SkiView
         static bool cachedDepthPassOn;
         static bool cachedOpaquePassOn;
         static bool cachedPostOn;
+        static bool auditDisabled;
+        static float cachedShadowDistance = 90f;
+        static float cachedCascadeSplit = 0.25f;
+        static Vector2 cachedCascade3Split = new Vector2(0.1f, 0.3f);
+        static Vector3 cachedCascade4Split = new Vector3(0.067f, 0.2f, 0.467f);
+        static System.Func<SkiViewPlanarReflectionColin, int> reflLastFrameGet;
+        static SkiViewPlanarReflectionColin cachedColinRefl;
+        static string[] cachedParticlePath;
+        static string[] cachedRendererPath;
+        const int DUMP_MODES = 8;
+        const int DUMP_PASS = 4;
+        static readonly int[] dumpCount = new int[DUMP_MODES * 4 * DUMP_PASS];
+        static readonly int[] dumpSample = new int[DUMP_MODES * 4 * DUMP_PASS * 3];
+        static readonly string[] DumpModeNames = { "Idle", "Turn", "Pass", "Fallen", "DeepStart", "Jump", "Sink", "Trick" };
+        static readonly string[] DumpOwnerNames = { "Colin", "Nora", "Holly", "Runtime" };
+        static readonly string[] DumpPassNames = { "main", "shadow", "reflection", "particle" };
+        static int dumpModeIdx;
         static readonly int[] gReflKey = new int[KEY_CAP];
         static readonly int[] gReflVote = new int[KEY_CAP * 4];
         static int gReflN;
@@ -605,6 +622,156 @@ namespace SkiView
             LogEvent("nonfinite_bounds", "frame=" + frameIndex + ";path=" + new string(pathBuf, 0, n));
         }
 
+        static string BuildRendererPath(Renderer r)
+        {
+            if (r == null) return "";
+            int depth = 0;
+            Transform t = r.transform;
+            while (t != null && depth < 24) { depth++; t = t.parent; }
+            int n = 0;
+            for (int d = depth - 1; d >= 0; d--)
+            {
+                Transform cur = r.transform;
+                for (int u = 0; u < d; u++) cur = cur.parent;
+                if (n > 0 && n < pathBuf.Length) pathBuf[n++] = '/';
+                string nm = cur.name;
+                for (int c = 0; c < nm.Length && n < pathBuf.Length; c++) pathBuf[n++] = nm[c];
+            }
+            return new string(pathBuf, 0, n);
+        }
+
+        static int DumpSlot(int mode, int owner, int pass)
+        {
+            return ((mode * 4 + owner) * DUMP_PASS) + pass;
+        }
+
+        static void ResetDumpMode(int mode)
+        {
+            if (mode < 0 || mode >= DUMP_MODES) return;
+            for (int o = 0; o < 4; o++)
+            {
+                for (int p = 0; p < DUMP_PASS; p++)
+                {
+                    int slot = DumpSlot(mode, o, p);
+                    dumpCount[slot] = 0;
+                    int sb = slot * 3;
+                    dumpSample[sb] = int.MinValue;
+                    dumpSample[sb + 1] = int.MinValue;
+                    dumpSample[sb + 2] = int.MinValue;
+                }
+            }
+        }
+
+        static void NoteDump(int owner, int pass, int sampleId)
+        {
+            if (dumpModeIdx < 0 || dumpModeIdx >= DUMP_MODES) return;
+            if (owner < 0 || owner > 3 || pass < 0 || pass >= DUMP_PASS) return;
+            int slot = DumpSlot(dumpModeIdx, owner, pass);
+            dumpCount[slot]++;
+            int sb = slot * 3;
+            for (int s = 0; s < 3; s++)
+            {
+                if (dumpSample[sb + s] == sampleId) return;
+                if (dumpSample[sb + s] == int.MinValue)
+                {
+                    dumpSample[sb + s] = sampleId;
+                    return;
+                }
+            }
+        }
+
+        static float CascadeNear(int cascade, int cascades, float shadowDist)
+        {
+            if (cascade <= 0) return 0f;
+            return CascadeFar(cascade - 1, cascades, shadowDist);
+        }
+
+        static float CascadeFar(int cascade, int cascades, float shadowDist)
+        {
+            if (cascades <= 1 || cascade >= cascades - 1) return shadowDist;
+            if (cascades == 2) return shadowDist * cachedCascadeSplit;
+            if (cascades == 3)
+            {
+                if (cascade <= 0) return shadowDist * cachedCascade3Split.x;
+                return shadowDist * cachedCascade3Split.y;
+            }
+            if (cascade <= 0) return shadowDist * cachedCascade4Split.x;
+            if (cascade == 1) return shadowDist * cachedCascade4Split.y;
+            return shadowDist * cachedCascade4Split.z;
+        }
+
+        static int CascadeHitMask(Bounds bb, Vector3 camPos, int cascades, float shadowDist)
+        {
+            if (shadowDist <= 0f || cascades < 1) return 0;
+            float nearD = Vector3.Distance(bb.ClosestPoint(camPos), camPos);
+            if (nearD > shadowDist) return 0;
+            Vector3 c = bb.center;
+            Vector3 e = bb.extents;
+            float farD = nearD;
+            for (int ix = -1; ix <= 1; ix += 2)
+            {
+                for (int iy = -1; iy <= 1; iy += 2)
+                {
+                    for (int iz = -1; iz <= 1; iz += 2)
+                    {
+                        float d = Vector3.Distance(new Vector3(c.x + e.x * ix, c.y + e.y * iy, c.z + e.z * iz), camPos);
+                        if (d > farD) farD = d;
+                    }
+                }
+            }
+            if (farD > shadowDist) farD = shadowDist;
+            int mask = 0;
+            for (int cascade = 0; cascade < cascades && cascade < 4; cascade++)
+            {
+                float cNear = CascadeNear(cascade, cascades, shadowDist);
+                float cFar = CascadeFar(cascade, cascades, shadowDist);
+                if (farD >= cNear && nearD <= cFar) mask |= 1 << cascade;
+            }
+            return mask;
+        }
+
+        static int CascadeHitCount(int mask)
+        {
+            int n = 0;
+            while (mask != 0)
+            {
+                n += mask & 1;
+                mask >>= 1;
+            }
+            return n;
+        }
+
+        static void ClearAuditMinusOne()
+        {
+            for (int o = 0; o < 4; o++)
+            {
+                ownerMatN[o] = -1;
+                ownerBatchN[o] = -1;
+                ownerShadowMatN[o] = -1;
+                ownerShadowBatchN[o] = -1;
+                ownerTotalN[o] = -1;
+            }
+            colinReflSetPass = -1;
+            colinBudgetN = -1;
+            noraBudgetN = -1;
+            hollyBudgetN = -1;
+            runtimeBudgetN = -1;
+            pipelineSetPass = -1;
+            pipeCopyDepth = -1;
+            pipeCopyColor = -1;
+            pipeSkybox = -1;
+            pipePost = -1;
+            pipeUi = -1;
+            pipeFinalBlit = -1;
+            pipeDepthNormals = -1;
+            ownerSumN = -1;
+            reconSumN = -1;
+            cachedCloneDrawN = -1;
+            reconDeltaPct = -1f;
+            reconVerified = false;
+            budgetPass = false;
+        }
+
         static void VoteKey(int[] keys, int[] votes, ref int n, int key, int owner)
         {
             if (key == 0) return;
@@ -931,6 +1098,10 @@ namespace SkiView
                 cachedRendererKeyCount[cachedRendererN] = cachedPassKeyN - start;
                 cachedRendererN++;
             }
+            if (cachedRendererPath == null || cachedRendererPath.Length < cachedRenderers.Length)
+                cachedRendererPath = new string[cachedRenderers.Length];
+            for (int i = 0; i < cachedRendererN; i++)
+                cachedRendererPath[i] = BuildRendererPath(cachedRenderers[i]);
 
             cachedTerrain = Terrain.activeTerrain;
             RefreshLodCaches();
@@ -953,9 +1124,16 @@ namespace SkiView
             cachedDepthPassOn = rp != null && rp.supportsCameraDepthTexture;
             cachedOpaquePassOn = rp != null && rp.supportsCameraOpaqueTexture;
             if (rp != null) cachedCascades = Mathf.Max(1, rp.shadowCascadeCount);
+            cachedShadowDistance = QualitySettings.shadowDistance;
+            if (rp != null && rp.shadowDistance > 0f) cachedShadowDistance = rp.shadowDistance;
+            cachedCascadeSplit = 0.25f;
+            if (rp != null && cachedCascades >= 2) cachedCascadeSplit = Mathf.Clamp01(rp.cascade2Split);
+            if (rp != null && cachedCascades >= 3) cachedCascade3Split = rp.cascade3Split;
+            if (rp != null && cachedCascades >= 4) cachedCascade4Split = rp.cascade4Split;
             cachedReflCam = null;
-            var colinRefl = UnityEngine.Object.FindFirstObjectByType<SkiViewPlanarReflectionColin>();
-            if (colinRefl != null) cachedReflCam = colinRefl.ReflectionCamera;
+            cachedColinRefl = UnityEngine.Object.FindFirstObjectByType<SkiViewPlanarReflectionColin>();
+            if (cachedColinRefl != null) cachedReflCam = cachedColinRefl.ReflectionCamera;
+            EnsureReflLastFrameGetter();
             if (cachedReflCam == null)
             {
                 var cams = Camera.allCameras;
@@ -997,6 +1175,10 @@ namespace SkiView
                 pr.GetSharedMaterials(matList);
                 if (matList.Count > 0) cachedParticleKey[i] = PassKeyOf(matList[0]);
             }
+            if (cachedParticlePath == null || cachedParticlePath.Length < pss.Length)
+                cachedParticlePath = new string[pss.Length];
+            for (int i = 0; i < pss.Length; i++)
+                cachedParticlePath[i] = BuildRendererPath(cachedParticleRenderers[i]);
             counterRefreshCountdown = 60;
         }
 
@@ -1026,9 +1208,10 @@ namespace SkiView
                 GeometryUtility.CalculateFrustumPlanes(cam, frustumPlanes);
                 havePlanes = true;
             }
-            float shadowDist = QualitySettings.shadowDistance;
+            float shadowDist = cachedShadowDistance > 0f ? cachedShadowDistance : QualitySettings.shadowDistance;
             Vector3 cp = cam != null ? cam.transform.position : Vector3.zero;
             RefreshLodActiveMasks();
+            ResetDumpMode(dumpModeIdx);
 
             for (int i = 0; i < cachedRendererN; i++)
             {
@@ -1052,6 +1235,7 @@ namespace SkiView
                     if (cachedDepthPassOn) VoteKey(gMainKey, gMainVote, ref gMainN, cachedDepthNKeys[slot], owner);
                     if (cachedCloneFlags[slot] != 0) cachedCloneDrawN++;
                 }
+                NoteDump(owner, 0, i);
             }
 
             if (cachedInstTrees != null && cachedInstTrees.enabled)
@@ -1088,8 +1272,11 @@ namespace SkiView
                 if (!BoundsFinite(bb)) { LogBadBoundsOnce(r); continue; }
                 if (shadowDist > 0f && Vector3.Distance(bb.ClosestPoint(cp), cp) > shadowDist) continue;
                 int owner = cachedRendererOwner[i];
-                ownerShadowBatchN[owner] += cachedRendererSubs[i] * cascades;
-                shadowBatches += cachedRendererSubs[i] * cascades;
+                int hitMask = CascadeHitMask(bb, cp, cascades, shadowDist);
+                int hitCascades = CascadeHitCount(hitMask);
+                if (hitCascades == 0) continue;
+                ownerShadowBatchN[owner] += cachedRendererSubs[i] * hitCascades;
+                shadowBatches += cachedRendererSubs[i] * hitCascades;
                 int start = cachedRendererKeyStart[i];
                 int cnt = cachedRendererKeyCount[i];
                 for (int k = 0; k < cnt; k++)
@@ -1097,20 +1284,31 @@ namespace SkiView
                     int skey = cachedShadowKeys[start + k];
                     if (skey == 0) continue;
                     for (int c = 0; c < cascades; c++)
+                    {
+                        if ((hitMask & (1 << c)) == 0) continue;
                         VoteKey(gShadowKey, gShadowVote, ref gShadowN, skey ^ ((c + 1) * 0x9E3779B), owner);
+                    }
                 }
+                NoteDump(owner, 1, i);
             }
 
-            if (cachedInstTrees != null && cachedInstTrees.enabled)
+            if (cachedInstTrees != null && cachedInstTrees.enabled && shadowDist > 0f)
             {
-                ownerShadowBatchN[OWNER_ENV] += cachedTreeShadowBatches * cascades;
-                shadowBatches += cachedTreeShadowBatches * cascades;
+                int treeCascades = 0;
+                for (int c = 0; c < cascades; c++)
+                    if (CascadeNear(c, cascades, shadowDist) < shadowDist) treeCascades++;
+                if (treeCascades < 1) treeCascades = 1;
+                ownerShadowBatchN[OWNER_ENV] += cachedTreeShadowBatches * treeCascades;
+                shadowBatches += cachedTreeShadowBatches * treeCascades;
                 for (int s = 0; s < cachedTreeShadowSetPass; s++)
                 {
                     int skey = treeShadowScratch[s];
                     if (skey == 0) continue;
                     for (int c = 0; c < cascades; c++)
+                    {
+                        if (CascadeNear(c, cascades, shadowDist) >= shadowDist) continue;
                         VoteKey(gShadowKey, gShadowVote, ref gShadowN, skey ^ ((c + 1) * 0x9E3779B), OWNER_ENV);
+                    }
                 }
             }
 
@@ -1133,6 +1331,8 @@ namespace SkiView
             if (r.forceRenderingOff) return false;
             if (!RendererLodActive(i, r)) return false;
             if (drawCam != null && ((1 << r.gameObject.layer) & drawCam.cullingMask) == 0) return false;
+            // Reflection-only layers are not marked isVisible by the main camera that rendered last.
+            // Main-camera draws already require isVisible in RendererIsDrawing.
             Bounds bb = r.bounds;
             if (!BoundsFinite(bb)) { LogBadBoundsOnce(r); return false; }
             if (havePlanes && !GeometryUtility.TestPlanesAABB(planes, bb)) return false;
@@ -1153,6 +1353,7 @@ namespace SkiView
                 var r = cachedRenderers[i];
                 if (!RendererDrawnByCamera(i, r, cachedReflCam, frustumPlanes, true)) continue;
                 reflBatches += cachedRendererSubs[i];
+                NoteDump(OWNER_ENV, 2, i);
                 int start = cachedRendererKeyStart[i];
                 int cnt = cachedRendererKeyCount[i];
                 for (int k = 0; k < cnt; k++)
@@ -1175,17 +1376,28 @@ namespace SkiView
         static bool MarkerRan(ProfilerRecorder rec)
         {
             if (!rec.Valid) return false;
-            return rec.LastValue > 0 || rec.Count > 0;
+            // LastValue is this sample. Count stays > 0 after the first historical sample, so it cannot mean "ran this frame".
+            return rec.LastValue > 0;
+        }
+
+        static void EnsureReflLastFrameGetter()
+        {
+            if (reflLastFrameGet != null) return;
+            var field = typeof(SkiViewPlanarReflectionColin).GetField("_lastRenderFrame", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            if (field == null) return;
+            var param = System.Linq.Expressions.Expression.Parameter(typeof(SkiViewPlanarReflectionColin), "r");
+            var body = System.Linq.Expressions.Expression.Field(param, field);
+            reflLastFrameGet = System.Linq.Expressions.Expression.Lambda<System.Func<SkiViewPlanarReflectionColin, int>>(body, param).Compile();
         }
 
         static bool ReflectionRenderedThisFrame()
         {
             if (cachedReflCam == null || cachedReflCam.targetTexture == null) return false;
-            if (recCameraRender.Valid && recCameraRender.Count >= 2) return true;
-            if (recUrpRender.Valid && recUrpRender.Count >= 2) return true;
-            if (cachedInstTrees != null && cachedInstTrees.LastReflDraws > 0 && cachedReflCam.targetTexture != null)
-                return recCameraRender.Valid ? recCameraRender.Count >= 2 : true;
-            return false;
+            if (cachedColinRefl == null || reflLastFrameGet == null) return false;
+            // Tick runs in Update. The last completed camera pass is the previous frame, and Colin stores that frame in _lastRenderFrame.
+            int last = reflLastFrameGet(cachedColinRefl);
+            int frame = Time.frameCount;
+            return last == frame || last == frame - 1;
         }
 
         static bool ParticleDrew(ParticleSystemRenderer pr, Camera cam, int camMask, bool havePlanes)
@@ -1197,7 +1409,10 @@ namespace SkiView
                 for (int i = 0; i < cachedParticleRenderers.Length; i++)
                     if (cachedParticleRenderers[i] == pr) { idx = i; break; }
             }
-            if (idx < 0 || cachedParticles == null || cachedParticles[idx] == null || cachedParticles[idx].particleCount <= 0) return false;
+            if (idx < 0 || cachedParticles == null || cachedParticles[idx] == null) return false;
+            var ps = cachedParticles[idx];
+            if (!ps.isPlaying || ps.particleCount <= 0) return false;
+            if (!pr.isVisible) return false;
             if (((1 << pr.gameObject.layer) & camMask) == 0) return false;
             Bounds bb = pr.bounds;
             if (!BoundsFinite(bb)) { LogBadBoundsOnce(pr); return false; }
@@ -1217,6 +1432,7 @@ namespace SkiView
                 mainBatches++;
                 int key = (cachedParticleKey != null && i < cachedParticleKey.Length) ? cachedParticleKey[i] : 0;
                 VoteKey(gMainKey, gMainVote, ref gMainN, key, owner);
+                NoteDump(owner, 3, -(i + 1));
             }
             AssignVotes(gMainVote, gMainN, ownerMatN);
             mainSetPass = 0;
@@ -1273,7 +1489,10 @@ namespace SkiView
             noraBudgetN = ownerMatN[OWNER_BOAT] + ownerShadowMatN[OWNER_BOAT];
             hollyBudgetN = ownerMatN[OWNER_SKIER] + ownerShadowMatN[OWNER_SKIER];
             runtimeBudgetN = ownerMatN[OWNER_RUNTIME] + ownerShadowMatN[OWNER_RUNTIME];
-            reconSumN = ownerSumN + pipelineSetPass;
+            // Unity "SetPass Calls Count" is shader-pass switches used to render GameObjects.
+            // On Pass/Turn/Trick the owner sum alone matches that counter; adding pipeline blits double-counts.
+            // Reconcile owners against the engine. Pipeline stays a separate bucket against its cap of 8.
+            reconSumN = ownerSumN;
             reconEngineSetPass = (int)engineSetPass;
             budgetPass = colinBudgetN <= 49 && noraBudgetN <= 8 && hollyBudgetN <= 4 &&
                          runtimeBudgetN <= 7 && pipelineSetPass <= 8 && engineSetPass > 0 && engineSetPass <= 76;
@@ -1536,6 +1755,9 @@ namespace SkiView
             if (!string.IsNullOrEmpty(sTmp = GetCliArg("-skiviewJumpS")) && float.TryParse(sTmp, NumberStyles.Float, CultureInfo.InvariantCulture, out float fJmp) && fJmp >= 0f) jumpDurationS = fJmp;
             if (!string.IsNullOrEmpty(sTmp = GetCliArg("-skiviewLakes")) && int.TryParse(sTmp, NumberStyles.Integer, CultureInfo.InvariantCulture, out int iLakes) && iLakes > 0) benchMaxLakes = Mathf.Clamp(iLakes, 1, All13LakeScenes.Length);
             if (HasCliFlag("-skiviewCapture60")) captureFramerate60 = true;
+            auditDisabled = HasCliFlag("-skiviewNoAudit");
+            auditDumpHeaderWritten = false;
+            for (int i = 0; i < dumpSample.Length; i++) dumpSample[i] = int.MinValue;
 
             if (string.IsNullOrEmpty(prefix))
             {
@@ -1594,14 +1816,17 @@ namespace SkiView
             FrameTimingManager.CaptureFrameTimings();
 
             framesW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_frames.csv"), false, Encoding.UTF8);
-            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase,engine_batches,engine_setpass,main_batches,main_setpass,shadow_batches,shadow_setpass,refl_batches,refl_setpass,env_setpass,boat_setpass,skier_setpass,runtime_setpass,env_shadow_setpass,boat_shadow_setpass,skier_shadow_setpass,runtime_shadow_setpass,env_batches,boat_batches,skier_batches,runtime_batches,ft_samples,cpu_render_src,gpu_src,cpu_main_src,render_submit_ms,render_submit_src,owner_sum,pipeline_setpass,recon_sum,setpass_delta_pct,setpass_recon,material_clone_count,colin_main,colin_refl,colin_shadow,colin_total,colin_cap,nora_total,nora_cap,holly_total,holly_cap,runtime_total,runtime_cap,pipeline_cap,engine_gate,budget_recon,pipe_CopyDepth,pipe_CopyColor,pipe_DrawSkybox,pipe_UberPost,pipe_UI,pipe_FinalBlit,pipe_DepthNormals");
+            // Log header: Unity SetPass Calls Count is shader-pass switches used to render GameObjects.
+            // On Pass/Turn/Trick, owner_sum alone matches that counter. recon_sum is owner_sum.
+            // Pipeline blits are reported separately against cap 8 and are not added into recon_sum.
+            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase,engine_batches,engine_setpass,main_batches,main_setpass,shadow_batches,shadow_setpass,refl_batches,refl_setpass,env_setpass,boat_setpass,skier_setpass,runtime_setpass,env_shadow_setpass,boat_shadow_setpass,skier_shadow_setpass,runtime_shadow_setpass,env_batches,boat_batches,skier_batches,runtime_batches,ft_samples,cpu_render_src,gpu_src,cpu_main_src,render_submit_ms,render_submit_src,owner_sum,pipeline_setpass,recon_sum,setpass_delta_pct,setpass_recon,material_clone_count,colin_main,colin_refl,colin_shadow,colin_total,colin_cap,nora_total,nora_cap,holly_total,holly_cap,runtime_total,runtime_cap,pipeline_cap,engine_gate,budget_recon,pipe_CopyDepth,pipe_CopyColor,pipe_DrawSkybox,pipe_UberPost,pipe_UI,pipe_FinalBlit,pipe_DepthNormals,recon_basis");
 
             eventsW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_events.csv"), false, Encoding.UTF8);
             eventsW.WriteLine("frame,t_s,event,detail");
 
             InitJointWriter(game);
             string initScene = SceneManager.GetActiveScene().name;
-            LogEvent("session_start", "seed=" + BENCH_SEED + ";capture60=" + (captureFramerate60 ? 1 : 0) + ";scene=" + initScene + ";rt=" + BENCH_RT_W + "x" + BENCH_RT_H + ";ft=" + (FrameTimingManager.IsFeatureEnabled() ? 1 : 0) + ";batchmode=" + (batchModeTimingUnavailable ? 1 : 0));
+            LogEvent("session_start", "seed=" + BENCH_SEED + ";capture60=" + (captureFramerate60 ? 1 : 0) + ";scene=" + initScene + ";rt=" + BENCH_RT_W + "x" + BENCH_RT_H + ";ft=" + (FrameTimingManager.IsFeatureEnabled() ? 1 : 0) + ";batchmode=" + (batchModeTimingUnavailable ? 1 : 0) + ";audit=" + (auditDisabled ? 0 : 1) + ";recon=owners_vs_engine;pipeline_separate_cap=8");
             BeginLakeAgg(initScene, 0.0);
 
             bool autoBench = benchArmed || HasCliFlag("-skiviewBench");
@@ -1623,6 +1848,7 @@ namespace SkiView
             jumpRetryT = 0f;
             double nowS = Time.realtimeSinceStartupAsDouble - startTime;
             LogEvent("scene_loaded", scene.name);
+            AppendAuditModeDump(false);
             BeginLakeAgg(scene.name, nowS);
         }
 
@@ -1962,7 +2188,7 @@ namespace SkiView
             LInt(pipelineSetPass); LComma();
             LInt(reconSumN); LComma();
             LFixed(reconDeltaPct, 2); LComma();
-            LStr(reconVerified ? "VERIFIED" : "UNVERIFIED"); LComma();
+            LStr(auditDisabled ? "SKIPPED" : (reconVerified ? "VERIFIED" : "UNVERIFIED")); LComma();
             LInt(cachedCloneDrawN); LComma();
             LInt(ownerMatN[OWNER_ENV]); LComma();
             LInt(colinReflSetPass); LComma();
@@ -1984,7 +2210,8 @@ namespace SkiView
             LInt(pipePost); LComma();
             LInt(pipeUi); LComma();
             LInt(pipeFinalBlit); LComma();
-            LInt(pipeDepthNormals);
+            LInt(pipeDepthNormals); LComma();
+            LStr(auditDisabled ? "audit_off" : "owners_vs_engine");
             framesW.WriteLine(lineBuf, 0, lp);
             if ((frameIndex & 31) == 0) framesW.Flush();
         }
@@ -2042,8 +2269,21 @@ namespace SkiView
             double texMb = Texture.currentTextureMemory / (1024.0 * 1024.0);
             double unityMb = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024.0 * 1024.0);
 
-            AuditDraws(game.cam, out int mainBatches, out int mainSetPass, out int shadowBatches, out int shadowSetPass, out int reflBatches, out int reflSetPass);
-            ReconcileSetPass(engineSetPass);
+            dumpModeIdx = benchPhase == 0 ? 0 : (1 + (int)game.mode);
+            if (dumpModeIdx < 0 || dumpModeIdx >= DUMP_MODES) dumpModeIdx = 0;
+
+            int mainBatches, mainSetPass, shadowBatches, shadowSetPass, reflBatches, reflSetPass;
+            if (auditDisabled)
+            {
+                mainBatches = -1; mainSetPass = -1; shadowBatches = -1; shadowSetPass = -1; reflBatches = -1; reflSetPass = -1;
+                ClearAuditMinusOne();
+                reconEngineSetPass = (int)engineSetPass;
+            }
+            else
+            {
+                AuditDraws(game.cam, out mainBatches, out mainSetPass, out shadowBatches, out shadowSetPass, out reflBatches, out reflSetPass);
+                ReconcileSetPass(engineSetPass);
+            }
             // Per-frame reported counts are the main-view audit. Engine totals stay in engine_* so a doubled
             // offscreen/shadow sample cannot inflate the budget columns.
             long batches = mainBatches;
@@ -2296,7 +2536,8 @@ namespace SkiView
             j.AppendFormat(ci, "  \"render_missing_frames\": {0},\n", renderMissingFrames);
             j.AppendFormat(ci, "  \"lake_to_lake_tex_growth_mb\": {0:F2},\n", texGrowthMb);
             j.Append("  \"setpass_budgets\": {\"colin\": 49, \"colin_main\": 43, \"colin_reflection\": 6, \"nora\": 8, \"holly\": 4, \"runtime\": 7, \"pipeline\": 8},\n");
-            j.Append("  \"setpass_gate\": {\"engine_max\": 76, \"owners_plus_pipeline_tolerance_pct\": 5},\n");
+            j.Append("  \"setpass_gate\": {\"engine_max\": 76, \"owners_vs_engine_tolerance_pct\": 5, \"pipeline_cap\": 8, \"recon_basis\": \"owners_vs_engine\"},\n");
+            j.Append("  \"setpass_recon_rule\": \"Unity SetPass Calls Count is shader-pass switches used to render GameObjects. Owner sum is reconciled to the engine within 5%. Pipeline blits are reported separately against cap 8 and are not added into recon_sum.\",\n");
             j.AppendFormat(ci, "  \"last_owner_sum\": {0},\n", ownerSumN);
             j.AppendFormat(ci, "  \"last_pipeline_setpass\": {0},\n", pipelineSetPass);
             j.AppendFormat(ci, "  \"last_recon_sum\": {0},\n", reconSumN);
@@ -2347,8 +2588,69 @@ namespace SkiView
                     a.maxMainSetPass, a.maxShadowSetPass, a.maxEnvSetPass, a.maxBoatSetPass, a.maxSkierSetPass, a.maxRuntimeSetPass,
                     (i + 1 < lakeAggs.Count) ? "," : "");
             }
-            j.Append("  ]\n}\n");
+            j.Append("  ],\n");
+            j.Append("  \"audit_mode_dump\": \"");
+            j.Append(prefix).Append('_').Append(sessionId).Append("_audit_modes.csv");
+            j.Append("\"\n}\n");
             File.WriteAllText(Path.Combine(outDir, $"{prefix}_{sessionId}_summary.json"), j.ToString(), Encoding.UTF8);
+            AppendAuditModeDump(true);
+        }
+
+        static bool auditDumpHeaderWritten;
+
+        static void AppendAuditModeDump(bool finalFlush)
+        {
+            if (string.IsNullOrEmpty(outDir) || auditDisabled) return;
+            var sb = new StringBuilder(4096);
+            if (!auditDumpHeaderWritten)
+            {
+                sb.Append("lake,mode,owner,pass_type,count,sample_paths\n");
+                auditDumpHeaderWritten = true;
+            }
+            string lake = cachedLakeName ?? "";
+            for (int m = 0; m < DUMP_MODES; m++)
+            {
+                for (int o = 0; o < 4; o++)
+                {
+                    for (int p = 0; p < DUMP_PASS; p++)
+                    {
+                        int slot = DumpSlot(m, o, p);
+                        int count = dumpCount[slot];
+                        if (count <= 0) continue;
+                        sb.Append(lake).Append(',').Append(DumpModeNames[m]).Append(',').Append(DumpOwnerNames[o]).Append(',');
+                        sb.Append(DumpPassNames[p]).Append(',').Append(count).Append(',');
+                        int sbx = slot * 3;
+                        bool any = false;
+                        for (int s = 0; s < 3; s++)
+                        {
+                            int id = dumpSample[sbx + s];
+                            if (id == int.MinValue) continue;
+                            string path = DumpSamplePath(id, p);
+                            if (string.IsNullOrEmpty(path)) continue;
+                            if (any) sb.Append('|');
+                            sb.Append(path.Replace(",", ";"));
+                            any = true;
+                        }
+                        sb.Append('\n');
+                    }
+                }
+            }
+            string path = Path.Combine(outDir, $"{prefix}_{sessionId}_audit_modes.csv");
+            if (finalFlush && !File.Exists(path)) File.WriteAllText(path, sb.ToString(), Encoding.UTF8);
+            else File.AppendAllText(path, sb.ToString(), Encoding.UTF8);
+            for (int m = 0; m < DUMP_MODES; m++) ResetDumpMode(m);
+        }
+
+        static string DumpSamplePath(int id, int pass)
+        {
+            if (pass == 3 || id < 0)
+            {
+                int pi = id < 0 ? (-id - 1) : id;
+                if (cachedParticlePath != null && pi >= 0 && pi < cachedParticlePath.Length) return cachedParticlePath[pi] ?? "";
+                return "";
+            }
+            if (cachedRendererPath != null && id >= 0 && id < cachedRendererPath.Length) return cachedRendererPath[id] ?? "";
+            return "";
         }
 
 #if UNITY_EDITOR
