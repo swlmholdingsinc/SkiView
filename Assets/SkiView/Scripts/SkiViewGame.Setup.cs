@@ -296,39 +296,51 @@ namespace SkiView
         public void ApplyJumpSkis()
         {
             int k = SetupJumpSki;
-            var alb = Resources.Load<Texture2D>("Skis/JumpV2/jump_" + k + "_albedo");
-            var nrm = Resources.Load<Texture2D>("Skis/JumpV2/jump_" + k + "_normal");
-            var ms = Resources.Load<Texture2D>("Skis/JumpV2/jump_" + k + "_ms");
+            bool needStyle = jumpSkiStyledK != k;
+            Texture2D alb = null, nrm = null, ms = null;
+            Material coat = null;
+            if (needStyle)
+            {
+                jumpSkiStyledK = k;
+                alb = Resources.Load<Texture2D>("Skis/JumpV2/jump_" + k + "_albedo"); PinPrewarmRef(alb);
+                nrm = Resources.Load<Texture2D>("Skis/JumpV2/jump_" + k + "_normal"); PinPrewarmRef(nrm);
+                ms = Resources.Load<Texture2D>("Skis/JumpV2/jump_" + k + "_ms"); PinPrewarmRef(ms);
+                coat = Resources.Load<Material>("Materials125/ClearCoatSki125"); PinPrewarmRef(coat);
+            }
+            string vkey = "jump_ski_" + k;
             foreach (var skiT in new[] { jumpSkiL, jumpSkiR })
             {
                 if (skiT == null) continue;
                 skiT.gameObject.SetActive(true);
+                if (!needStyle) continue;
                 foreach (var r in skiT.GetComponentsInChildren<Renderer>(true))
                 {
                     if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
                     if (SprayPart211(r)) continue;   // 210: jump skis carry their own SkiSpray on the ski root
                     string rn = r.name.ToLowerInvariant();
                     if (rn.Contains("boot") || rn.Contains("bind") || rn.Contains("strap") || rn.Contains("fin")) continue;
-                    var mats = r.materials;
-                    var coat = Resources.Load<Material>("Materials125/ClearCoatSki125");
+                    var mats = r.sharedMaterials;
+                    bool chg = false;
                     for (int i = 0; i < mats.Length; i++)
                     {
-                        var m = mats[i]; if (m == null) continue;
-                        if (coat != null && (m.shader == null || m.shader.name != "SkiView/ClearCoatSki"))
-                            m = new Material(coat) { name = m.name + "_coat" };
-                        if (alb != null) m.SetTexture("_BaseMap", alb);
-                        m.SetColor("_BaseColor", Color.white);
-                        if (nrm != null) { m.SetTexture("_BumpMap", nrm); if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1f); else m.EnableKeyword("_NORMALMAP"); }
-                        if (ms != null) {
-                            m.SetTexture("_MetallicGlossMap", ms);
-                            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.88f);
-                            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.65f);
-                            if (m.HasProperty("_ClearCoat")) m.SetFloat("_ClearCoat", 1f);
-                            m.EnableKeyword("_METALLICSPECGLOSSMAP");
-                        }
-                        mats[i] = m;
+                        var srcMat = mats[i]; if (srcMat == null) continue;
+                        var proto = (coat != null && (srcMat.shader == null || srcMat.shader.name != "SkiView/ClearCoatSki")) ? coat : SrpVariantMaterialCache.ResolveBase(srcMat);
+                        var vm = SrpVariantMaterialCache.GetOrCreate(proto, vkey, m =>
+                        {
+                            if (alb != null) m.SetTexture("_BaseMap", alb);
+                            m.SetColor("_BaseColor", Color.white);
+                            if (nrm != null) { m.SetTexture("_BumpMap", nrm); if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1f); else m.EnableKeyword("_NORMALMAP"); }
+                            if (ms != null) {
+                                m.SetTexture("_MetallicGlossMap", ms);
+                                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.88f);
+                                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.65f);
+                                if (m.HasProperty("_ClearCoat")) m.SetFloat("_ClearCoat", 1f);
+                                m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                            }
+                        });
+                        if (!ReferenceEquals(mats[i], vm)) { mats[i] = vm; chg = true; }
                     }
-                    r.materials = mats;
+                    if (chg) r.sharedMaterials = mats;
                 }
             }
             // Hide slalom ski while jumping

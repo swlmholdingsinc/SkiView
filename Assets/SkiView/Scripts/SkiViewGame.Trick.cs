@@ -276,7 +276,10 @@ namespace SkiView
         }
 
         int trickSkiStyledK = -1;
+        int jumpSkiStyledK = -1;
         bool prewarmedGear;
+        static readonly System.Collections.Generic.List<Object> prewarmPinnedRefs = new System.Collections.Generic.List<Object>(32);
+        static void PinPrewarmRef(Object o) { if (o != null && !prewarmPinnedRefs.Contains(o)) prewarmPinnedRefs.Add(o); }
 
         void PrewarmTrickAndJumpGear()
         {
@@ -293,7 +296,9 @@ namespace SkiView
             SetHair125(true); SetGear125(true);
             SetHair125(false); SetGear125(false);
             SetTrickGear(true); SetTrickGear(false);
-            SetJumpGear(true); FixRampVisualHeight(); JumpGeometry(); SetJumpGear(false);
+            if (!jumpMode) { SetJumpGear(true); FixRampVisualHeight(); JumpGeometry(); SetJumpGear(false); }
+            SkiViewW2M3Fix.Prewarm(skier);
+            if (!trickMode && !jumpMode) { ApplyTrickSki(false); if (ski != null) ski.gameObject.SetActive(true); }
             if (solidRends == null) solidRends = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
         }
 
@@ -309,7 +314,7 @@ namespace SkiView
                 { var b = ski.Find(bn); if (b != null) foreach (var r in b.GetComponentsInChildren<Renderer>(true)) r.enabled = false; }
                 if (ts == null)
                 {
-                    var pf = Resources.Load<GameObject>("Skis/TrickSki_V1");
+                    var pf = Resources.Load<GameObject>("Skis/TrickSki_V1"); PinPrewarmRef(pf);
                     if (pf != null)
                     {
                         ts = Object.Instantiate(pf, ski, false).transform;
@@ -338,10 +343,10 @@ namespace SkiView
                     if (trickSkiStyledK != k)
                     {
                         trickSkiStyledK = k;
-                        var alb = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_albedo");
-                        var nrm = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_normal");
-                        var ms = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_ms");
-                        var coat = Resources.Load<Material>("Materials125/ClearCoatSki125");
+                        var alb = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_albedo"); PinPrewarmRef(alb);
+                        var nrm = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_normal"); PinPrewarmRef(nrm);
+                        var ms = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_ms"); PinPrewarmRef(ms);
+                        var coat = Resources.Load<Material>("Materials125/ClearCoatSki125"); PinPrewarmRef(coat);
                         string vkey = "trick_ski_" + k;
                         foreach (var r in ts.GetComponentsInChildren<Renderer>(true))
                         {

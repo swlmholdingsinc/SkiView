@@ -39,7 +39,29 @@ namespace SkiView
             var go = new GameObject("SkiViewW2M3Fix"); DontDestroyOnLoad(go); go.AddComponent<SkiViewW2M3Fix>(); if (DiagLog) Debug.Log("[SkiView] w2m3fix ON (W2F 2k ski mats, crest decal scale)");
         }
         static readonly System.Collections.Generic.Dictionary<string, Material> cache = new System.Collections.Generic.Dictionary<string, Material>();
-        static Texture2D T(string n) => Resources.Load<Texture2D>("SkisW2/" + n);
+        static readonly System.Collections.Generic.List<Texture2D> pinnedTex = new System.Collections.Generic.List<Texture2D>(16);
+        static Texture2D T(string n) { var t = Resources.Load<Texture2D>("SkisW2/" + n); if (t != null && !pinnedTex.Contains(t)) pinnedTex.Add(t); return t; }
+        public static void Prewarm(Transform skierRoot)
+        {
+            if (skierRoot == null) return;
+            if (System.Environment.GetEnvironmentVariable("SKIVIEW_W2M3FIX") == "0") return;
+            var rs = skierRoot.GetComponentsInChildren<MeshRenderer>(true);
+            var mb = new System.Collections.Generic.List<Material>(8);
+            for (int ri = 0; ri < rs.Length; ri++)
+            {
+                var r = rs[ri]; if (r == null) continue;
+                mb.Clear(); r.GetSharedMaterials(mb); bool ch = false;
+                for (int i = 0; i < mb.Count; i++)
+                {
+                    var m = mb[i]; if (m == null) continue;
+                    string mn = m.name;
+                    if (!mn.Contains("M_W2_") || mn.EndsWith("_w2m3") || mn.Contains("_coat")) continue;
+                    string key = mn.Contains("Hull") ? (mn.Contains("Slalom") ? "Slalom" : mn.Contains("Jump") ? "Jump" : mn.Contains("Trick") ? "Trick" : null) : "Hardware";
+                    if (key == null) continue; mb[i] = Make(m, key); ch = true;
+                }
+                if (ch) r.SetSharedMaterials(mb);
+            }
+        }
         static Material Make(Material src, string key)
         {
             if (cache.TryGetValue(key, out var m) && m != null) return m;
