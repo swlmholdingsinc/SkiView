@@ -1121,7 +1121,7 @@ namespace SkiView
                 ownerTotalN[o] = ownerMatN[o];
             }
 
-            AuditParticles(cam, camMask, havePlanes);
+            AuditParticles(cam, camMask, havePlanes, ref mainBatches, ref mainSetPass);
 
             AuditReflection(cam, out reflBatches, out reflSetPass);
             AuditPipeline(cam);
@@ -1205,7 +1205,7 @@ namespace SkiView
             return true;
         }
 
-        static void AuditParticles(Camera cam, int camMask, bool havePlanes)
+        static void AuditParticles(Camera cam, int camMask, bool havePlanes, ref int mainBatches, ref int mainSetPass)
         {
             if (cachedParticleRenderers == null) return;
             for (int i = 0; i < cachedParticleRenderers.Length; i++)
