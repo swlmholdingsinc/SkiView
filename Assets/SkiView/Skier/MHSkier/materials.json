@@ -1,0 +1,57 @@
+{
+  "version": "5.0-polish",
+  "pipeline": "Unity URP 17+ (iPhone 16 Pro Max, SRP Batcher)",
+  "caps": "Blake v3",
+  "draw_calls_by_lod": { "LOD0": 5, "LOD1": 3, "LOD2": 2 },
+  "materials": [
+    {
+      "name": "M_MHSkier_Body",
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "_BaseMap": "Textures/T_MHSkier_Body_BaseColor_2k.png",
+        "_BumpMap": "Textures/T_MHSkier_Body_Normal_1k.png",
+        "_MetallicGlossMap": "Textures/T_MHSkier_Body_MaskMS_1k.png"
+      }
+    },
+    {
+      "name": "M_MHSkier_GearAtlas",
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "_BaseMap": "Textures/T_MHSkier_GearAtlas_BaseColor_2k.png",
+        "_BumpMap": "Textures/T_MHSkier_GearAtlas_Normal_2k.png",
+        "_MetallicGlossMap": "Textures/T_MHSkier_GearAtlas_MaskMS_1k.png"
+      }
+    },
+    {
+      "name": "M_Cole_Head",
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "_BaseMap": "Textures/T_Cole_Head_BaseColor_2k.png",
+        "_BumpMap": "Textures/T_Cole_Head_Normal_2k.png",
+        "_MetallicGlossMap": "Textures/T_Cole_Head_MaskMS_1k.png"
+      }
+    },
+    {
+      "name": "M_Cole_Eyes",
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": { "_BaseMap": "Textures/T_Cole_Eye_BaseColor_512.png" }
+    },
+    {
+      "name": "M_Cole_Hair_WetCards",
+      "shader": "Universal Render Pipeline/Lit",
+      "alpha_clipping": true,
+      "alpha_cutoff": 0.35,
+      "textures": {
+        "_BaseMap": "Textures/T_Cole_Hair_BaseColorAlpha_1k.png",
+        "_BumpMap": "Textures/T_Cole_Hair_Normal_1k.png",
+        "_MetallicGlossMap": "Textures/T_Cole_Hair_MaskMS_1k.png"
+      }
+    }
+  ],
+  "meshes": {
+    "body": "SkiView_Body_MHSkier.fbx",
+    "head": "SkiView_Head_Cole_MH.fbx",
+    "hair": "SkiView_Hair_Cole_MH.fbx",
+    "grip": "SkiView_Anim_PowerGrip_13in.fbx"
+  }
+}

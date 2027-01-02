@@ -50,7 +50,7 @@ namespace SkiView
         [System.NonSerialized] Renderer[] handleRenderers; [System.NonSerialized] Transform handleRendererOwner;
         public Transform boatTow, boatWake, boatSprayPoint;   // SkiBoat.fbx empties
         public ParticleSystem boatSpray, boatSheet; float lastBoatSprayT = -1f;   // pass 6: droplets + thin transom sheet (streaks, no puffs)
-        public SkierRig rig;
+        public SkierRig rig; public bool IsMHSkierPackage => skierBody != null && skierBody.name == "Rider_MHSkier";
         SkiSpray spray; float lastSprayT = -1f;
         // pass 4: whole-body lean from the force balance on the ski edge (one line from the edge to the shoulders)
         float headPrev = float.NaN, headRate, leanRightDeg, rollLimit = 70f, waterLift125, poseLean125;

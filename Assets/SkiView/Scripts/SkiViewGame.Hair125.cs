@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SkiView
@@ -14,7 +14,7 @@ namespace SkiView
         readonly List<Renderer> hairCards125 = new List<Renderer>();
         bool hair125Tried;
 
-        void EnsureHair125()
+        void EnsureHair125() { if (IsMHSkierPackage) { hair125Tried = true; return; } EnsureHair125_Impl(); } void EnsureHair125_Impl()
         {
             if (hair125Tried) return;
             hair125Tried = true;

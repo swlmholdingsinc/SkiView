@@ -44,7 +44,7 @@ namespace SkiView
         bool IsMhHair211(Renderer r) => mhHair211 != null && r != null && r.transform.IsChildOf(mhHair211.transform);
         bool OspreyMhActive211 => OspreyMhOn && (AthleteIdx == OSPREY_ATHLETE_IDX || AthleteIdx == 0) && !RosterHeadOn && mhHead211 != null && !jumpMode;
 
-        void EnsureOspreyMH211()
+        void EnsureOspreyMH211() { if (IsMHSkierPackage) return; EnsureOspreyMH211_Impl(); } void EnsureOspreyMH211_Impl()
         {
             if (mhTried211 || !OspreyMhOn) return;
             mhTried211 = true;
