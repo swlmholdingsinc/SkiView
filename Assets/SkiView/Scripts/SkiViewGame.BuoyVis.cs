@@ -16,10 +16,10 @@ namespace SkiView
         // Script SetColor stores these values directly. The linear decode of sRGB orange rendered as red, not tournament orange.
         // Near balls stay (1, 0.32, 0.01). Far course balls pick up a slightly hotter orange and emission so fog and water haze
         // cannot wash them to pale yellow at the far end of the course.
-        public static readonly Color BUOY_ORANGE = new Color(1f, 0.0452f, 0.003f, 1f);
-        public static readonly Color BUOY_EMIT = new Color(0.35f, 0.0158f, 0.0011f, 1f);
-        static readonly Color BUOY_ORANGE_FAR = new Color(1f, 0.0452f, 0.003f, 1f);
-        static readonly Color BUOY_EMIT_FAR = new Color(0.45f, 0.0203f, 0.0014f, 1f);
+        public static readonly Color BUOY_ORANGE = new Color(1f, 0.072f, 0.0045f, 1f);
+        public static readonly Color BUOY_EMIT = new Color(0.75f, 0.054f, 0.0034f, 1f);
+        static readonly Color BUOY_ORANGE_FAR = new Color(1f, 0.072f, 0.0045f, 1f);
+        static readonly Color BUOY_EMIT_FAR = new Color(0.90f, 0.065f, 0.0040f, 1f);
         public const float PHONE_BUOY_SCALE = 1.25f;
         const int BUOY_KEEP_N = 24;
         static readonly int ID_BuoyKeep = Shader.PropertyToID("_SVBuoyKeep");
