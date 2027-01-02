@@ -837,10 +837,21 @@ public static partial class SkiViewCapture
         int guard = 0;
         while (game.mode != SkiViewGame.Mode.Trick && guard++ < 4000) game.SimulateFor(1f / 60f);
         for (int i = 0; i < 90; i++) game.SimulateFor(1f / 60f);
+        int upright = 0;
+        while (upright++ < 180)
+        {
+            if (game.skier == null || game.rig == null || game.rig.animator == null) break;
+            Transform head = game.rig.animator.GetBoneTransform(HumanBodyBones.Head);
+            Transform hips = game.rig.animator.GetBoneTransform(HumanBodyBones.Hips);
+            if (head != null && hips != null && game.skier.position.y < 0.8f && head.position.y > hips.position.y + 0.25f) break;
+            game.SimulateFor(1f / 60f);
+        }
         Shot(cam, game, "trick_3_pass", () =>
         {
-            game.camMode = SkiViewGame.CamMode.CloseChase;
-            game.ApplyVisuals(true);
+            Vector3 mid = game.skier != null ? game.skier.position : game.SkierPos;
+            cam.fieldOfView = 46f;
+            cam.transform.position = mid - game.BoatFwd * 8f + Vector3.up * 2.4f;
+            cam.transform.LookAt(mid + Vector3.up * 0.7f);
         });
     }
 

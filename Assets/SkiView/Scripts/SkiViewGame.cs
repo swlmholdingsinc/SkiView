@@ -1356,6 +1356,20 @@ namespace SkiView
             if (float.IsNegativeInfinity(top)) return;
             if (top > -0.05f) ski.position += Vector3.down * (top + 0.08f);
             else if (top < -0.22f) ski.position += Vector3.up * (-0.10f - top);
+            // The deck can still sit on the surface after the boots are wet. Keep that deck under until the skier is rising onto the ski.
+            if (WaterDepth > 0.40f)
+            {
+                float deck = float.NegativeInfinity;
+                var deckRs = ski.GetComponentsInChildren<Renderer>();
+                for (int i = 0; i < deckRs.Length; i++)
+                {
+                    if (deckRs[i] == null || !deckRs[i].enabled || deckRs[i] is ParticleSystemRenderer) continue;
+                    string dn = deckRs[i].name;
+                    if (dn.IndexOf("Ski", System.StringComparison.OrdinalIgnoreCase) < 0 && dn.IndexOf("Deck", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    deck = Mathf.Max(deck, deckRs[i].bounds.max.y);
+                }
+                if (deck > -0.02f) ski.position += Vector3.down * (deck + 0.04f);
+            }
         }
 
         static float SkiBottomY(Transform skiT)
