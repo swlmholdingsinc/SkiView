@@ -107,10 +107,10 @@ namespace SkiView
             {
                 float wy = y0 + h[z, x] * sy;
                 int best = dist[z, x];
-                if (wy < 0.04f || wy > 4.8f || best <= 0 || best > reach) continue;
-                // Ramp from the waterline up to the lawn. The rider cameras still saw a dark lip after a partial drop.
+                if (wy < 0.04f || wy > 6.5f || best <= 0 || best > reach) continue;
+                // Ramp from the waterline up to the lawn. A dark vertical face stayed in the bank cameras after a partial drop.
                 float along = (best - 1) / (float)reach;
-                float want = Mathf.Lerp(0.02f, wy, along * along);
+                float want = Mathf.Lerp(0.02f, wy, along * along * along);
                 if (want >= wy - 0.01f) continue;
                 h[z, x] = Mathf.Clamp01((want - y0) / sy);
                 sloped++;

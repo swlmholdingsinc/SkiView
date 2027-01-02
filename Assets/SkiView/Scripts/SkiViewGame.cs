@@ -1369,6 +1369,13 @@ namespace SkiView
                 deck = Mathf.Max(deck, deckRs[i].bounds.max.y);
             }
             if (deck > -0.03f) ski.position += Vector3.down * (deck + 0.05f);
+            // Bounds can lag a frame behind the mesh. While the sit is still deep, keep the ski origin well under the film.
+            if (WaterDepth > 0.35f && ski.position.y > -0.42f)
+            {
+                Vector3 sunk = ski.position;
+                sunk.y = -0.42f - 0.18f * WaterDepth;
+                ski.position = sunk;
+            }
         }
 
         /// <summary>After the vest float rolls the root, lay the detached ski flat on the water beside him.</summary>
@@ -1386,6 +1393,10 @@ namespace SkiView
             p.y = Mathf.Min(p.y, 0.42f);
             Quaternion flat = Quaternion.LookRotation(skiFloatDir) * Quaternion.Euler(0f, 0f, 4f);
             ski.SetPositionAndRotation(p, flat);
+            // The V3 mesh can stand up along the body after the vest-float roll. Lay that mesh flat again.
+            foreach (var t in ski.GetComponentsInChildren<Transform>(true))
+                if (t != null && t.name.IndexOf("SkiV3", System.StringComparison.OrdinalIgnoreCase) >= 0 && t.name.IndexOf("LOD", System.StringComparison.OrdinalIgnoreCase) < 0)
+                    AlignSkiV3207(t);
             if (pop >= 1f) SeatSkiOnWater(ski);
         }
 

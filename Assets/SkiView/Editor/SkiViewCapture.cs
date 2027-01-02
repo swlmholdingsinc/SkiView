@@ -537,14 +537,17 @@ public static partial class SkiViewCapture
                     Vector3 v = game.JumpVel; v.y = 0f; v.Normalize(); Vector3 sv = Vector3.Cross(Vector3.up, v); if (Vector3.Dot(sv, side) > 0) sv = -sv;
                     Shot(cam, game, "jump_5b_side", () =>
                     {
-                        Vector3 at = game.skier != null ? game.skier.position + Vector3.up * 0.55f : Sk(0.5f);
-                        Vector3 c = at + sv * 9f + Vector3.up * 0.35f;
-                        if (c.y < at.y) c.y = at.y;
-                        c = ClearSolidCam(c, at);
+                        Vector3 at = game.SkierPos + Vector3.up * 0.55f;
+                        // Stand the lens over the water, opposite the ramp houses, so the side frame is the flight and not the deck.
+                        Vector3 waterSide = sv;
+                        if (Vector3.Dot(waterSide, side) > 0f) waterSide = -waterSide;
+                        Vector3 c = at + waterSide * 8f + Vector3.up * 0.25f;
+                        if (c.y < 1.6f) c.y = 1.6f;
                         cam.transform.position = c;
                         cam.transform.LookAt(at);
-                        cam.fieldOfView = Fov(c, at, 3.4f);
-                        Debug.Log($"[SkiView] jump5b cam={c.ToString("F2")} at={at.ToString("F2")} skierY={(game.skier != null ? game.skier.position.y : -9f):0.00} phase={game.jphase}");
+                        cam.fieldOfView = Fov(c, at, 4.2f);
+                        Vector3 vp = cam.WorldToViewportPoint(at);
+                        Debug.Log($"[SkiView] jump5b cam={c.ToString("F2")} at={at.ToString("F2")} skierY={game.SkierPos.y:0.00} phase={game.jphase} vp=({vp.x:0.00},{vp.y:0.00},{vp.z:0.0})");
                     });
                 }
             }

@@ -794,6 +794,15 @@ public static partial class SkiViewCapture
         Debug.Log("[SkiView] run recheck shots done");
     }
 
+    /// <summary>Short recheck after the waterline and bank fixes.</summary>
+    public static void WaterlineRecheckShots()
+    {
+        RiderShots();
+        JumpShots();
+        LakeShots("heronmarsh");
+        Debug.Log("[SkiView] waterline recheck shots done");
+    }
+
     /// <summary>Skier, trick, and home jump stills after a realism fix. Lake obliques stay on LakeShotsAll13.</summary>
     public static void FinishPassShots()
     {
