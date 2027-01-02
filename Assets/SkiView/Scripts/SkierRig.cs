@@ -218,6 +218,16 @@ namespace SkiView
             graph.Connect(cp, 0, mix, 5);
             fallBound = want;
         }
+        public void RebindAnimator(Animator newAnim)
+        {
+            if (newAnim == null || ReferenceEquals(animator, newAnim)) return;
+            if (graph.IsValid()) graph.Destroy();
+            built = false;
+            clavicle = null; handleGrip = null; correctives = null; forearmTwist = null; spine2 = null;
+            animator = newAnim;
+            Build();
+        }
+
         void Build()
         {
             // Seat kit FrontBoot / RearBoot (heel origin, +Z toes) so AnkleTarget lands on the V3 front-ankle locator.

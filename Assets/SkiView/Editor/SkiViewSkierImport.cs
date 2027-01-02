@@ -26,7 +26,8 @@ class SkiViewSkierImport : AssetPostprocessor
         mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
         // SkiView_Body_MHSkier.fbx is a body-only MetaHuman mesh (no Head bone; rig uses SkiView_Head_Cole_MH.fbx Avatar).
         // Forcing Human/CreateFromThisModel causes a Rig Error and rewrites its .meta on every compile.
-        if (assetPath.EndsWith("SkiView_Body_MHSkier.fbx")) { mi.animationType = ModelImporterAnimationType.Generic; mi.avatarSetup = ModelImporterAvatarSetup.NoAvatar; mi.importAnimation = false; return; }
+        if (assetPath.EndsWith("SkiView_Body_MHSkier.fbx") || assetPath.EndsWith("SkiView_Body_MHSkier_F.fbx")) { mi.animationType = ModelImporterAnimationType.Generic; mi.avatarSetup = ModelImporterAvatarSetup.NoAvatar; mi.importAnimation = false; return; }
+        if (assetPath.EndsWith("SkiView_Anim_PowerGrip_13in_F.fbx")) { mi.animationType = ModelImporterAnimationType.Generic; mi.avatarSetup = ModelImporterAvatarSetup.NoAvatar; mi.importAnimation = true; return; }
         if (assetPath.Contains("SV_SkierSki") || assetPath.Contains("TrickSki") || assetPath.Contains("JumpSki") || assetPath.Contains("/Ramp/")) { mi.animationType = ModelImporterAnimationType.None; mi.importAnimation = false; return; }
         mi.animationType = ModelImporterAnimationType.Human; mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         mi.importAnimation = assetPath.Contains("@");
@@ -51,8 +52,8 @@ class SkiViewSkierImport : AssetPostprocessor
         bool ski = assetPath.Contains("Ski_Skin");
         bool nrm = assetPath.Contains("Normal") || assetPath.Contains("_normal");
         ti.textureType = nrm ? TextureImporterType.NormalMap : TextureImporterType.Default;
-        ti.sRGBTexture = !nrm && !assetPath.Contains("_AO_");
-        ti.maxTextureSize = v3Body ? (assetPath.Contains("Phone") ? 2048 : 4096) : (ski ? 2048 : 1024);
+        bool linMask = assetPath.Contains("MaskMS") || assetPath.Contains("_AO_"); ti.sRGBTexture = !nrm && !linMask;
+        bool mhF = assetPath.Contains("MHSkier_F/"); ti.maxTextureSize = mhF ? (assetPath.Contains("4x2k") ? 4096 : (assetPath.Contains("2k") || assetPath.Contains("2x1k") ? 2048 : 1024)) : (v3Body ? (assetPath.Contains("Phone") ? 2048 : 4096) : (ski ? 2048 : 1024));
         ti.textureCompression = TextureImporterCompression.Compressed;
         ti.mipmapEnabled = true; ti.anisoLevel = (ski || v3Body) ? 4 : 1;
         if (assetPath.Contains("Hair") && assetPath.Contains("Diffuse")) ti.alphaIsTransparency = true;
