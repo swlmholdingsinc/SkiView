@@ -36,7 +36,7 @@ RenderSettings:
   m_DefaultReflectionResolution: 128
   m_ReflectionBounces: 1
   m_ReflectionIntensity: 1
-  m_CustomReflection: {fileID: 8900000, guid: fce82b8218c8a5371b937a514d0916ba, type: 3}
+  m_CustomReflection: {fileID: 8900000, guid: f64803fe2f855d54eb75f6f88393641f, type: 2}
   m_Sun: {fileID: 491280342}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
@@ -115529,7 +115529,7 @@ ReflectionProbe:
   m_RenderDynamicObjects: 0
   m_UseOcclusionCulling: 1
   m_Importance: 1
-  m_CustomBakedTexture: {fileID: 8900000, guid: f6190b12ba7b59da381002dffec9ee3b, type: 3}
+  m_CustomBakedTexture: {fileID: 8900000, guid: f64803fe2f855d54eb75f6f88393641f, type: 2}
 --- !u!1 &1247842607
 GameObject:
   m_ObjectHideFlags: 0
@@ -151155,7 +151155,8 @@ MonoBehaviour:
   mergeDuplicatePrototypes: 1
   enableShorelineReflections: 1
   shoreReflectMaxY: 12
-  maxReflectImpostorMaterials: 2
+  maxReflectImpostorMaterials: 3
+  maxReflectInstances: 4000
 --- !u!1 &1813467282
 GameObject:
   m_ObjectHideFlags: 0
@@ -151234,7 +151235,7 @@ MeshRenderer:
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
   m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
+  m_ReflectionProbeUsage: 0
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
   m_RayTracingAccelStructBuildFlagsOverride: 0

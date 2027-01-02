@@ -36,7 +36,7 @@ RenderSettings:
   m_DefaultReflectionResolution: 128
   m_ReflectionBounces: 1
   m_ReflectionIntensity: 1
-  m_CustomReflection: {fileID: 8900000, guid: fce82b8218c8a5371b937a514d0916ba, type: 3}
+  m_CustomReflection: {fileID: 8900000, guid: 6121f46e525c94145b658b21962fbd75, type: 2}
   m_Sun: {fileID: 491280342}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
@@ -16166,7 +16166,7 @@ GameObject:
   - component: {fileID: 145291834}
   - component: {fileID: 145291836}
   - component: {fileID: 145291835}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16377,7 +16377,7 @@ GameObject:
   - component: {fileID: 159866359}
   - component: {fileID: 159866361}
   - component: {fileID: 159866360}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16619,7 +16619,7 @@ GameObject:
   - component: {fileID: 167744574}
   - component: {fileID: 167744576}
   - component: {fileID: 167744575}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16709,7 +16709,7 @@ GameObject:
   - component: {fileID: 174278158}
   - component: {fileID: 174278160}
   - component: {fileID: 174278159}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16831,7 +16831,7 @@ GameObject:
   - component: {fileID: 179847750}
   - component: {fileID: 179847752}
   - component: {fileID: 179847751}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16952,7 +16952,7 @@ GameObject:
   - component: {fileID: 192313841}
   - component: {fileID: 192313843}
   - component: {fileID: 192313842}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_shade_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17639,7 +17639,7 @@ GameObject:
   - component: {fileID: 224013877}
   - component: {fileID: 224013879}
   - component: {fileID: 224013878}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17729,7 +17729,7 @@ GameObject:
   - component: {fileID: 228385929}
   - component: {fileID: 228385931}
   - component: {fileID: 228385930}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18179,7 +18179,7 @@ GameObject:
   - component: {fileID: 248556430}
   - component: {fileID: 248556432}
   - component: {fileID: 248556431}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18895,7 +18895,7 @@ GameObject:
   - component: {fileID: 277739008}
   - component: {fileID: 277739010}
   - component: {fileID: 277739009}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_territorial_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -24673,7 +24673,7 @@ GameObject:
   - component: {fileID: 336115124}
   - component: {fileID: 336115126}
   - component: {fileID: 336115125}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -24853,7 +24853,7 @@ GameObject:
   - component: {fileID: 342044619}
   - component: {fileID: 342044621}
   - component: {fileID: 342044620}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -24944,7 +24944,7 @@ GameObject:
   - component: {fileID: 359759386}
   - component: {fileID: 359759388}
   - component: {fileID: 359759387}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_shade_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -25239,7 +25239,7 @@ MonoBehaviour:
   sourceCamera: {fileID: 366709293}
   waterY: 0
   clipPlaneOffset: 0.05
-  farClipPlane: 240
+  farClipPlane: 200
   rtWidth: 512
   rtHeight: 256
   reflectionLodBias: 0.16
@@ -30695,7 +30695,7 @@ GameObject:
   - component: {fileID: 415274415}
   - component: {fileID: 415274417}
   - component: {fileID: 415274416}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_territorial_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -36020,7 +36020,7 @@ GameObject:
   - component: {fileID: 444421278}
   - component: {fileID: 444421280}
   - component: {fileID: 444421279}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -36629,7 +36629,7 @@ GameObject:
   - component: {fileID: 457819173}
   - component: {fileID: 457819175}
   - component: {fileID: 457819174}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_ramada_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -36720,7 +36720,7 @@ GameObject:
   - component: {fileID: 463926382}
   - component: {fileID: 463926384}
   - component: {fileID: 463926383}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -37063,7 +37063,7 @@ GameObject:
   - component: {fileID: 472417014}
   - component: {fileID: 472417016}
   - component: {fileID: 472417015}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_modern_pavilion_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -49495,7 +49495,7 @@ GameObject:
   - component: {fileID: 558919077}
   - component: {fileID: 558919079}
   - component: {fileID: 558919078}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -50160,7 +50160,7 @@ GameObject:
   - component: {fileID: 595249000}
   - component: {fileID: 595249002}
   - component: {fileID: 595249001}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_modern_pavilion_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -50252,7 +50252,7 @@ GameObject:
   - component: {fileID: 597403649}
   - component: {fileID: 597403651}
   - component: {fileID: 597403650}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_modern_1s_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -52381,7 +52381,7 @@ GameObject:
   - component: {fileID: 634789108}
   - component: {fileID: 634789110}
   - component: {fileID: 634789109}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -52871,7 +52871,7 @@ GameObject:
   - component: {fileID: 662042591}
   - component: {fileID: 662042593}
   - component: {fileID: 662042592}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -53537,7 +53537,7 @@ GameObject:
   - component: {fileID: 699831174}
   - component: {fileID: 699831176}
   - component: {fileID: 699831175}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_shade_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -54249,7 +54249,7 @@ ReflectionProbe:
   m_RenderDynamicObjects: 0
   m_UseOcclusionCulling: 1
   m_Importance: 1
-  m_CustomBakedTexture: {fileID: 8900000, guid: a0bc73712b16c527aa04da4b63fbb932, type: 3}
+  m_CustomBakedTexture: {fileID: 8900000, guid: 6121f46e525c94145b658b21962fbd75, type: 2}
 --- !u!1 &717394508
 GameObject:
   m_ObjectHideFlags: 0
@@ -54566,7 +54566,7 @@ GameObject:
   - component: {fileID: 736960438}
   - component: {fileID: 736960440}
   - component: {fileID: 736960439}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -54751,7 +54751,7 @@ GameObject:
   - component: {fileID: 743843889}
   - component: {fileID: 743843891}
   - component: {fileID: 743843890}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_shade_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -54907,7 +54907,7 @@ GameObject:
   - component: {fileID: 752555818}
   - component: {fileID: 752555820}
   - component: {fileID: 752555819}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_territorial_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -55612,7 +55612,7 @@ GameObject:
   - component: {fileID: 770299455}
   - component: {fileID: 770299457}
   - component: {fileID: 770299456}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -55734,7 +55734,7 @@ GameObject:
   - component: {fileID: 773517444}
   - component: {fileID: 773517446}
   - component: {fileID: 773517445}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -56224,7 +56224,7 @@ GameObject:
   - component: {fileID: 787410031}
   - component: {fileID: 787410033}
   - component: {fileID: 787410032}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -56314,7 +56314,7 @@ GameObject:
   - component: {fileID: 789401858}
   - component: {fileID: 789401860}
   - component: {fileID: 789401859}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -56559,7 +56559,7 @@ GameObject:
   - component: {fileID: 797020669}
   - component: {fileID: 797020671}
   - component: {fileID: 797020670}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_modern_pavilion_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -56774,7 +56774,7 @@ GameObject:
   - component: {fileID: 822474917}
   - component: {fileID: 822474919}
   - component: {fileID: 822474918}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_ramada_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -57018,7 +57018,7 @@ GameObject:
   - component: {fileID: 846804553}
   - component: {fileID: 846804555}
   - component: {fileID: 846804554}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_territorial_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -57635,7 +57635,7 @@ GameObject:
   - component: {fileID: 882101527}
   - component: {fileID: 882101529}
   - component: {fileID: 882101528}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -58060,7 +58060,7 @@ GameObject:
   - component: {fileID: 910698297}
   - component: {fileID: 910698299}
   - component: {fileID: 910698298}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -58150,7 +58150,7 @@ GameObject:
   - component: {fileID: 916613449}
   - component: {fileID: 916613451}
   - component: {fileID: 916613450}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_territorial_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -58362,7 +58362,7 @@ GameObject:
   - component: {fileID: 930034323}
   - component: {fileID: 930034325}
   - component: {fileID: 930034324}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -58765,7 +58765,7 @@ GameObject:
   - component: {fileID: 946242199}
   - component: {fileID: 946242201}
   - component: {fileID: 946242200}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -58891,7 +58891,7 @@ MeshRenderer:
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
   m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
+  m_ReflectionProbeUsage: 0
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
   m_RayTracingAccelStructBuildFlagsOverride: 0
@@ -58945,7 +58945,7 @@ GameObject:
   - component: {fileID: 959234468}
   - component: {fileID: 959234470}
   - component: {fileID: 959234469}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -64328,7 +64328,7 @@ GameObject:
   - component: {fileID: 1009440668}
   - component: {fileID: 1009440670}
   - component: {fileID: 1009440669}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -74844,7 +74844,7 @@ GameObject:
   - component: {fileID: 1042578125}
   - component: {fileID: 1042578127}
   - component: {fileID: 1042578126}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -75056,7 +75056,7 @@ GameObject:
   - component: {fileID: 1055331707}
   - component: {fileID: 1055331709}
   - component: {fileID: 1055331708}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -75447,7 +75447,7 @@ GameObject:
   - component: {fileID: 1080260052}
   - component: {fileID: 1080260054}
   - component: {fileID: 1080260053}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -85360,7 +85360,7 @@ GameObject:
   - component: {fileID: 1092896100}
   - component: {fileID: 1092896102}
   - component: {fileID: 1092896101}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -85644,7 +85644,7 @@ GameObject:
   - component: {fileID: 1110820608}
   - component: {fileID: 1110820610}
   - component: {fileID: 1110820609}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -85825,7 +85825,7 @@ GameObject:
   - component: {fileID: 1115740416}
   - component: {fileID: 1115740418}
   - component: {fileID: 1115740417}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -86109,7 +86109,7 @@ GameObject:
   - component: {fileID: 1128775782}
   - component: {fileID: 1128775784}
   - component: {fileID: 1128775783}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_pueblo_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -86429,7 +86429,7 @@ GameObject:
   - component: {fileID: 1140625258}
   - component: {fileID: 1140625260}
   - component: {fileID: 1140625259}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -86735,7 +86735,7 @@ GameObject:
   - component: {fileID: 1147563221}
   - component: {fileID: 1147563223}
   - component: {fileID: 1147563222}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -92258,7 +92258,7 @@ GameObject:
   - component: {fileID: 1192802992}
   - component: {fileID: 1192802994}
   - component: {fileID: 1192802993}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -92348,7 +92348,7 @@ GameObject:
   - component: {fileID: 1197689257}
   - component: {fileID: 1197689259}
   - component: {fileID: 1197689258}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -98323,7 +98323,7 @@ GameObject:
   - component: {fileID: 1287565590}
   - component: {fileID: 1287565592}
   - component: {fileID: 1287565591}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -103250,7 +103250,7 @@ GameObject:
   - component: {fileID: 1305394627}
   - component: {fileID: 1305394629}
   - component: {fileID: 1305394628}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_modern_pavilion_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -104139,7 +104139,7 @@ GameObject:
   - component: {fileID: 1368038084}
   - component: {fileID: 1368038086}
   - component: {fileID: 1368038085}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -104510,7 +104510,7 @@ GameObject:
   - component: {fileID: 1373655574}
   - component: {fileID: 1373655576}
   - component: {fileID: 1373655575}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -104785,7 +104785,7 @@ GameObject:
   - component: {fileID: 1389978181}
   - component: {fileID: 1389978183}
   - component: {fileID: 1389978182}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -104876,7 +104876,7 @@ GameObject:
   - component: {fileID: 1398539617}
   - component: {fileID: 1398539619}
   - component: {fileID: 1398539618}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -112616,7 +112616,7 @@ GameObject:
   - component: {fileID: 1496257961}
   - component: {fileID: 1496257963}
   - component: {fileID: 1496257962}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_modern_pavilion_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -117793,7 +117793,7 @@ GameObject:
   - component: {fileID: 1524636547}
   - component: {fileID: 1524636549}
   - component: {fileID: 1524636548}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -117946,7 +117946,7 @@ GameObject:
   - component: {fileID: 1537197011}
   - component: {fileID: 1537197013}
   - component: {fileID: 1537197012}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -118660,7 +118660,7 @@ GameObject:
   - component: {fileID: 1583847653}
   - component: {fileID: 1583847655}
   - component: {fileID: 1583847654}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_ramada_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -118781,7 +118781,7 @@ GameObject:
   - component: {fileID: 1597873035}
   - component: {fileID: 1597873037}
   - component: {fileID: 1597873036}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -118871,7 +118871,7 @@ GameObject:
   - component: {fileID: 1606408936}
   - component: {fileID: 1606408938}
   - component: {fileID: 1606408937}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -123865,7 +123865,7 @@ GameObject:
   - component: {fileID: 1647218726}
   - component: {fileID: 1647218728}
   - component: {fileID: 1647218727}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -124078,7 +124078,7 @@ GameObject:
   - component: {fileID: 1689809477}
   - component: {fileID: 1689809479}
   - component: {fileID: 1689809478}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_ramada_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -129158,7 +129158,7 @@ GameObject:
   - component: {fileID: 1716954543}
   - component: {fileID: 1716954545}
   - component: {fileID: 1716954544}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -129248,7 +129248,7 @@ GameObject:
   - component: {fileID: 1717824259}
   - component: {fileID: 1717824261}
   - component: {fileID: 1717824260}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_shade_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -138101,7 +138101,7 @@ GameObject:
   - component: {fileID: 1788099855}
   - component: {fileID: 1788099857}
   - component: {fileID: 1788099856}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_ramada_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -138596,7 +138596,7 @@ GameObject:
   - component: {fileID: 1809055948}
   - component: {fileID: 1809055950}
   - component: {fileID: 1809055949}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_shade_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -148964,7 +148964,7 @@ GameObject:
   - component: {fileID: 1872427683}
   - component: {fileID: 1872427685}
   - component: {fileID: 1872427684}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -149144,7 +149144,7 @@ GameObject:
   - component: {fileID: 1885447126}
   - component: {fileID: 1885447128}
   - component: {fileID: 1885447127}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -149235,7 +149235,7 @@ GameObject:
   - component: {fileID: 1889931840}
   - component: {fileID: 1889931842}
   - component: {fileID: 1889931841}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_territorial_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -149382,7 +149382,7 @@ GameObject:
   - component: {fileID: 1898272446}
   - component: {fileID: 1898272448}
   - component: {fileID: 1898272447}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_territorial_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -150190,7 +150190,7 @@ GameObject:
   - component: {fileID: 1940511603}
   - component: {fileID: 1940511605}
   - component: {fileID: 1940511604}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_pueblo_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -150343,7 +150343,7 @@ GameObject:
   - component: {fileID: 1947649743}
   - component: {fileID: 1947649745}
   - component: {fileID: 1947649744}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_modern_1s_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -151310,7 +151310,7 @@ GameObject:
   - component: {fileID: 2000304253}
   - component: {fileID: 2000304255}
   - component: {fileID: 2000304254}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -151998,7 +151998,8 @@ MonoBehaviour:
   mergeDuplicatePrototypes: 1
   enableShorelineReflections: 1
   shoreReflectMaxY: 12
-  maxReflectImpostorMaterials: 3
+  maxReflectImpostorMaterials: 2
+  maxReflectInstances: 4000
 --- !u!1 &2031228568
 GameObject:
   m_ObjectHideFlags: 0
@@ -152073,7 +152074,7 @@ GameObject:
   - component: {fileID: 2036195358}
   - component: {fileID: 2036195360}
   - component: {fileID: 2036195359}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -152316,7 +152317,7 @@ GameObject:
   - component: {fileID: 2050148002}
   - component: {fileID: 2050148004}
   - component: {fileID: 2050148003}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_ramada_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -152406,7 +152407,7 @@ GameObject:
   - component: {fileID: 2052234279}
   - component: {fileID: 2052234281}
   - component: {fileID: 2052234280}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -152721,7 +152722,7 @@ GameObject:
   - component: {fileID: 2067156488}
   - component: {fileID: 2067156490}
   - component: {fileID: 2067156489}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -152811,7 +152812,7 @@ GameObject:
   - component: {fileID: 2084492891}
   - component: {fileID: 2084492893}
   - component: {fileID: 2084492892}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_float_dock_LOD1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -153116,7 +153117,7 @@ GameObject:
   - component: {fileID: 2102748965}
   - component: {fileID: 2102748967}
   - component: {fileID: 2102748966}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: desert_modern_1s_LOD2
   m_TagString: Untagged
   m_Icon: {fileID: 0}

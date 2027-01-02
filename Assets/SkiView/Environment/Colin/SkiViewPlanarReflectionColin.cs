@@ -73,6 +73,39 @@ namespace SkiView
 
         // Read-only telemetry
         public RenderTexture ReflectionRT => _rt;
+        public Camera ReflectionCamera => _reflCam;
+
+        public void PrepareReflectionCameraOnly(Camera src)
+        {
+            InitializeOnce();
+            if (_probeFallbackLocked) return;
+            if (src == null) src = _sourceCam;
+            if (src == null) return;
+            EnsureRT();
+            EnsureReflectionCamera();
+            if (_rt == null || _reflCam == null) return;
+            _reflCam.fieldOfView = src.fieldOfView;
+            _reflCam.aspect = src.aspect;
+            _reflCam.nearClipPlane = src.nearClipPlane;
+            _reflCam.farClipPlane = Mathf.Min(src.farClipPlane, farClipPlane);
+            _reflCam.orthographic = src.orthographic;
+            _reflCam.orthographicSize = src.orthographicSize;
+            _reflCam.cullingMask = _cullingMask;
+            _reflCam.targetTexture = _rt;
+            _reflCam.ResetProjectionMatrix();
+            float d = -waterY - clipPlaneOffset;
+            _clipPlaneWS.x = 0f; _clipPlaneWS.y = 1f; _clipPlaneWS.z = 0f; _clipPlaneWS.w = d;
+            CalculateReflectionMatrix(ref _reflMat, _clipPlaneWS);
+            _reflCam.transform.position = _reflMat.MultiplyPoint(src.transform.position);
+            _reflCam.transform.rotation = src.transform.rotation;
+            _worldToCam = src.worldToCameraMatrix * _reflMat;
+            _reflCam.worldToCameraMatrix = _worldToCam;
+            _clipPlaneCS = CameraSpacePlane(_worldToCam, waterY, clipPlaneOffset);
+            _projMat = _reflCam.CalculateObliqueMatrix(_clipPlaneCS);
+            _reflCam.projectionMatrix = _projMat;
+            if (_instancedTrees == null) _instancedTrees = UnityEngine.Object.FindFirstObjectByType<SkiViewInstancedTreesColin>();
+            if (_instancedTrees != null && _instancedTrees.enableShorelineReflections) _instancedTrees.SubmitForReflectionCamera(_reflCam, src, waterY, _reflectShoreLayer, farClipPlane);
+        }
         public int RTWidth => _rt != null ? _rt.width : Mathf.Clamp(rtWidth, 64, MAX_RT_WIDTH);
         public int RTHeight => _rt != null ? _rt.height : Mathf.Clamp(rtHeight, 64, MAX_RT_HEIGHT);
         public float RTMemoryMB => (RTWidth * RTHeight * 6.0f) / (1024f * 1024f); // 4 B ARGB32 + 2 B Depth16
@@ -319,7 +352,8 @@ namespace SkiView
 
             // Oblique near clip plane at water surface
             _clipPlaneCS = CameraSpacePlane(_worldToCam, waterY, clipPlaneOffset);
-            _projMat = src.CalculateObliqueMatrix(_clipPlaneCS);
+            _reflCam.ResetProjectionMatrix();
+            _projMat = _reflCam.CalculateObliqueMatrix(_clipPlaneCS);
             _reflCam.projectionMatrix = _projMat;
 
             // Save global LOD & Terrain state (value types, zero GC)
@@ -353,7 +387,7 @@ namespace SkiView
                 }
 
                 if (_instancedTrees == null) _instancedTrees = UnityEngine.Object.FindFirstObjectByType<SkiViewInstancedTreesColin>();
-                if (_instancedTrees != null && _instancedTrees.enableShorelineReflections) _instancedTrees.SubmitForReflectionCamera(_reflCam, _reflectShoreLayer, farClipPlane);
+                if (_instancedTrees != null && _instancedTrees.enableShorelineReflections) _instancedTrees.SubmitForReflectionCamera(_reflCam, src, waterY, _reflectShoreLayer, farClipPlane);
                 _reflCam.Render();
             }
             finally

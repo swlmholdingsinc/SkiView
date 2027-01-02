@@ -33,7 +33,7 @@ Material:
     - _HazeScaleY: 180
     - _Light: 1
     m_Colors:
-    - _BaseColor: {r: 0.36, g: 0.42, b: 0.32, a: 1}
+    - _BaseColor: {r: 0.86, g: 0.84, b: 0.79, a: 1}
     - _HazeColor: {r: 0.8, g: 0.86, b: 0.92, a: 1}
     - _SunDir: {r: 0.9001163, g: 0.3713678, b: 0.22776422, a: 0}
   m_BuildTextureStacks: []

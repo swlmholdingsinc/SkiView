@@ -15,15 +15,15 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.74, g: 0.83, b: 0.92, a: 1}
+  m_FogColor: {r: 0.82, g: 0.88, b: 0.94, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.0005
+  m_FogDensity: 0.00035
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.62, g: 0.7, b: 0.84, a: 1}
   m_AmbientEquatorColor: {r: 0.6, g: 0.66, b: 0.74, a: 1}
   m_AmbientGroundColor: {r: 0.36, g: 0.38, b: 0.28, a: 1}
-  m_AmbientIntensity: 1
+  m_AmbientIntensity: 1.18
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
   m_SkyboxMaterial: {fileID: 2100000, guid: 8f48c230f2be7b2fd99cb7f3dc8a7660, type: 2}
@@ -35,8 +35,8 @@ RenderSettings:
   m_DefaultReflectionMode: 1
   m_DefaultReflectionResolution: 128
   m_ReflectionBounces: 1
-  m_ReflectionIntensity: 1
-  m_CustomReflection: {fileID: 8900000, guid: 311131c396f24dd59ba4272d8fa3bc41, type: 3}
+  m_ReflectionIntensity: 1.4
+  m_CustomReflection: {fileID: 8900000, guid: fce82b8218c8a5371b937a514d0916ba, type: 3}
   m_Sun: {fileID: 491280342}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
@@ -23315,7 +23315,7 @@ ReflectionProbe:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 295553497}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Type: 0
   m_Mode: 2
@@ -24279,7 +24279,7 @@ ReflectionProbe:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 363613578}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Type: 0
   m_Mode: 2
@@ -36731,7 +36731,7 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 1
-  m_Color: {r: 1, g: 0.955, b: 0.89, a: 1}
+  m_Color: {r: 1, g: 0.94, b: 0.84, a: 1}
   m_Intensity: 1.45
   m_Range: 10
   m_SpotAngle: 30
@@ -76928,7 +76928,7 @@ ReflectionProbe:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1055041334}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Type: 0
   m_Mode: 2
@@ -148867,7 +148867,7 @@ Terrain:
   m_TreeMaximumFullLODCount: 50000
   m_DetailObjectDistance: 95
   m_DetailObjectDensity: 1
-  m_HeightmapPixelError: 10
+  m_HeightmapPixelError: 8
   m_SplatMapDistance: 290
   m_HeightmapMinimumLODSimplification: 0
   m_HeightmapMaximumLOD: 0

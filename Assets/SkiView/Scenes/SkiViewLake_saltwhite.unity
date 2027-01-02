@@ -15,15 +15,15 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.8, g: 0.86, b: 0.92, a: 1}
+  m_FogColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.0004
+  m_FogDensity: 0.00032
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.52, g: 0.62, b: 0.8, a: 1}
   m_AmbientEquatorColor: {r: 0.62, g: 0.64, b: 0.62, a: 1}
   m_AmbientGroundColor: {r: 0.4, g: 0.38, b: 0.3, a: 1}
-  m_AmbientIntensity: 1
+  m_AmbientIntensity: 1.22
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
   m_SkyboxMaterial: {fileID: 2100000, guid: 082c1c5492cd9c81198edb1a11e5ca93, type: 2}
@@ -35,7 +35,7 @@ RenderSettings:
   m_DefaultReflectionMode: 1
   m_DefaultReflectionResolution: 128
   m_ReflectionBounces: 1
-  m_ReflectionIntensity: 1
+  m_ReflectionIntensity: 1.4
   m_CustomReflection: {fileID: 8900000, guid: fce82b8218c8a5371b937a514d0916ba, type: 3}
   m_Sun: {fileID: 491280342}
   m_UseRadianceAmbientProbe: 0
@@ -29710,7 +29710,7 @@ ReflectionProbe:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 373206046}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Type: 0
   m_Mode: 2
@@ -41703,7 +41703,7 @@ ReflectionProbe:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 480563423}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Type: 0
   m_Mode: 2
@@ -41997,8 +41997,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 1
-  m_Color: {r: 1, g: 0.94, b: 0.84, a: 1}
-  m_Intensity: 1.35
+  m_Color: {r: 1, g: 0.98, b: 0.95, a: 1}
+  m_Intensity: 1.45
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -73355,7 +73355,7 @@ TerrainCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_TerrainData: {fileID: 15600000, guid: 53a1f6c180b7e49588316658b9f71f80, type: 2}
+  m_TerrainData: {fileID: 15600000, guid: 3cf8c4312eca04748afb6a03641d7e1d, type: 2}
   m_EnableTreeColliders: 1
 --- !u!218 &1002001700
 Terrain:
@@ -73366,7 +73366,7 @@ Terrain:
   m_GameObject: {fileID: 1002001697}
   m_Enabled: 1
   serializedVersion: 6
-  m_TerrainData: {fileID: 15600000, guid: 53a1f6c180b7e49588316658b9f71f80, type: 2}
+  m_TerrainData: {fileID: 15600000, guid: 3cf8c4312eca04748afb6a03641d7e1d, type: 2}
   m_TreeDistance: 0
   m_TreeBillboardDistance: 180
   m_TreeCrossFadeLength: 0
@@ -173232,7 +173232,7 @@ ReflectionProbe:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1980478899}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Type: 0
   m_Mode: 2

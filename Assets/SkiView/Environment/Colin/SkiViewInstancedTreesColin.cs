@@ -457,40 +457,66 @@ public class SkiViewInstancedTreesColin : MonoBehaviour
         lastSubmittedFrame = Time.frameCount;
     }
 
+    public int maxReflectInstances = 4000;
+    public int LastReflTris { get; private set; }
+    public int LastReflDraws { get; private set; }
+    public int LastReflSetPass { get; private set; }
+
     public void SubmitForReflectionCamera(Camera reflCam, int reflectLayer, float maxDist)
     {
+        SubmitForReflectionCamera(reflCam, Camera.main, 0f, reflectLayer, maxDist);
+    }
+
+    public void SubmitForReflectionCamera(Camera reflCam, Camera srcCam, float waterY, int reflectLayer, float maxDist)
+    {
+        LastReflTris = 0; LastReflDraws = 0; LastReflSetPass = 0;
         if (!built || !enableShorelineReflections || reflCells == null || reflCells.Length == 0 || reflCam == null) return;
-        GeometryUtility.CalculateFrustumPlanes(reflCam, reflFrustumPlanes);
-        Vector3 camPos = reflCam.transform.position;
-        float maxDistSq = maxDist * maxDist;
+        Camera frustumCam = srcCam != null ? srcCam : reflCam;
+        GeometryUtility.CalculateFrustumPlanes(frustumCam, reflFrustumPlanes);
+        Vector3 camPos = frustumCam.transform.position;
+        float padSq = (maxDist + cellSize) * (maxDist + cellSize);
 
         for (int p = 0; p < protos.Length; p++) reflCounts[p] = 0;
+        int totalSubmitted = 0;
+        int rTris = 0, rDraws = 0, rMats = 0;
+        int cap = maxReflectInstances > 0 ? maxReflectInstances : 4000;
 
         for (int c = 0; c < reflCells.Length; c++)
         {
+            if (totalSubmitted >= cap) break;
             var cell = reflCells[c];
             if (cell.entries.Count == 0) continue;
-            Vector3 diff = cell.center - camPos;
-            if (diff.sqrMagnitude > maxDistSq + cellSize * cellSize) continue;
-            if (!GeometryUtility.TestPlanesAABB(reflFrustumPlanes, cell.bounds)) continue;
+            float dx = cell.center.x - camPos.x;
+            float dz = cell.center.z - camPos.z;
+            if (dx * dx + dz * dz > padSq) continue;
+
+            Bounds b = cell.bounds;
+            Vector3 mc = b.center;
+            mc.y = 2f * waterY - mc.y;
+            Bounds mirrored = new Bounds(mc, b.size);
+            if (!GeometryUtility.TestPlanesAABB(reflFrustumPlanes, mirrored)) continue;
 
             for (int e = 0; e < cell.entries.Count; e++)
             {
+                if (totalSubmitted >= cap) break;
                 var entry = cell.entries[e];
                 int p = entry.protoIndex;
                 var src = entry.matrices;
                 int idx = 0;
-                while (idx < src.Length)
+                while (idx < src.Length && totalSubmitted < cap)
                 {
                     int cur = reflCounts[p];
-                    int take = Math.Min(1023 - cur, src.Length - idx);
+                    int remCap = cap - totalSubmitted;
+                    int take = Math.Min(Math.Min(1023 - cur, src.Length - idx), remCap);
                     Array.Copy(src, idx, reflBufs[p], cur, take);
                     reflCounts[p] = cur + take;
                     idx += take;
+                    totalSubmitted += take;
                     if (reflCounts[p] >= 1023)
                     {
                         var sd = protos[p].lodFar[0];
                         Graphics.DrawMeshInstanced(sd.mesh, sd.subMeshIndex, sd.material, reflBufs[p], reflCounts[p], null, ShadowCastingMode.Off, false, reflectLayer, reflCam, LightProbeUsage.Off);
+                        rDraws++; rTris += (int)(sd.mesh.GetIndexCount(sd.subMeshIndex) / 3) * reflCounts[p];
                         reflCounts[p] = 0;
                     }
                 }
@@ -503,11 +529,14 @@ public class SkiViewInstancedTreesColin : MonoBehaviour
             {
                 var sd = protos[p].lodFar[0];
                 Graphics.DrawMeshInstanced(sd.mesh, sd.subMeshIndex, sd.material, reflBufs[p], reflCounts[p], null, ShadowCastingMode.Off, false, reflectLayer, reflCam, LightProbeUsage.Off);
+                rDraws++; rMats++; rTris += (int)(sd.mesh.GetIndexCount(sd.subMeshIndex) / 3) * reflCounts[p];
                 reflCounts[p] = 0;
             }
         }
+        LastReflTris = rTris;
+        LastReflDraws = rDraws;
+        LastReflSetPass = Math.Min(rMats, maxReflectImpostorMaterials);
     }
-
     void LateUpdate()
     {
         if (lastSubmittedFrame == Time.frameCount) return;

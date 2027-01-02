@@ -585,7 +585,7 @@ Shader "SkiView/Water"
                 // Run 12: Heron Marsh (amber-tannin: deep colour red-dominant, blue very low) gets stronger sky reflection at mid/steep view angles
                 float heronGate = step(_DeepColor.g * 1.2, _DeepColor.r) * step(_DeepColor.b * 1.5, _DeepColor.g);
                 float midView = smoothstep(0.06, 0.30, saturate(V.y));
-                reflW = saturate(reflW + heronGate * 0.20 * midView * (1.0 - 0.5 * reflW));
+                reflW = saturate(reflW + heronGate * 0.0);
                 // Run 12: Cedar Bend (deep teal-green, green above blue) - lift sky/cloud reflection at low and chase grazing angles
                 float cedarGate = step(_DeepColor.r * 3.0, _DeepColor.g) * step(_DeepColor.r * 2.0, _DeepColor.b) * step(_DeepColor.b, _DeepColor.g) * step(_DeepColor.r, _DeepColor.b);
                 reflW = saturate(reflW + cedarGate * 0.0);
