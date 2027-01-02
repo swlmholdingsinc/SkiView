@@ -11,8 +11,15 @@ namespace SkiView
     ///   - mist:    fine sunlit mist hanging off the upper edge of the spray wall
     /// Preserves exact serialized field layout for 10-lake baked scene compatibility while upgrading live particle modules on first Drive().
     /// </summary>
+    [DefaultExecutionOrder(32100)]   // after Drive / cut / boat / camera writers; last spray clamp before render
     public class SkiSpray : MonoBehaviour
     {
+        /// <summary>Hard mobile caps. Baked lake scenes still serialize sheetCap125=2400 / wallCap125=2000 and
+        /// m_MaxParticleSize=2; ApplyQualityCaps125 used to write those highs back after the earlier Min() clamp.</summary>
+        public const int SkierSprayParticleCap = 950;
+        public const int SceneSprayParticleCap = 1900;
+        public const int SpraySystemCap = 10;
+        public const float SpraySizeCap = 0.475f;
         public ParticleSystem sheet, rooster, foam, legs;
         public ParticleSystem mist;
         public float turnBoost = 1f;
@@ -47,15 +54,15 @@ namespace SkiView
         public float wallEdgeFloor125 = 0.75f;      // amplitude at a flat ski (edge01 <= 0.5); 1 at edge01 >= 1. Never 0: every ball throws a wall
         public float wallSpeedRefMS125 = 15.20f;    // 34 mph; height scales with (boat speed / ref)^2, clamped 0.8..1.3 (ballistic, derived)
         public float wallRate125 = 16000f;          // droplet curtain: dense enough to read as a wall of water off the rail
-        public int wallCap125 = 260;              // core alive cap, High. Mobile Spray scale still cuts the count.
+        public int wallCap125 = 240;              // core alive cap, High. Final clamp ignores baked 2000 and holds skier total <= 950.
         public float wallEdgeRate125 = 7200f;       // edge droplets, same launch as the core
-        public int wallEdgeCap125 = 90;
+        public int wallEdgeCap125 = 80;
         public float wallOutM125 = 0.80f;           // outward drift of the wall top at its apex (m), off the outside edge, away from the turn
         public float sheetMaxH125 = 1.70f;          // cut/pull sheet apex cap (m); the tall wall is the turn wall only
         /// <summary>TURNWALL-B: floor on the preset count scale for the wall (SkiViewQuality.Spray is 0.4 / 0.7 / 1). Guards presence if a
         /// lower preset is ever added. Count only.</summary>
         public const float WallMinCountScale125b = 0.25f;
-        public int sheetCap125 = 2400, roosterCap125 = 2400, mistCap125 = 1800, legsCap125 = 550, foamCap125 = 900;   // High; x Spray on Med/Low
+        public int sheetCap125 = 220, roosterCap125 = 140, mistCap125 = 70, legsCap125 = 50, foamCap125 = 150;   // High wall-on budget; final clamp ignores baked 2400/1400
         /// <summary>COLIN-TW1: set by SkiViewGame each frame (slalom Pass only). Gates the sheetMaxH125 apex cap so jump/trick/ramp sprays keep their look.</summary>
         [System.NonSerialized] public bool passLook125;
         [System.NonSerialized] public ParticleSystem wall125;
@@ -108,11 +115,11 @@ namespace SkiView
         {
             var s = ski.gameObject.AddComponent<SkiSpray>();
             var shM = sheetMat != null ? sheetMat : drop;
-            s.sheet   = MakeSystem("SpraySheet", ski, shM,   300, 0.85f, 1.02f, new Vector2(0.14f, 0.30f), 0.58f, 2.10f, streak: true);
-            s.rooster = MakeSystem("Rooster",    ski, shM,   160, 0.72f, 1.00f, new Vector2(0.09f, 0.18f), 0.42f, 1.85f, streak: true);
-            s.foam    = MakeFlatSystem("FoamTrail", ski, foamMat != null ? foamMat : shM, 900, 2.4f, new Vector2(0.10f, 0.18f), 0.16f, 1.6f);
-            s.legs    = MakeSystem("BootSpray",  ski, drop,   45, 0.45f, 1.05f, new Vector2(0.04f, 0.09f), 0.32f, 1.35f, streak: true);
-            if (mistMat != null) s.mist = MakeSystem("SprayMist", ski, mistMat, 1400, 1.25f, 0.16f, new Vector2(0.18f, 0.42f), 0.14f, 2.6f, streak: false);
+            s.sheet   = MakeSystem("SpraySheet", ski, shM,   320, 0.85f, 1.02f, new Vector2(0.14f, 0.30f), 0.58f, 2.10f, streak: true);
+            s.rooster = MakeSystem("Rooster",    ski, shM,   180, 0.72f, 1.00f, new Vector2(0.09f, 0.18f), 0.42f, 1.85f, streak: true);
+            s.foam    = MakeFlatSystem("FoamTrail", ski, foamMat != null ? foamMat : shM, 220, 2.4f, new Vector2(0.10f, 0.18f), 0.16f, 1.6f);
+            s.legs    = MakeSystem("BootSpray",  ski, drop,  110, 0.45f, 1.05f, new Vector2(0.04f, 0.09f), 0.32f, 1.35f, streak: true);
+            if (mistMat != null) s.mist = MakeSystem("SprayMist", ski, mistMat, 120, 1.25f, 0.16f, new Vector2(0.18f, 0.42f), 0.14f, 2.6f, streak: false);
             s.EnsureProSprayTuning();
             return s;
         }
@@ -128,10 +135,10 @@ namespace SkiView
             m.simulationSpace = ParticleSystemSimulationSpace.World;
             m.playOnAwake = true;
             m.loop = true;
-            m.maxParticles = max;
+            m.maxParticles = Mathf.Min(max, SceneSprayParticleCap);
             m.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.65f, life * 1.12f);
             m.startSpeed = 0f;
-            m.startSize = new ParticleSystem.MinMaxCurve(size.x, size.y);
+            m.startSize = new ParticleSystem.MinMaxCurve(Mathf.Min(size.x, SpraySizeCap), Mathf.Min(size.y, SpraySizeCap));
             m.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             m.startColor = new Color(0.97f, 0.99f, 1f, alpha);
             m.gravityModifier = gravity;
@@ -169,6 +176,7 @@ namespace SkiView
                 r.lengthScale = 1.88f;
             }
             else r.renderMode = ParticleSystemRenderMode.Billboard;
+            r.maxParticleSize = SpraySizeCap;   // Unity default is 0.5; baked lake scenes serialize 2
             return ps;
         }
 
@@ -210,7 +218,7 @@ namespace SkiView
             if (sheet != null)
             {
                 var sm = sheet.main;
-                sm.maxParticles = Mathf.Min(sm.maxParticles, 300);
+                sm.maxParticles = Mathf.Min(sm.maxParticles, 320);
                 sm.startLifetime = new ParticleSystem.MinMaxCurve(0.68f, 1.06f);
                 sm.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.30f);   // separate droplets, large enough to read at chase distance
                 sm.startColor = new Color(0.97f, 0.99f, 1f, 0.62f);
@@ -234,7 +242,7 @@ namespace SkiView
                     sr.renderMode = ParticleSystemRenderMode.Stretch;
                     sr.velocityScale = 0.075f;
                     sr.lengthScale = 2.15f;
-                    sr.maxParticleSize = 0.32f;
+                    sr.maxParticleSize = Mathf.Min(0.32f, SpraySizeCap);
                     var dropTex = WallCoreTex125();
                     if (dropTex != null && sr.sharedMaterial != null && sr.sharedMaterial.HasProperty("_BaseMap"))
                     {
@@ -247,7 +255,7 @@ namespace SkiView
             if (rooster != null)
             {
                 var rm = rooster.main;
-                rm.maxParticles = Mathf.Min(rm.maxParticles, 160);
+                rm.maxParticles = Mathf.Min(rm.maxParticles, 180);
                 rm.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.90f);
                 rm.startSize = new ParticleSystem.MinMaxCurve(0.09f, 0.18f);
                 rm.startColor = new Color(0.97f, 0.99f, 1f, 0.38f);
@@ -262,13 +270,13 @@ namespace SkiView
                     rr.renderMode = ParticleSystemRenderMode.Stretch;
                     rr.velocityScale = 0.075f;
                     rr.lengthScale = 2.10f;
-                    rr.maxParticleSize = 0.26f;
+                    rr.maxParticleSize = Mathf.Min(0.26f, SpraySizeCap);
                 }
             }
             if (mist != null)
             {
                 var mm = mist.main;
-                mm.maxParticles = Mathf.Min(mm.maxParticles, 45);
+                mm.maxParticles = Mathf.Min(mm.maxParticles, 120);
                 mm.startLifetime = new ParticleSystem.MinMaxCurve(0.85f, 1.38f);
                 mm.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);   // haze between droplets, not cotton puffs
                 mm.startColor = new Color(0.97f, 0.99f, 1f, 0.10f);
@@ -284,7 +292,7 @@ namespace SkiView
                 msol.enabled = true;
                 msol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.8f, 1f, 1.8f));
                 var mr = mist.GetComponent<ParticleSystemRenderer>();
-                if (mr != null) mr.maxParticleSize = 0.08f;
+                if (mr != null) mr.maxParticleSize = Mathf.Min(0.08f, SpraySizeCap);
             }
         }
 
@@ -498,6 +506,7 @@ namespace SkiView
             else   // COLIN-J9: jump/trick/ramp/end-of-course cut sheet had no ceiling (up to 26 m/s); keep it under SprayMaxHJ9
                 sm.startSpeed = CapSpeedJ9(4.9f + 6.4f * sClamp, 7.6f + 9.6f * sClamp, ApexSpeedCapJ9(sm.gravityModifier.constant, sheetDir.y, 6f, pSheet.y, SprayMaxHJ9));
             ApplyQualityCaps125();
+            ApplyInstanceBudget125();
             var ssh = sheet.shape;
             ssh.shapeType = ParticleSystemShapeType.Box;
             ssh.scale = sheetFix ? new Vector3(1.18f, 0.04f, 0.05f) : new Vector3(0.05f, 0.04f, 1.18f);
@@ -571,17 +580,40 @@ namespace SkiView
                     if (mist != null) mist.Simulate(sub, false, false, false);
                 }
             }
+            ApplyFinalSprayClamp();
         }
 
         // #125 TURNWALL: alive caps scale with the preset (SkiViewQuality.Spray 0.4 / 0.7 / 1). The old code scaled rates only, so Low kept
-        // the High caps. Totals: High 10,410 (sheet 2400 + wall core 2000 + wall edge 760; was 10,050 with a single 2400 wall), Med 7,287, Low 4,164.
+        // the High caps. High skier total is held at SkierSprayParticleCap (950). Baked scenes serialize sheetCap125=2400 / wallCap125=2000;
+        // those serialized highs are ignored here so they cannot raise the runtime cap.
         void ApplyQualityCaps125()
         {
-            if (wall125 == null) return;   // COLIN-TW1: only the wall-owning (slalom) instance is re-capped; jump/ramp sprays keep their legacy caps
-            float q = SkiViewQuality.Spray; if (Mathf.Approximately(q, capQ)) return; capQ = q;
-            void Cap(ParticleSystem ps, int n) { if (ps == null) return; var m = ps.main; m.maxParticles = Mathf.Max(16, Mathf.RoundToInt(n * q)); }
-            // TURNWALL-B: caps are particle COUNT only (never height or timing); DriveTurnWall125 fits the wall emission under its cap so the cap never clips the wall
-            Cap(sheet, sheetCap125); Cap(rooster, roosterCap125); Cap(mist, mistCap125); Cap(legs, legsCap125); Cap(foam, foamCap125); Cap(wall125, wallCap125); Cap(wallEdge125, wallEdgeCap125);
+            ApplyInstanceBudget125();
+        }
+
+        void ApplyInstanceBudget125()
+        {
+            float q = Mathf.Clamp01(SkiViewQuality.Spray);
+            bool wallOn = wall125 != null && WallW125 > 0.001f;
+            int CapN(int n) { return Mathf.Max(1, Mathf.RoundToInt(n * q)); }
+            void Cap(ParticleSystem ps, int n)
+            {
+                if (ps == null) return;
+                var m = ps.main;
+                int want = CapN(n);
+                if (m.maxParticles != want) m.maxParticles = want;
+            }
+            if (wallOn)
+            {
+                Cap(sheet, 220); Cap(rooster, 140); Cap(mist, 70); Cap(legs, 50); Cap(foam, 150);
+                Cap(wall125, 240); Cap(wallEdge125, 80);
+            }
+            else
+            {
+                Cap(sheet, 320); Cap(rooster, 180); Cap(mist, 120); Cap(legs, 110); Cap(foam, 220);
+                Cap(wall125, 1); Cap(wallEdge125, 1);
+            }
+            capQ = q;
         }
 
         // COLIN-WC206: dense curtain texture for the wall CORE instance only. Lives in Resources so a player build includes it
@@ -674,7 +706,7 @@ namespace SkiView
             r.renderMode = ParticleSystemRenderMode.Stretch;
             r.velocityScale = 0.068f;
             r.lengthScale = 2.05f;
-            r.maxParticleSize = 0.34f;
+            r.maxParticleSize = Mathf.Min(0.34f, SpraySizeCap);
             if (mat != null)
             {
                 // wall-only instance: do not write the shared Spray_sheet mat or spray_sheet.png.
@@ -700,7 +732,7 @@ namespace SkiView
             re.renderMode = ParticleSystemRenderMode.Stretch; re.velocityScale = 0.055f; re.lengthScale = 1.75f; re.maxParticleSize = 0.22f;
             re.velocityScale = 0f;
             re.lengthScale = 1f;
-            re.maxParticleSize = 0.030f;
+            re.maxParticleSize = Mathf.Min(0.030f, SpraySizeCap);
             {
                 var noise = wallEdge125.noise;
                 noise.enabled = true;
@@ -709,6 +741,7 @@ namespace SkiView
                 noise.octaveCount = 2;
             }
             capQ = -1f;
+            clampCacheUntilFrame = -1;
             SprayTexGuard.Audit("wall125-ensure");   // ART-1 audit (-spraytexaudit only)
             if (!wall125.isPlaying) wall125.Play();   // COLIN-TW1: runtime-created system; do not rely on playOnAwake after AddComponent
             if (!wallEdge125.isPlaying) wallEdge125.Play();
@@ -723,7 +756,36 @@ namespace SkiView
             occN125 = occOn125 ? SprayOcclusion125.BodyAnchors(feet, head, handle, occAnchors125) : 0;
         }
 
-        void LateUpdate() { ApplyOcclusion125(); if (HeightProbeJ9) ProbeHeightJ9(); }   // COLIN-OCC210: after this frame's particle update, before rendering
+        void OnEnable()
+        {
+            // Create() AddComponent runs OnEnable before sheet/rooster are assigned; baked scenes already have refs.
+            if (sheet == null) return;
+            EnsureProSprayTuning();
+            ApplyInstanceBudget125();
+            ClampOwnSizes125();
+            clampCacheUntilFrame = -1;
+        }
+
+        void ClampOwnSizes125()
+        {
+            void One(ParticleSystem ps)
+            {
+                if (ps == null) return;
+                ClampStartSize(ps);
+                var r = ps.GetComponent<ParticleSystemRenderer>();
+                if (r != null && r.maxParticleSize > SpraySizeCap) r.maxParticleSize = SpraySizeCap;
+            }
+            One(sheet); One(rooster); One(foam); One(legs); One(mist); One(wall125); One(wallEdge125);
+        }
+
+        void LateUpdate()
+        {
+            ApplyOcclusion125();
+            if (HeightProbeJ9) ProbeHeightJ9();
+            if (Application.isPlaying && clampLateFrame == Time.frameCount) return;
+            clampLateFrame = Time.frameCount;
+            ApplyFinalSprayClamp();   // after Drive / cut / boat / camera writers and this frame's particle sim
+        }
 
         // COLIN-J9 verification probe, OFF unless the player is started with -sprayHeightLog. Logs one line per frame per SkiSpray:
         // max particle centre height above the water (y = 0) over all its systems, the system holding it, and the count above 4 m.
@@ -771,6 +833,7 @@ namespace SkiView
             if (wall125 == null) return;
             ApplySunLook125();
             ApplyQualityCaps125();
+            ApplyInstanceBudget125();
             if (!active || float.IsNaN(ballTau))
             {
                 var emOff = wall125.emission; emOff.rateOverTime = 0f;
@@ -783,6 +846,8 @@ namespace SkiView
                     wall125.Simulate(dt, false, false, false);
                     if (wallEdge125 != null) wallEdge125.Simulate(dt, false, false, false);
                 }
+                ApplyInstanceBudget125();
+                ApplyFinalSprayClamp();
                 return;
             }
             // seconds since the ball: before it, -ballTau (prediction); after it, real elapsed time from the frame ballTau crossed 0
@@ -853,6 +918,283 @@ namespace SkiView
             DriveOne(wall125, wallRate125);
             DriveOne(wallEdge125, wallEdgeRate125);
             if (mist != null && w > 0f) { var me = mist.emission; me.rateOverTime = me.rateOverTime.constant + 4200f * w * amp * q125b; }
+            ApplyInstanceBudget125();
+            ApplyFinalSprayClamp();
+        }
+
+        // ---- final runtime clamp: runs after every writer of maxParticles / emission / size ----
+        const byte KindOther = 0, KindSkier = 1, KindWake = 2;
+        static ParticleSystem[] clampPs;
+        static ParticleSystemRenderer[] clampR;
+        static byte[] clampKind;
+        static int[] clampPri;
+        static int[] clampOtherMax;
+        static int clampN;
+        static int clampCacheUntilFrame = -1;
+        static int clampLateFrame = -1;
+        static ParticleSystem.Particle[] clampBuf;
+
+        static bool NameHas(string nm, string token) => nm != null && nm.IndexOf(token, System.StringComparison.Ordinal) >= 0;
+
+        static bool IsWakeName(string nm) =>
+            NameHas(nm, "Boat") || NameHas(nm, "Wake") || NameHas(nm, "Prop");
+
+        static bool IsSkierSprayName(string nm)
+        {
+            if (nm == null) return false;
+            if (NameHas(nm, "TurnWall")) return true;
+            if (NameHas(nm, "Spray_Sheet") || nm == "SpraySheet") return true;
+            if (NameHas(nm, "Spray_Rooster") || nm == "Rooster") return true;
+            if (NameHas(nm, "Spray_Legs") || nm == "BootSpray") return true;
+            if (NameHas(nm, "Spray_TailFoam") || nm == "FoamTrail") return true;
+            if (NameHas(nm, "Spray_Mist") || nm == "SprayMist") return true;
+            return false;
+        }
+
+        static int SprayPriority(string nm)
+        {
+            if (nm == null) return 0;
+            if (NameHas(nm, "Crash_Sheet")) return 98;
+            if (NameHas(nm, "TurnWall125") && !NameHas(nm, "Edge")) return 96;
+            if (NameHas(nm, "Spray_Sheet") || nm == "SpraySheet") return 94;
+            if (NameHas(nm, "Crash_Droplets")) return 90;
+            if (NameHas(nm, "TurnWallEdge")) return 88;
+            if (NameHas(nm, "Spray_Rooster") || nm == "Rooster") return 86;
+            if (NameHas(nm, "Spray_TailFoam") || nm == "FoamTrail") return 82;
+            if (NameHas(nm, "Spray_Mist") || nm == "SprayMist") return 78;
+            if (NameHas(nm, "Boat_Transom")) return 74;
+            if (NameHas(nm, "Boat_Prop")) return 70;
+            if (NameHas(nm, "Spray_Legs") || nm == "BootSpray") return 66;
+            if (NameHas(nm, "WaterLookWave1Cut_Spray")) return 62;
+            if (NameHas(nm, "DWS_PlowSpray")) return 58;
+            if (NameHas(nm, "Ramp_WaterFilm")) return 54;
+            if (NameHas(nm, "WaterLookWave1Cut_Foam")) return 50;
+            if (NameHas(nm, "Crash_Mist")) return 46;
+            if (NameHas(nm, "Ramp_WaterlineFoam")) return 30;
+            if (NameHas(nm, "Ramp_FootSplash")) return 26;
+            if (NameHas(nm, "Ramp_EdgeDrips")) return 22;
+            if (NameHas(nm, "TransitionMist")) return 18;
+            return 10;
+        }
+
+        static int OtherSprayMax(string nm)
+        {
+            if (NameHas(nm, "Crash_Sheet")) return 200;
+            if (NameHas(nm, "Crash_Mist")) return 90;
+            if (NameHas(nm, "Crash_Droplets")) return 220;
+            if (NameHas(nm, "DWS_PlowSpray")) return 160;
+            if (NameHas(nm, "Ramp_WaterFilm")) return 180;
+            if (NameHas(nm, "Ramp_EdgeDrips")) return 80;
+            if (NameHas(nm, "Ramp_FootSplash")) return 80;
+            if (NameHas(nm, "Ramp_WaterlineFoam")) return 120;
+            if (NameHas(nm, "WaterLookWave1Cut_Spray")) return 160;
+            if (NameHas(nm, "WaterLookWave1Cut_Foam")) return 120;
+            return 80;
+        }
+
+        static void ClampStartSize(ParticleSystem ps)
+        {
+            var m = ps.main;
+            var ss = m.startSize;
+            if (ss.mode == ParticleSystemCurveMode.Constant)
+            {
+                if (ss.constant > SpraySizeCap) { ss.constant = SpraySizeCap; m.startSize = ss; }
+            }
+            else if (ss.mode == ParticleSystemCurveMode.TwoConstants)
+            {
+                float lo = ss.constantMin, hi = ss.constantMax;
+                if (lo > SpraySizeCap || hi > SpraySizeCap)
+                {
+                    ss.constantMin = Mathf.Min(lo, SpraySizeCap);
+                    ss.constantMax = Mathf.Min(hi, SpraySizeCap);
+                    m.startSize = ss;
+                }
+            }
+            else if (ss.curveMultiplier > SpraySizeCap)
+            {
+                ss.curveMultiplier = SpraySizeCap;
+                m.startSize = ss;
+            }
+        }
+
+        static void CullParticles(ParticleSystem ps, int keep)
+        {
+            int c = ps.particleCount;
+            if (c <= keep) return;
+            if (keep <= 0) { ps.Clear(false); return; }
+            if (clampBuf == null || clampBuf.Length < c) clampBuf = new ParticleSystem.Particle[Mathf.Max(c, 1024)];
+            int got = ps.GetParticles(clampBuf, c);
+            if (got > keep) ps.SetParticles(clampBuf, keep);
+        }
+
+        static void RefreshClampCache()
+        {
+            int frame = Time.frameCount;
+            if (clampPs != null && frame < clampCacheUntilFrame) return;
+            var found = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            int n = found != null ? found.Length : 0;
+            if (clampPs == null || clampPs.Length < n)
+            {
+                clampPs = new ParticleSystem[Mathf.Max(n, 32)];
+                clampR = new ParticleSystemRenderer[clampPs.Length];
+                clampKind = new byte[clampPs.Length];
+                clampPri = new int[clampPs.Length];
+                clampOtherMax = new int[clampPs.Length];
+            }
+            clampN = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var ps = found[i];
+                if (ps == null) continue;
+                string nm = ps.name;
+                byte kind = IsWakeName(nm) ? KindWake : (IsSkierSprayName(nm) ? KindSkier : KindOther);
+                clampPs[clampN] = ps;
+                clampR[clampN] = ps.GetComponent<ParticleSystemRenderer>();
+                clampKind[clampN] = kind;
+                clampPri[clampN] = SprayPriority(nm);
+                clampOtherMax[clampN] = kind == KindOther ? OtherSprayMax(nm) : 320;
+                clampN++;
+            }
+            clampCacheUntilFrame = frame + 20;
+        }
+
+        static int CountAlive(byte kind, bool matchKind)
+        {
+            int n = 0;
+            for (int i = 0; i < clampN; i++)
+            {
+                var ps = clampPs[i];
+                if (ps == null || !ps.gameObject.activeInHierarchy) continue;
+                if (matchKind && clampKind[i] != kind) continue;
+                if (!matchKind && clampKind[i] == KindWake) continue;   // scene spray = PerfLog particles_spray (everything except Boat/Wake/Prop)
+                n += ps.particleCount;
+            }
+            return n;
+        }
+
+        static void ScaleAlive(byte kind, bool matchKind, int cap, bool skipSkier)
+        {
+            int alive = 0;
+            for (int i = 0; i < clampN; i++)
+            {
+                var ps = clampPs[i];
+                if (ps == null || !ps.gameObject.activeInHierarchy) continue;
+                if (skipSkier && clampKind[i] == KindSkier) continue;
+                if (matchKind && clampKind[i] != kind) continue;
+                if (!matchKind && clampKind[i] == KindWake) continue;
+                alive += ps.particleCount;
+            }
+            if (alive <= cap) return;
+            for (int i = 0; i < clampN; i++)
+            {
+                var ps = clampPs[i];
+                if (ps == null || !ps.gameObject.activeInHierarchy) continue;
+                if (skipSkier && clampKind[i] == KindSkier) continue;
+                if (matchKind && clampKind[i] != kind) continue;
+                if (!matchKind && clampKind[i] == KindWake) continue;
+                int c = ps.particleCount;
+                if (c <= 0) continue;
+                int keep = cap <= 0 ? 0 : (int)((long)c * cap / alive);
+                CullParticles(ps, keep);
+            }
+            // rounding residue: trim lowest-priority systems first
+            int guard = 0;
+            while (guard++ < 12)
+            {
+                int now = 0;
+                int worst = -1, worstPri = int.MaxValue, worstCount = 0;
+                for (int i = 0; i < clampN; i++)
+                {
+                    var ps = clampPs[i];
+                    if (ps == null || !ps.gameObject.activeInHierarchy) continue;
+                    if (skipSkier && clampKind[i] == KindSkier) continue;
+                    if (matchKind && clampKind[i] != kind) continue;
+                    if (!matchKind && clampKind[i] == KindWake) continue;
+                    int c = ps.particleCount;
+                    now += c;
+                    if (c > 0 && (clampPri[i] < worstPri || (clampPri[i] == worstPri && c > worstCount)))
+                    { worst = i; worstPri = clampPri[i]; worstCount = c; }
+                }
+                if (now <= cap || worst < 0) break;
+                int extra = now - cap;
+                CullParticles(clampPs[worst], Mathf.Max(0, clampPs[worst].particleCount - extra));
+            }
+        }
+
+        static void EnforceSystemCap()
+        {
+            int guard = 0;
+            while (guard++ < 32)
+            {
+                int active = 0, worst = -1, worstPri = int.MaxValue;
+                for (int i = 0; i < clampN; i++)
+                {
+                    var ps = clampPs[i];
+                    if (ps == null || !ps.gameObject.activeInHierarchy) continue;
+                    if (ps.particleCount <= 0) continue;
+                    active++;
+                    if (clampPri[i] < worstPri) { worst = i; worstPri = clampPri[i]; }
+                }
+                if (active <= SpraySystemCap || worst < 0) break;
+                clampPs[worst].Clear(false);
+            }
+        }
+
+        static void ApplyFinalSprayClamp()
+        {
+            RefreshClampCache();
+
+            int skierMaxSum = 0;
+            for (int i = 0; i < clampN; i++)
+            {
+                var ps = clampPs[i];
+                if (ps == null) continue;
+                ClampStartSize(ps);
+                var r = clampR[i];
+                if (r != null && r.maxParticleSize > SpraySizeCap) r.maxParticleSize = SpraySizeCap;
+
+                var m = ps.main;
+                if (clampKind[i] == KindSkier)
+                {
+                    int cap = m.maxParticles;
+                    if (cap > SkierSprayParticleCap) cap = SkierSprayParticleCap;
+                    if (m.maxParticles != cap) m.maxParticles = cap;
+                    skierMaxSum += cap;
+                }
+                else if (clampKind[i] == KindOther)
+                {
+                    int cap = Mathf.Min(m.maxParticles, clampOtherMax[i]);
+                    if (m.maxParticles != cap) m.maxParticles = cap;
+                }
+                else
+                {
+                    int cap = Mathf.Min(m.maxParticles, 320);
+                    if (m.maxParticles != cap) m.maxParticles = cap;
+                }
+            }
+
+            if (skierMaxSum > SkierSprayParticleCap)
+            {
+                for (int i = 0; i < clampN; i++)
+                {
+                    if (clampKind[i] != KindSkier) continue;
+                    var ps = clampPs[i];
+                    if (ps == null) continue;
+                    var m = ps.main;
+                    int scaled = Mathf.Max(4, (int)((long)m.maxParticles * SkierSprayParticleCap / skierMaxSum));
+                    m.maxParticles = scaled;
+                }
+            }
+
+            ScaleAlive(KindSkier, true, SkierSprayParticleCap, false);
+            int skierAlive = CountAlive(KindSkier, true);
+            int sceneCapLeft = SceneSprayParticleCap;
+            ScaleAlive(KindOther, true, Mathf.Max(0, sceneCapLeft - skierAlive), false);
+            int sceneAlive = CountAlive(KindOther, false);
+            if (sceneAlive > SceneSprayParticleCap)
+                ScaleAlive(KindOther, false, SceneSprayParticleCap, false);
+
+            EnforceSystemCap();
         }
     }
 }
