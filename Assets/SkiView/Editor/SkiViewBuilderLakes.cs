@@ -1257,7 +1257,8 @@ public static partial class SkiViewBuilder
         var siding = EnvTex("woodsiding_color.jpg", false, 1024, false, 512); var sidingN = EnvTex("woodsiding_normal.png", true, 512, false, 256);
         var shingle = EnvTex("shingle_color.jpg", false, 1024, false, 512); var shingleN = EnvTex("shingle_normal.png", true, 512, false, 256);
         var rib = EnvTex("metalrib_color.png", false, 512, false, 256); var ribN = EnvTex("metalrib_normal.png", true, 512, false, 256);
-        var glass = LakeFlat("WindowGlass", new Color(0.05f, 0.06f, 0.065f), 0.92f);
+        var glass = LakeIs("cedarbend") ? AssetDatabase.LoadAssetAtPath<Material>("Assets/SkiView/Materials/GlassWarm.mat") : null;
+        if (glass == null) glass = LakeFlat("WindowGlass", new Color(0.05f, 0.06f, 0.065f), 0.92f);
         var trim = LakeFlat("TrimWhite", new Color(0.93f, 0.93f, 0.91f), 0.35f);
         var concrete = LakeMat("Foundation", EnvTex("shore_color.jpg", false, 1024, false, 512), null, new Color(0.62f, 0.62f, 0.60f), 0.1f, new Vector2(0.5f, 0.5f));
         if (dockMat == null) DockMaterials();
