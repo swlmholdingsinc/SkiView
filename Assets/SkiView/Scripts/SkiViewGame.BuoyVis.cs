@@ -68,7 +68,7 @@ namespace SkiView
             if (gateO != null) PaintTournamentOrange(gateO);
             Debug.Log($"[SkiView] buoy orange base={orange.GetColor("_BaseColor")} emit={(orange.HasProperty("_EmissionColor") ? orange.GetColor("_EmissionColor") : Color.black)} smooth={(orange.HasProperty("_Smoothness") ? orange.GetFloat("_Smoothness") : -1f)}");
             if (guideM == null) guideM = turnO; if (preM == null) preM = turnO;
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere); var sphere = tmp.GetComponent<MeshFilter>().sharedMesh; if (Application.isPlaying) Destroy(tmp); else DestroyImmediate(tmp);
+            var sphere = LoadBuoyMesh80();
             var balls = new List<Transform>(course.GetComponentsInChildren<Transform>(true));
             buoyVis = new List<Vis>();
             foreach (Transform t in balls)
@@ -224,6 +224,24 @@ namespace SkiView
             for (int i = n; i < BUOY_KEEP_N; i++) buoyKeep[i] = Vector4.zero;
             Shader.SetGlobalFloat(ID_BuoyKeepN, n);
             Shader.SetGlobalVectorArray(ID_BuoyKeep, buoyKeep);
+        }
+
+        static Mesh _buoyMesh80;
+        static Mesh LoadBuoyMesh80()
+        {
+            if (_buoyMesh80 != null) return _buoyMesh80;
+            _buoyMesh80 = Resources.Load<Mesh>("Buoy/SM_Buoy_80");
+#if UNITY_EDITOR
+            if (_buoyMesh80 == null)
+                _buoyMesh80 = UnityEditor.AssetDatabase.LoadAssetAtPath<Mesh>("Assets/SkiView/Meshes/SM_Buoy_80.fbx");
+#endif
+            if (_buoyMesh80 == null)
+            {
+                var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                _buoyMesh80 = tmp.GetComponent<MeshFilter>().sharedMesh;
+                if (Application.isPlaying) Destroy(tmp); else DestroyImmediate(tmp);
+            }
+            return _buoyMesh80;
         }
     }
 }
