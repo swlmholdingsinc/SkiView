@@ -802,6 +802,7 @@ namespace SkiView
             if (Application.isPlaying && clampLateFrame == Time.frameCount) return;
             clampLateFrame = Time.frameCount;
             ApplyFinalSprayClamp();   // after Drive / cut / boat / camera writers and this frame's particle sim
+            CullIdleSprayRenderers(); // disable zero-particle transparent renderers (0 B/frame)
         }
 
         // COLIN-J9 verification probe, OFF unless the player is started with -sprayHeightLog. Logs one line per frame per SkiSpray:
@@ -957,6 +958,7 @@ namespace SkiView
         static int clampLateFrame = -1;
         static ParticleSystem.Particle[] clampBuf;
         static List<ParticleSystem> sprayRegistry;
+        static List<ParticleSystemRenderer> sprayRendRegistry;
         static bool clampDirty = true;
         static bool registryWarmed;
         static int registryScene = int.MinValue;
@@ -964,6 +966,7 @@ namespace SkiView
         static void EnsureSprayRegistryList()
         {
             if (sprayRegistry == null) sprayRegistry = new List<ParticleSystem>(256);
+            if (sprayRendRegistry == null) sprayRendRegistry = new List<ParticleSystemRenderer>(256);
         }
 
         /// <summary>Runtime particle systems call this when they are created. Capacity is reserved up front so a steady frame does not grow the list.</summary>
@@ -973,6 +976,7 @@ namespace SkiView
             EnsureSprayRegistryList();
             for (int i = 0; i < sprayRegistry.Count; i++) if (sprayRegistry[i] == ps) return;
             sprayRegistry.Add(ps);
+            sprayRendRegistry.Add(ps.GetComponent<ParticleSystemRenderer>());
             clampDirty = true;
         }
 
@@ -984,11 +988,25 @@ namespace SkiView
             registryWarmed = true;
             registryScene = scene;
             sprayRegistry.Clear();
+            sprayRendRegistry.Clear();
             clampDirty = true;
             // One scan at level load. Steady frames read the registry and do not call FindObjectsByType.
             var found = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             int n = found != null ? found.Length : 0;
             for (int i = 0; i < n; i++) RegisterSpraySystem(found[i]);
+        }
+
+        static void CullIdleSprayRenderers()
+        {
+            if (sprayRegistry == null || sprayRendRegistry == null) return;
+            int n = Mathf.Min(sprayRegistry.Count, sprayRendRegistry.Count);
+            for (int i = 0; i < n; i++)
+            {
+                var ps = sprayRegistry[i]; var psr = sprayRendRegistry[i];
+                if (ps == null || psr == null) continue;
+                bool want = ps.particleCount > 0;
+                if (psr.enabled != want) psr.enabled = want;
+            }
         }
 
         static bool NameHas(string nm, string token) => nm != null && nm.IndexOf(token, System.StringComparison.OrdinalIgnoreCase) >= 0;
@@ -1120,10 +1138,12 @@ namespace SkiView
             {
                 var ps = sprayRegistry[i];
                 if (ps == null) continue;
-                sprayRegistry[w++] = ps;
+                if (sprayRendRegistry != null && i < sprayRendRegistry.Count) sprayRendRegistry[w] = sprayRendRegistry[i];
+            sprayRegistry[w++] = ps;
             }
             if (w == sprayRegistry.Count) return;
             sprayRegistry.RemoveRange(w, sprayRegistry.Count - w);
+            if (sprayRendRegistry != null && sprayRendRegistry.Count > w) sprayRendRegistry.RemoveRange(w, sprayRendRegistry.Count - w);
             clampDirty = true;
         }
 
