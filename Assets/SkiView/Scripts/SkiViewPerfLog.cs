@@ -79,6 +79,11 @@ namespace SkiView
             public double steadyTexMbSum;
             public double steadyTexMbLast;
             public bool jumpEngaged;
+            public bool integrityDone;
+            public int errorShaderActive, errorShaderInactive, nullMaterialActive, nullMaterialInactive;
+            public readonly string[] errorShaderSamples = new string[5];
+            public readonly string[] nullMaterialSamples = new string[5];
+            public int errorShaderSampleN, nullMaterialSampleN;
         }
 
         static bool initialized;
@@ -177,6 +182,7 @@ namespace SkiView
         static int cachedShadowCastersFallback;
         static ParticleSystem[] cachedParticles;
         static ParticleSystemRenderer[] cachedParticleRenderers;
+        static int[] cachedParticleKey;
         static bool[] cachedParticleIsBoat;
         static int counterRefreshCountdown;
         static Renderer[] cachedRenderers;
@@ -211,6 +217,9 @@ namespace SkiView
         static readonly int[] treeShadowScratch = new int[256];
         static readonly List<Material> matList = new List<Material>(16);
         static readonly List<Renderer> treeRendList = new List<Renderer>(32);
+        static readonly List<Renderer> integrityRendList = new List<Renderer>(1024);
+        static readonly char[] integrityPathBuf = new char[256];
+        static bool materialIntegrityGatePass = true;
         static readonly int[] ownerMatN = new int[4];
         static readonly int[] ownerBatchN = new int[4];
         static readonly int[] ownerShadowMatN = new int[4];
@@ -977,6 +986,17 @@ namespace SkiView
                 cachedParticleRenderers[i] = ps.GetComponent<ParticleSystemRenderer>();
                 cachedParticleIsBoat[i] = cachedParticleRenderers[i] != null && OwnerOf(cachedParticleRenderers[i], game) == OWNER_BOAT;
             }
+            if (cachedParticleKey == null || cachedParticleKey.Length < pss.Length)
+                cachedParticleKey = new int[pss.Length];
+            for (int i = 0; i < pss.Length; i++)
+            {
+                cachedParticleKey[i] = 0;
+                var pr = cachedParticleRenderers[i];
+                if (pr == null) continue;
+                matList.Clear();
+                pr.GetSharedMaterials(matList);
+                if (matList.Count > 0) cachedParticleKey[i] = PassKeyOf(matList[0]);
+            }
             counterRefreshCountdown = 60;
         }
 
@@ -1013,6 +1033,7 @@ namespace SkiView
             for (int i = 0; i < cachedRendererN; i++)
             {
                 var r = cachedRenderers[i];
+                if (r is ParticleSystemRenderer) continue;
                 if (!RendererIsDrawing(i, r)) continue;
                 if (((1 << r.gameObject.layer) & camMask) == 0) continue;
                 Bounds bb = r.bounds;
@@ -1072,7 +1093,12 @@ namespace SkiView
                 int start = cachedRendererKeyStart[i];
                 int cnt = cachedRendererKeyCount[i];
                 for (int k = 0; k < cnt; k++)
-                    VoteKey(gShadowKey, gShadowVote, ref gShadowN, cachedShadowKeys[start + k], owner);
+                {
+                    int skey = cachedShadowKeys[start + k];
+                    if (skey == 0) continue;
+                    for (int c = 0; c < cascades; c++)
+                        VoteKey(gShadowKey, gShadowVote, ref gShadowN, skey ^ ((c + 1) * 0x9E3779B), owner);
+                }
             }
 
             if (cachedInstTrees != null && cachedInstTrees.enabled)
@@ -1080,16 +1106,22 @@ namespace SkiView
                 ownerShadowBatchN[OWNER_ENV] += cachedTreeShadowBatches * cascades;
                 shadowBatches += cachedTreeShadowBatches * cascades;
                 for (int s = 0; s < cachedTreeShadowSetPass; s++)
-                    VoteKey(gShadowKey, gShadowVote, ref gShadowN, treeShadowScratch[s], OWNER_ENV);
+                {
+                    int skey = treeShadowScratch[s];
+                    if (skey == 0) continue;
+                    for (int c = 0; c < cascades; c++)
+                        VoteKey(gShadowKey, gShadowVote, ref gShadowN, skey ^ ((c + 1) * 0x9E3779B), OWNER_ENV);
+                }
             }
 
             AssignVotes(gShadowVote, gShadowN, ownerShadowMatN);
             for (int o = 0; o < 4; o++)
             {
-                ownerShadowMatN[o] *= cascades;
                 shadowSetPass += ownerShadowMatN[o];
                 ownerTotalN[o] = ownerMatN[o];
             }
+
+            AuditParticles(cam, camMask, havePlanes);
 
             AuditReflection(cam, out reflBatches, out reflSetPass);
             AuditPipeline(cam);
@@ -1114,7 +1146,7 @@ namespace SkiView
             colinReflSetPass = 0;
             gReflN = 0;
             if (cachedReflCam == null) return;
-            if (cachedReflCam.targetTexture == null && !cachedReflCam.enabled) return;
+            if (!ReflectionRenderedThisFrame()) return;
             GeometryUtility.CalculateFrustumPlanes(cachedReflCam, frustumPlanes);
             for (int i = 0; i < cachedRendererN; i++)
             {
@@ -1146,26 +1178,89 @@ namespace SkiView
             return rec.LastValue > 0 || rec.Count > 0;
         }
 
+        static bool ReflectionRenderedThisFrame()
+        {
+            if (cachedReflCam == null || cachedReflCam.targetTexture == null) return false;
+            if (recCameraRender.Valid && recCameraRender.Count >= 2) return true;
+            if (recUrpRender.Valid && recUrpRender.Count >= 2) return true;
+            if (cachedInstTrees != null && cachedInstTrees.LastReflDraws > 0 && cachedReflCam.targetTexture != null)
+                return recCameraRender.Valid ? recCameraRender.Count >= 2 : true;
+            return false;
+        }
+
+        static bool ParticleDrew(ParticleSystemRenderer pr, Camera cam, int camMask, bool havePlanes)
+        {
+            if (pr == null || !pr.enabled || !pr.gameObject.activeInHierarchy || pr.forceRenderingOff) return false;
+            int idx = -1;
+            if (cachedParticleRenderers != null)
+            {
+                for (int i = 0; i < cachedParticleRenderers.Length; i++)
+                    if (cachedParticleRenderers[i] == pr) { idx = i; break; }
+            }
+            if (idx < 0 || cachedParticles == null || cachedParticles[idx] == null || cachedParticles[idx].particleCount <= 0) return false;
+            if (((1 << pr.gameObject.layer) & camMask) == 0) return false;
+            Bounds bb = pr.bounds;
+            if (!BoundsFinite(bb)) { LogBadBoundsOnce(pr); return false; }
+            if (havePlanes && !GeometryUtility.TestPlanesAABB(frustumPlanes, bb)) return false;
+            return true;
+        }
+
+        static void AuditParticles(Camera cam, int camMask, bool havePlanes)
+        {
+            if (cachedParticleRenderers == null) return;
+            for (int i = 0; i < cachedParticleRenderers.Length; i++)
+            {
+                var pr = cachedParticleRenderers[i];
+                if (!ParticleDrew(pr, cam, camMask, havePlanes)) continue;
+                int owner = OWNER_RUNTIME;
+                ownerBatchN[owner]++;
+                mainBatches++;
+                int key = (cachedParticleKey != null && i < cachedParticleKey.Length) ? cachedParticleKey[i] : 0;
+                VoteKey(gMainKey, gMainVote, ref gMainN, key, owner);
+            }
+            AssignVotes(gMainVote, gMainN, ownerMatN);
+            mainSetPass = 0;
+            for (int o = 0; o < 4; o++)
+            {
+                mainSetPass += ownerMatN[o];
+                ownerTotalN[o] = ownerMatN[o];
+            }
+        }
+
+        static int MeasurePipe(ProfilerRecorder rec, bool settingOn)
+        {
+            if (rec.Valid) return MarkerRan(rec) ? 1 : 0;
+            return settingOn ? 1 : 0;
+        }
+
         static void AuditPipeline(Camera cam)
         {
             pipeCopyDepth = 0; pipeCopyColor = 0; pipeSkybox = 0; pipePost = 0; pipeUi = 0; pipeFinalBlit = 0; pipeDepthNormals = 0;
-            bool anyMarker = recCopyDepth.Valid || recCopyColor.Valid || recSkybox.Valid || recPost.Valid || recUi.Valid || recFinalBlit.Valid || recDepthNormals.Valid;
-            if (anyMarker)
+            bool depthOn = cachedDepthPassOn;
+            bool opaqueOn = cachedOpaquePassOn;
+            bool postOn = cachedPostOn;
+            bool skyOn = cam != null && cam.clearFlags == CameraClearFlags.Skybox;
+            bool blitOn = cam != null && (cam.targetTexture != null || cam.enabled);
+            if (cam != null)
             {
-                if (MarkerRan(recCopyDepth)) pipeCopyDepth = 1;
-                if (MarkerRan(recCopyColor)) pipeCopyColor = 1;
-                if (MarkerRan(recSkybox)) pipeSkybox = 1;
-                if (MarkerRan(recPost)) pipePost = 1;
-                if (MarkerRan(recUi)) pipeUi = cachedUiSetPass > 0 ? cachedUiSetPass : 1;
-                if (MarkerRan(recFinalBlit)) pipeFinalBlit = 1;
-                if (MarkerRan(recDepthNormals)) pipeDepthNormals = 1;
+                var acd = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                if (acd != null)
+                {
+                    if (acd.requiresDepthOption == UnityEngine.Rendering.Universal.CameraOverrideOption.On) depthOn = true;
+                    else if (acd.requiresDepthOption == UnityEngine.Rendering.Universal.CameraOverrideOption.Off) depthOn = false;
+                    if (acd.requiresColorOption == UnityEngine.Rendering.Universal.CameraOverrideOption.On) opaqueOn = true;
+                    else if (acd.requiresColorOption == UnityEngine.Rendering.Universal.CameraOverrideOption.Off) opaqueOn = false;
+                    postOn = acd.renderPostProcessing;
+                }
             }
-            if (pipeCopyDepth == 0 && cachedDepthPassOn) pipeCopyDepth = 1;
-            if (pipeCopyColor == 0 && cachedOpaquePassOn) pipeCopyColor = 1;
-            if (pipeSkybox == 0 && cam != null && cam.clearFlags == CameraClearFlags.Skybox) pipeSkybox = 1;
-            if (pipePost == 0 && cachedPostOn) pipePost = 1;
-            if (pipeUi == 0 && cachedUiSetPass > 0) pipeUi = cachedUiSetPass;
-            if (pipeFinalBlit == 0) pipeFinalBlit = 1;
+            pipeCopyDepth = MeasurePipe(recCopyDepth, depthOn);
+            pipeCopyColor = MeasurePipe(recCopyColor, opaqueOn);
+            pipeSkybox = MeasurePipe(recSkybox, skyOn);
+            pipePost = MeasurePipe(recPost, postOn);
+            pipeDepthNormals = MeasurePipe(recDepthNormals, depthOn);
+            if (recUi.Valid) pipeUi = MarkerRan(recUi) ? cachedUiSetPass : 0;
+            else pipeUi = cachedUiSetPass;
+            pipeFinalBlit = MeasurePipe(recFinalBlit, blitOn && cam != null && cam.targetTexture != null);
             pipelineSetPass = pipeCopyDepth + pipeCopyColor + pipeSkybox + pipePost + pipeUi + pipeFinalBlit + pipeDepthNormals;
         }
 
@@ -1203,6 +1298,70 @@ namespace SkiView
             jumpRetryT = 0f;
             benchRamp = null;
             RefreshSceneCaches();
+        }
+
+        static bool ShaderIsError(Shader sh)
+        {
+            if (sh == null) return true;
+            if (!sh.isSupported) return true;
+            string n = sh.name;
+            return n != null && n.IndexOf("InternalErrorShader", StringComparison.Ordinal) >= 0;
+        }
+
+        static void AppendIntegritySample(string[] dst, ref int n, Renderer r, int slot)
+        {
+            if (n >= dst.Length || r == null) return;
+            int p = 0;
+            Transform t = r.transform;
+            int depth = 0;
+            while (t != null && depth < 24) { depth++; t = t.parent; }
+            for (int d = depth - 1; d >= 0 && p < integrityPathBuf.Length; d--)
+            {
+                Transform cur = r.transform;
+                for (int u = 0; u < d; u++) cur = cur.parent;
+                if (p > 0 && p < integrityPathBuf.Length) integrityPathBuf[p++] = '/';
+                string nm = cur.name;
+                for (int c = 0; c < nm.Length && p < integrityPathBuf.Length; c++) integrityPathBuf[p++] = nm[c];
+            }
+            if (p < integrityPathBuf.Length) integrityPathBuf[p++] = '[';
+            if (slot >= 10 && p < integrityPathBuf.Length) integrityPathBuf[p++] = (char)('0' + (slot / 10) % 10);
+            if (p < integrityPathBuf.Length) integrityPathBuf[p++] = (char)('0' + slot % 10);
+            if (p < integrityPathBuf.Length) integrityPathBuf[p++] = ']';
+            dst[n++] = new string(integrityPathBuf, 0, p);
+        }
+
+        static void ScanMaterialIntegrity(LakeAgg agg)
+        {
+            if (agg == null || agg.integrityDone) return;
+            agg.integrityDone = true;
+            agg.errorShaderActive = 0; agg.errorShaderInactive = 0;
+            agg.nullMaterialActive = 0; agg.nullMaterialInactive = 0;
+            agg.errorShaderSampleN = 0; agg.nullMaterialSampleN = 0;
+            integrityRendList.Clear();
+            var found = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < found.Length; i++)
+            {
+                var r = found[i];
+                if (r == null) continue;
+                bool active = r.gameObject.activeInHierarchy && r.enabled;
+                matList.Clear();
+                r.GetSharedMaterials(matList);
+                for (int s = 0; s < matList.Count; s++)
+                {
+                    var mat = matList[s];
+                    if (mat == null)
+                    {
+                        if (active) agg.nullMaterialActive++; else agg.nullMaterialInactive++;
+                        AppendIntegritySample(agg.nullMaterialSamples, ref agg.nullMaterialSampleN, r, s);
+                    }
+                    else if (ShaderIsError(mat.shader))
+                    {
+                        if (active) agg.errorShaderActive++; else agg.errorShaderInactive++;
+                        AppendIntegritySample(agg.errorShaderSamples, ref agg.errorShaderSampleN, r, s);
+                    }
+                }
+            }
+            if (agg.errorShaderActive > 0 || agg.nullMaterialActive > 0) materialIntegrityGatePass = false;
         }
 
         static void DismissTitleIfOpen()
@@ -1393,6 +1552,7 @@ namespace SkiView
             frameIndex = 0;
             lastModeStr = null;
             lakeAggs.Clear();
+            materialIntegrityGatePass = true;
             lastFtSamples = 0;
             lastCpuRenderSrc = lastGpuSrc = SRC_NONE;
             lastCpuMainSrc = MAIN_SRC_NONE;
@@ -1918,6 +2078,9 @@ namespace SkiView
             }
             if (game.mode == SkiViewGame.Mode.Jump && currentLakeAgg != null) currentLakeAgg.jumpEngaged = true;
 
+            if (currentLakeAgg != null && !currentLakeAgg.integrityDone && (tS - currentLakeLoadedAtS) >= 1.5)
+                ScanMaterialIntegrity(currentLakeAgg);
+
             if (currentLakeAgg != null && (tS - currentLakeLoadedAtS) >= STEADY_DROP_S)
             {
                 currentLakeAgg.steadyFrames++;
@@ -2142,6 +2305,31 @@ namespace SkiView
             j.AppendFormat(ci, "  \"last_setpass_recon\": \"{0}\",\n", reconVerified ? "VERIFIED" : "UNVERIFIED");
             j.AppendFormat(ci, "  \"last_budget_recon\": \"{0}\",\n", budgetPass ? "PASS" : "FAIL");
             j.AppendFormat(ci, "  \"last_material_clone_count\": {0},\n", cachedCloneDrawN);
+            j.AppendFormat(ci, "  \"material_integrity_gate\": \"{0}\",\n", materialIntegrityGatePass ? "PASS" : "FAIL");
+            j.Append("  \"material_integrity\": [\n");
+            for (int i = 0; i < lakeAggs.Count; i++)
+            {
+                var a = lakeAggs[i];
+                if (!a.integrityDone) ScanMaterialIntegrity(a);
+                j.Append("    {");
+                j.AppendFormat(ci, "\"lake\": \"{0}\", \"error_shader_active\": {1}, \"error_shader_inactive\": {2}, \"null_material_active\": {3}, \"null_material_inactive\": {4}, ",
+                    a.name, a.errorShaderActive, a.errorShaderInactive, a.nullMaterialActive, a.nullMaterialInactive);
+                j.Append("\"error_shader_samples\": [");
+                for (int s = 0; s < a.errorShaderSampleN; s++)
+                {
+                    if (s > 0) j.Append(", ");
+                    j.Append('"').Append(a.errorShaderSamples[s]).Append('"');
+                }
+                j.Append("], \"null_material_samples\": [");
+                for (int s = 0; s < a.nullMaterialSampleN; s++)
+                {
+                    if (s > 0) j.Append(", ");
+                    j.Append('"').Append(a.nullMaterialSamples[s]).Append('"');
+                }
+                j.Append("]}");
+                j.Append(i + 1 < lakeAggs.Count ? ",\n" : "\n");
+            }
+            j.Append("  ],\n");
             j.Append("  \"lakes_steady_after_5s\": [\n");
             for (int i = 0; i < lakeAggs.Count; i++)
             {
