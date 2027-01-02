@@ -182,35 +182,18 @@ namespace SkiView
         static Renderer[] cachedRenderers;
         static int[] cachedRendererOwner;
         static int[] cachedRendererSubs;
-        static int[] cachedRendererKeyStart;
-        static int[] cachedRendererKeyCount;
-        static int[] cachedPassKeys;
-        static int cachedPassKeyN;
+        static int[] cachedRendererMatId;
         static bool[] cachedRendererShadow;
-        static LODGroup[] cachedRendererLod;
-        static int[] cachedRendererLodIndex;
-        static LODGroup[] cachedLodGroups;
-        static Renderer[][][] cachedLodGroupRends;
-        static int[] cachedLodActiveMask;
-        static int cachedLodGroupN;
         static int cachedRendererN;
         static Terrain cachedTerrain;
-        static SkiViewInstancedTreesColin cachedInstTrees;
-        static Transform cachedHeroBoat;
         static Camera cachedReflCam;
         static int cachedCascades = 1;
-        static int cachedTreeSetPass, cachedTreeBatches, cachedTreeShadowSetPass, cachedTreeShadowBatches;
         static readonly Plane[] frustumPlanes = new Plane[6];
         static readonly int[] matScratch = new int[256];
-        static readonly int[] treeMatScratch = new int[256];
-        static readonly int[] treeShadowScratch = new int[256];
-        static readonly List<Material> matList = new List<Material>(16);
-        static readonly List<Renderer> treeRendList = new List<Renderer>(32);
         static readonly int[] ownerMatN = new int[4];
         static readonly int[] ownerBatchN = new int[4];
         static readonly int[] ownerShadowMatN = new int[4];
         static readonly int[] ownerShadowBatchN = new int[4];
-        static readonly int[] ownerTotalN = new int[4];
         static readonly char[] lineBuf = new char[2048];
         static int lp;
 
@@ -327,73 +310,11 @@ namespace SkiView
             return n > 0 ? n : 1;
         }
 
-        static bool IsUnder(Transform t, Transform root)
-        {
-            return root != null && t != null && (t == root || t.IsChildOf(root));
-        }
-
-        static Transform HeroBoatRoot(SkiViewGame game)
-        {
-            if (game != null && game.boat != null) return game.boat;
-            return cachedHeroBoat;
-        }
-
-        static int KeywordHash(Material mat)
-        {
-            if (mat == null) return 0;
-            var kws = mat.shaderKeywords;
-            int h = 0;
-            if (kws == null) return 0;
-            for (int i = 0; i < kws.Length; i++)
-            {
-                string k = kws[i];
-                if (string.IsNullOrEmpty(k)) continue;
-                int kh = 23;
-                for (int c = 0; c < k.Length; c++) kh = kh * 31 + k[c];
-                h ^= kh;
-            }
-            return h;
-        }
-
-        static bool IsInstanceClone(Material mat)
-        {
-            if (mat == null) return false;
-            string n = mat.name;
-            return n != null && n.IndexOf("(Instance)", StringComparison.Ordinal) >= 0;
-        }
-
-        static int PassKeyOf(Material mat)
-        {
-            if (mat == null) return 0;
-            Material src = SrpVariantMaterialCache.ResolveBase(mat);
-            if (src == null) src = mat;
-            bool clone = src == mat && IsInstanceClone(mat);
-            Shader sh = src.shader;
-            int shaderId = sh != null ? sh.GetInstanceID() : 0;
-            int kw = KeywordHash(src);
-            int queue = src.renderQueue;
-            Texture tex = src.mainTexture;
-            if (tex == null && src.HasProperty("_BaseMap")) tex = src.GetTexture("_BaseMap");
-            int texId = tex != null ? tex.GetInstanceID() : 0;
-            int srcId = clone ? 0 : src.GetInstanceID();
-            unchecked
-            {
-                int h = 17;
-                h = h * 31 + shaderId;
-                h = h * 31 + kw;
-                h = h * 31 + queue;
-                h = h * 31 + texId;
-                h = h * 31 + srcId;
-                return h == 0 ? 1 : h;
-            }
-        }
-
         static int OwnerOf(Renderer r, SkiViewGame game)
         {
             int layer = r.gameObject.layer;
             if (layer == PlanarReflection.SKIER_BODY_LAYER || layer == PlanarReflection.FP_LAYER) return OWNER_SKIER;
             Transform t = r.transform;
-            Transform heroBoat = HeroBoatRoot(game);
             if (game != null)
             {
                 if (game.skier != null && (t == game.skier || t.IsChildOf(game.skier))) return OWNER_SKIER;
@@ -401,13 +322,8 @@ namespace SkiView
                 if (game.ski != null && (t == game.ski || t.IsChildOf(game.ski))) return OWNER_SKIER;
                 if (game.jumpSkiL != null && (t == game.jumpSkiL || t.IsChildOf(game.jumpSkiL))) return OWNER_SKIER;
                 if (game.jumpSkiR != null && (t == game.jumpSkiR || t.IsChildOf(game.jumpSkiR))) return OWNER_SKIER;
-                if (IsUnder(t, heroBoat)) return OWNER_BOAT;
-                if (IsUnder(t, game.handle)) return OWNER_BOAT;
-                if (game.rope != null && IsUnder(t, game.rope.transform)) return OWNER_BOAT;
-                if (game.boatSpray != null && IsUnder(t, game.boatSpray.transform)) return OWNER_BOAT;
-                if (game.boatSheet != null && IsUnder(t, game.boatSheet.transform)) return OWNER_BOAT;
+                if (game.boat != null && (t == game.boat || t.IsChildOf(game.boat))) return OWNER_BOAT;
             }
-            else if (IsUnder(t, heroBoat)) return OWNER_BOAT;
             while (t != null)
             {
                 string n = t.name;
@@ -417,7 +333,9 @@ namespace SkiView
                     n.IndexOf("Volume", StringComparison.OrdinalIgnoreCase) >= 0 ||
                     n.IndexOf("ContactShadow", StringComparison.OrdinalIgnoreCase) >= 0)
                     return OWNER_RUNTIME;
-                if (n == "Boat_SWLM_SkiView" || n == "RopeV2_Runtime")
+                if (n.IndexOf("SkiBoat", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n == "Boat" ||
+                    n.IndexOf("Crew_", StringComparison.OrdinalIgnoreCase) >= 0)
                     return OWNER_BOAT;
                 if (n.IndexOf("mixamorig", StringComparison.OrdinalIgnoreCase) >= 0 ||
                     n.IndexOf("Skier", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -427,202 +345,18 @@ namespace SkiView
             if (r is ParticleSystemRenderer)
             {
                 string pn = r.name;
+                if (pn.IndexOf("Boat", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    pn.IndexOf("Wake", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    pn.IndexOf("Prop", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return OWNER_BOAT;
                 if (pn.IndexOf("Spray", StringComparison.OrdinalIgnoreCase) >= 0) return OWNER_SKIER;
             }
             return OWNER_ENV;
         }
 
-        static void RefreshLodCaches()
-        {
-            var groups = UnityEngine.Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None);
-            int n = groups != null ? groups.Length : 0;
-            if (cachedLodGroups == null || cachedLodGroups.Length < n)
-            {
-                int cap = Mathf.NextPowerOfTwo(Mathf.Max(8, n));
-                cachedLodGroups = new LODGroup[cap];
-                cachedLodGroupRends = new Renderer[cap][][];
-                cachedLodActiveMask = new int[cap];
-            }
-            cachedLodGroupN = 0;
-            for (int i = 0; i < n; i++)
-            {
-                var lg = groups[i];
-                if (lg == null || !lg.enabled) continue;
-                var lods = lg.GetLODs();
-                int lodN = lods != null ? lods.Length : 0;
-                var lodRends = new Renderer[lodN][];
-                for (int lod = 0; lod < lodN; lod++)
-                    lodRends[lod] = lods[lod].renderers;
-                cachedLodGroups[cachedLodGroupN] = lg;
-                cachedLodGroupRends[cachedLodGroupN] = lodRends;
-                cachedLodActiveMask[cachedLodGroupN] = 0;
-                cachedLodGroupN++;
-            }
-        }
-
-        static void RefreshLodActiveMasks()
-        {
-            for (int g = 0; g < cachedLodGroupN; g++)
-            {
-                int mask = 0;
-                var lodRends = cachedLodGroupRends[g];
-                if (lodRends != null)
-                {
-                    int lodN = lodRends.Length < 31 ? lodRends.Length : 31;
-                    for (int lod = 0; lod < lodN; lod++)
-                    {
-                        var rends = lodRends[lod];
-                        if (rends == null) continue;
-                        for (int k = 0; k < rends.Length; k++)
-                        {
-                            var lr = rends[k];
-                            if (lr != null && lr.enabled && lr.gameObject.activeInHierarchy && !lr.forceRenderingOff)
-                            {
-                                mask |= 1 << lod;
-                                break;
-                            }
-                        }
-                    }
-                }
-                cachedLodActiveMask[g] = mask;
-            }
-        }
-
-        static int LodGroupIndex(LODGroup lg)
-        {
-            if (lg == null) return -1;
-            for (int g = 0; g < cachedLodGroupN; g++)
-                if (cachedLodGroups[g] == lg) return g;
-            return -1;
-        }
-
-        static bool RendererLodActive(int i, Renderer r)
-        {
-            var lg = cachedRendererLod[i];
-            if (lg == null || !lg.enabled) return true;
-            int lod = cachedRendererLodIndex[i];
-            if (lod < 0) return !r.forceRenderingOff;
-            int g = LodGroupIndex(lg);
-            if (g < 0) return !r.forceRenderingOff;
-            if (lod >= 31) return !r.forceRenderingOff;
-            return (cachedLodActiveMask[g] & (1 << lod)) != 0;
-        }
-
-        static bool RendererIsDrawing(int i, Renderer r)
-        {
-            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) return false;
-            if (r.forceRenderingOff) return false;
-            if (!r.isVisible) return false;
-            return RendererLodActive(i, r);
-        }
-
-        static bool RendererCastsShadowNow(int i, Renderer r)
-        {
-            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) return false;
-            if (r.forceRenderingOff) return false;
-            if (!cachedRendererShadow[i]) return false;
-            return RendererLodActive(i, r);
-        }
-
-        static void EnsurePassKeyCap(int need)
-        {
-            if (cachedPassKeys != null && cachedPassKeys.Length >= need) return;
-            int cap = Mathf.NextPowerOfTwo(Mathf.Max(64, need));
-            var next = new int[cap];
-            if (cachedPassKeys != null)
-            {
-                int n = cachedPassKeyN < cachedPassKeys.Length ? cachedPassKeyN : cachedPassKeys.Length;
-                for (int i = 0; i < n; i++) next[i] = cachedPassKeys[i];
-            }
-            cachedPassKeys = next;
-        }
-
-        static int LodIndexOf(LODGroup lg, Renderer r)
-        {
-            if (lg == null || r == null) return -1;
-            var lods = lg.GetLODs();
-            if (lods == null) return -1;
-            for (int lod = 0; lod < lods.Length; lod++)
-            {
-                var rends = lods[lod].renderers;
-                if (rends == null) continue;
-                for (int k = 0; k < rends.Length; k++)
-                    if (rends[k] == r) return lod;
-            }
-            return -1;
-        }
-
-        static void RefreshInstancedTreeCosts()
-        {
-            cachedTreeSetPass = 0;
-            cachedTreeBatches = 0;
-            cachedTreeShadowSetPass = 0;
-            cachedTreeShadowBatches = 0;
-            cachedInstTrees = null;
-            if (cachedTerrain == null) return;
-            cachedInstTrees = cachedTerrain.GetComponent<SkiViewInstancedTreesColin>();
-            if (cachedInstTrees == null || !cachedInstTrees.enabled || cachedTerrain.terrainData == null) return;
-
-            var protos = cachedTerrain.terrainData.treePrototypes;
-            int matN = 0, shN = 0, draws = 0, shDraws = 0;
-            for (int p = 0; p < protos.Length; p++)
-            {
-                var pf = protos[p].prefab;
-                if (pf == null) continue;
-                treeRendList.Clear();
-                pf.GetComponentsInChildren(true, treeRendList);
-                var lg = pf.GetComponent<LODGroup>();
-                Renderer[] lod0 = null;
-                if (lg != null)
-                {
-                    var lods = lg.GetLODs();
-                    if (lods != null && lods.Length > 0) lod0 = lods[0].renderers;
-                }
-                for (int i = 0; i < treeRendList.Count; i++)
-                {
-                    var r = treeRendList[i];
-                    if (r == null || !r.enabled) continue;
-                    matList.Clear();
-                    r.GetSharedMaterials(matList);
-                    bool castSh = r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off;
-                    bool lod0Draw = lod0 == null;
-                    if (lod0 != null)
-                    {
-                        for (int k = 0; k < lod0.Length; k++) if (lod0[k] == r) { lod0Draw = true; break; }
-                    }
-                    for (int m = 0; m < matList.Count; m++)
-                    {
-                        int key = PassKeyOf(matList[m]);
-                        if (key == 0) continue;
-                        bool seen = false;
-                        for (int s = 0; s < matN; s++) if (treeMatScratch[s] == key) { seen = true; break; }
-                        if (!seen && matN < treeMatScratch.Length) treeMatScratch[matN++] = key;
-                        if (lod0Draw) draws++;
-                        if (castSh)
-                        {
-                            bool shSeen = false;
-                            for (int s = 0; s < shN; s++) if (treeShadowScratch[s] == key) { shSeen = true; break; }
-                            if (!shSeen && shN < treeShadowScratch.Length) treeShadowScratch[shN++] = key;
-                            if (lod0Draw) shDraws++;
-                        }
-                    }
-                }
-            }
-            cachedTreeSetPass = matN;
-            cachedTreeBatches = draws;
-            cachedTreeShadowSetPass = shN;
-            cachedTreeShadowBatches = shDraws;
-        }
-
         static void RefreshSceneCaches()
         {
             var game = UnityEngine.Object.FindFirstObjectByType<SkiViewGame>();
-            cachedHeroBoat = game != null ? game.boat : null;
-            if (cachedHeroBoat == null)
-            {
-                var heroGo = GameObject.Find("Boat_SWLM_SkiView");
-                if (heroGo != null) cachedHeroBoat = heroGo.transform;
-            }
             int lights = 0;
             foreach (var l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
             {
@@ -636,16 +370,17 @@ namespace SkiView
             for (int i = 0; i < rends.Length; i++)
             {
                 var r = rends[i];
-                if (r == null || !r.gameObject.activeInHierarchy) continue;
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
                 keep++;
-                if (!r.enabled) continue;
                 if (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) shadows++;
-                matList.Clear();
-                r.GetSharedMaterials(matList);
-                for (int m = 0; m < matList.Count; m++)
+                var mats = r.sharedMaterials;
+                if (mats != null)
                 {
-                    var mat = matList[m];
-                    if (mat != null && mat.renderQueue >= 2500) { trans++; break; }
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        var mat = mats[m];
+                        if (mat != null && mat.renderQueue >= 2500) { trans++; break; }
+                    }
                 }
             }
             cachedTransparentDraws = trans;
@@ -657,44 +392,25 @@ namespace SkiView
                 cachedRenderers = new Renderer[cap];
                 cachedRendererOwner = new int[cap];
                 cachedRendererSubs = new int[cap];
-                cachedRendererKeyStart = new int[cap];
-                cachedRendererKeyCount = new int[cap];
+                cachedRendererMatId = new int[cap];
                 cachedRendererShadow = new bool[cap];
-                cachedRendererLod = new LODGroup[cap];
-                cachedRendererLodIndex = new int[cap];
             }
             cachedRendererN = 0;
-            cachedPassKeyN = 0;
             for (int i = 0; i < rends.Length; i++)
             {
                 var r = rends[i];
-                if (r == null || !r.gameObject.activeInHierarchy) continue;
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
                 if (cachedRendererN >= cachedRenderers.Length) break;
                 cachedRenderers[cachedRendererN] = r;
                 cachedRendererOwner[cachedRendererN] = OwnerOf(r, game);
                 cachedRendererSubs[cachedRendererN] = MeshSubCount(r);
+                var mat = r.sharedMaterial;
+                cachedRendererMatId[cachedRendererN] = mat != null ? mat.GetInstanceID() : 0;
                 cachedRendererShadow[cachedRendererN] = r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off;
-                var lg = r.GetComponentInParent<LODGroup>();
-                cachedRendererLod[cachedRendererN] = lg;
-                cachedRendererLodIndex[cachedRendererN] = LodIndexOf(lg, r);
-                matList.Clear();
-                r.GetSharedMaterials(matList);
-                int start = cachedPassKeyN;
-                for (int m = 0; m < matList.Count; m++)
-                {
-                    int key = PassKeyOf(matList[m]);
-                    if (key == 0) continue;
-                    EnsurePassKeyCap(cachedPassKeyN + 1);
-                    cachedPassKeys[cachedPassKeyN++] = key;
-                }
-                cachedRendererKeyStart[cachedRendererN] = start;
-                cachedRendererKeyCount[cachedRendererN] = cachedPassKeyN - start;
                 cachedRendererN++;
             }
 
             cachedTerrain = Terrain.activeTerrain;
-            RefreshLodCaches();
-            RefreshInstancedTreeCosts();
             cachedCascades = Mathf.Max(1, QualitySettings.shadowCascades);
             var rp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             if (rp != null) cachedCascades = Mathf.Max(1, rp.shadowCascadeCount);
@@ -716,7 +432,10 @@ namespace SkiView
                 var ps = pss[i];
                 if (ps == null) continue;
                 cachedParticleRenderers[i] = ps.GetComponent<ParticleSystemRenderer>();
-                cachedParticleIsBoat[i] = cachedParticleRenderers[i] != null && OwnerOf(cachedParticleRenderers[i], game) == OWNER_BOAT;
+                string nm = ps.name;
+                cachedParticleIsBoat[i] = nm.IndexOf("Boat", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                          nm.IndexOf("Wake", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                          nm.IndexOf("Prop", StringComparison.OrdinalIgnoreCase) >= 0;
             }
             counterRefreshCountdown = 60;
         }
@@ -735,7 +454,7 @@ namespace SkiView
             mainBatches = 0; mainSetPass = 0; shadowBatches = 0; shadowSetPass = 0; reflBatches = 0; reflSetPass = 0;
             for (int o = 0; o < 4; o++)
             {
-                ownerMatN[o] = 0; ownerBatchN[o] = 0; ownerShadowMatN[o] = 0; ownerShadowBatchN[o] = 0; ownerTotalN[o] = 0;
+                ownerMatN[o] = 0; ownerBatchN[o] = 0; ownerShadowMatN[o] = 0; ownerShadowBatchN[o] = 0;
             }
             int camMask = cam != null ? cam.cullingMask : ~0;
             bool havePlanes = false;
@@ -746,7 +465,6 @@ namespace SkiView
             }
             float shadowDist = QualitySettings.shadowDistance;
             Vector3 cp = cam != null ? cam.transform.position : Vector3.zero;
-            RefreshLodActiveMasks();
 
             for (int o = 0; o < 4; o++)
             {
@@ -756,17 +474,12 @@ namespace SkiView
                 {
                     if (cachedRendererOwner[i] != o) continue;
                     var r = cachedRenderers[i];
-                    if (!RendererIsDrawing(i, r)) continue;
+                    if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
                     if (((1 << r.gameObject.layer) & camMask) == 0) continue;
                     if (havePlanes && !GeometryUtility.TestPlanesAABB(frustumPlanes, r.bounds)) continue;
                     batches += cachedRendererSubs[i];
-                    int start = cachedRendererKeyStart[i];
-                    int cnt = cachedRendererKeyCount[i];
-                    for (int k = 0; k < cnt; k++)
-                    {
-                        int key = cachedPassKeys[start + k];
-                        if (key != 0) AddMat(key, ref matN);
-                    }
+                    int mid = cachedRendererMatId[i];
+                    if (mid != 0) AddMat(mid, ref matN);
                 }
                 ownerBatchN[o] = batches;
                 ownerMatN[o] = matN;
@@ -774,14 +487,7 @@ namespace SkiView
                 mainSetPass += matN;
             }
 
-            if (cachedInstTrees != null && cachedInstTrees.enabled)
-            {
-                mainBatches += cachedTreeBatches;
-                mainSetPass += cachedTreeSetPass;
-                ownerBatchN[OWNER_ENV] += cachedTreeBatches;
-                ownerMatN[OWNER_ENV] += cachedTreeSetPass;
-            }
-            else if (cachedTerrain != null && cachedTerrain.drawTreesAndFoliage)
+            if (cachedTerrain != null && cachedTerrain.drawTreesAndFoliage)
             {
                 mainBatches += 8;
                 mainSetPass += 2;
@@ -797,35 +503,19 @@ namespace SkiView
                 int batches = 0;
                 for (int i = 0; i < cachedRendererN; i++)
                 {
-                    if (cachedRendererOwner[i] != o) continue;
+                    if (cachedRendererOwner[i] != o || !cachedRendererShadow[i]) continue;
                     var r = cachedRenderers[i];
-                    if (!RendererCastsShadowNow(i, r)) continue;
+                    if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
                     if (shadowDist > 0f && Vector3.Distance(r.bounds.ClosestPoint(cp), cp) > shadowDist) continue;
                     batches += cachedRendererSubs[i] * cascades;
-                    int start = cachedRendererKeyStart[i];
-                    int cnt = cachedRendererKeyCount[i];
-                    for (int k = 0; k < cnt; k++)
-                    {
-                        int key = cachedPassKeys[start + k];
-                        if (key != 0) AddMat(key, ref matN);
-                    }
+                    int mid = cachedRendererMatId[i];
+                    if (mid != 0) AddMat(mid, ref matN);
                 }
                 ownerShadowBatchN[o] = batches;
                 ownerShadowMatN[o] = matN;
                 shadowBatches += batches;
                 shadowSetPass += matN;
             }
-
-            if (cachedInstTrees != null && cachedInstTrees.enabled)
-            {
-                ownerShadowBatchN[OWNER_ENV] += cachedTreeShadowBatches * cascades;
-                ownerShadowMatN[OWNER_ENV] += cachedTreeShadowSetPass;
-                shadowBatches += cachedTreeShadowBatches * cascades;
-                shadowSetPass += cachedTreeShadowSetPass;
-            }
-
-            for (int o = 0; o < 4; o++)
-                ownerTotalN[o] = ownerMatN[o] + ownerShadowMatN[o];
 
             if (cachedReflCam != null)
             {
@@ -1414,10 +1104,10 @@ namespace SkiView
             LInt(shadowSetPass); LComma();
             LInt(reflBatches); LComma();
             LInt(reflSetPass); LComma();
-            LInt(ownerTotalN[OWNER_ENV]); LComma();
-            LInt(ownerTotalN[OWNER_BOAT]); LComma();
-            LInt(ownerTotalN[OWNER_SKIER]); LComma();
-            LInt(ownerTotalN[OWNER_RUNTIME]); LComma();
+            LInt(ownerMatN[OWNER_ENV]); LComma();
+            LInt(ownerMatN[OWNER_BOAT]); LComma();
+            LInt(ownerMatN[OWNER_SKIER]); LComma();
+            LInt(ownerMatN[OWNER_RUNTIME]); LComma();
             LInt(ownerShadowMatN[OWNER_ENV]); LComma();
             LInt(ownerShadowMatN[OWNER_BOAT]); LComma();
             LInt(ownerShadowMatN[OWNER_SKIER]); LComma();
@@ -1537,10 +1227,10 @@ namespace SkiView
                 if (mainSetPass > currentLakeAgg.maxMainSetPass) currentLakeAgg.maxMainSetPass = mainSetPass;
                 if (shadowBatches > currentLakeAgg.maxShadowBatches) currentLakeAgg.maxShadowBatches = shadowBatches;
                 if (shadowSetPass > currentLakeAgg.maxShadowSetPass) currentLakeAgg.maxShadowSetPass = shadowSetPass;
-                if (ownerTotalN[OWNER_ENV] > currentLakeAgg.maxEnvSetPass) currentLakeAgg.maxEnvSetPass = ownerTotalN[OWNER_ENV];
-                if (ownerTotalN[OWNER_BOAT] > currentLakeAgg.maxBoatSetPass) currentLakeAgg.maxBoatSetPass = ownerTotalN[OWNER_BOAT];
-                if (ownerTotalN[OWNER_SKIER] > currentLakeAgg.maxSkierSetPass) currentLakeAgg.maxSkierSetPass = ownerTotalN[OWNER_SKIER];
-                if (ownerTotalN[OWNER_RUNTIME] > currentLakeAgg.maxRuntimeSetPass) currentLakeAgg.maxRuntimeSetPass = ownerTotalN[OWNER_RUNTIME];
+                if (ownerMatN[OWNER_ENV] > currentLakeAgg.maxEnvSetPass) currentLakeAgg.maxEnvSetPass = ownerMatN[OWNER_ENV];
+                if (ownerMatN[OWNER_BOAT] > currentLakeAgg.maxBoatSetPass) currentLakeAgg.maxBoatSetPass = ownerMatN[OWNER_BOAT];
+                if (ownerMatN[OWNER_SKIER] > currentLakeAgg.maxSkierSetPass) currentLakeAgg.maxSkierSetPass = ownerMatN[OWNER_SKIER];
+                if (ownerMatN[OWNER_RUNTIME] > currentLakeAgg.maxRuntimeSetPass) currentLakeAgg.maxRuntimeSetPass = ownerMatN[OWNER_RUNTIME];
                 if (shadowCasters > currentLakeAgg.maxShadowCasters) currentLakeAgg.maxShadowCasters = shadowCasters;
                 if (cachedRealtimeLights > currentLakeAgg.maxLights) currentLakeAgg.maxLights = cachedRealtimeLights;
                 if (cachedTransparentDraws > currentLakeAgg.maxTransDraws) currentLakeAgg.maxTransDraws = cachedTransparentDraws;
