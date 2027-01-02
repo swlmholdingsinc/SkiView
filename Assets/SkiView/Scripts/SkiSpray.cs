@@ -212,7 +212,7 @@ namespace SkiView
                 var sm = sheet.main;
                 sm.maxParticles = Mathf.Max(sm.maxParticles, 4800);
                 sm.startLifetime = new ParticleSystem.MinMaxCurve(0.68f, 1.06f);
-                sm.startSize = new ParticleSystem.MinMaxCurve(0.022f, 0.042f);   // separate droplets, large enough to read at chase distance
+                sm.startSize = new ParticleSystem.MinMaxCurve(0.014f, 0.028f);   // separate droplets, large enough to read at chase distance
                 sm.startColor = new Color(0.97f, 0.99f, 1f, 0.36f);
                 sm.gravityModifier = 1.08f;
                 var slv = sheet.limitVelocityOverLifetime;
@@ -236,7 +236,7 @@ namespace SkiView
                     sr.lengthScale = 1f;
                     sr.velocityScale = 0f;
                     sr.lengthScale = 1f;
-                    sr.maxParticleSize = 0.07f;
+                    sr.maxParticleSize = 0.038f;
                     var dropTex = WallCoreTex125();
                     if (dropTex != null && sr.sharedMaterial != null && sr.sharedMaterial.HasProperty("_BaseMap"))
                     {
@@ -264,7 +264,7 @@ namespace SkiView
                     rr.renderMode = ParticleSystemRenderMode.Billboard;
                     rr.velocityScale = 0f;
                     rr.lengthScale = 1f;
-                    rr.maxParticleSize = 0.055f;
+                    rr.maxParticleSize = 0.032f;
                 }
             }
             if (mist != null)
@@ -655,7 +655,7 @@ namespace SkiView
             // dense billboard core: fills as a sheet. Shape, launch and timing stay with DriveTurnWall125 / r4.
             // COLIN-J9: size 0.16-0.24 -> 0.14-0.22 and alpha 1.0 -> WallCoreAlphaJ9 (same cap / rate: phone fill <= 210m3, see J9 README)
             // Droplet curtain, not a filled sheet: velocity-stretched droplets, noise so the fan curves off the rail.
-            wall125 = MakeSystem("TurnWall125", transform, mat, wallCap125, 1.20f, 1.10f, new Vector2(0.070f, 0.125f), 0.78f, 1.25f, streak: true);
+            wall125 = MakeSystem("TurnWall125", transform, mat, wallCap125, 1.20f, 1.10f, new Vector2(0.028f, 0.052f), 0.86f, 1.18f, streak: true);
             WallBox125(wall125);
             WallCoreLifetime125(wall125);
             {
@@ -676,7 +676,7 @@ namespace SkiView
             r.renderMode = ParticleSystemRenderMode.Billboard;
             r.velocityScale = 0f;
             r.lengthScale = 1f;
-            r.maxParticleSize = 0.13f;
+            r.maxParticleSize = 0.042f;
             if (mat != null)
             {
                 // wall-only instance: do not write the shared Spray_sheet mat or spray_sheet.png.
@@ -696,13 +696,13 @@ namespace SkiView
             }
             // edge droplets: the old streak look, slightly smaller / lower alpha, same box and launch
             // COLIN-J9: thinner, longer droplet streaks: size 0.08-0.16 -> 0.06-0.12, alpha 0.62 -> 0.55, velocityScale 0.06 -> 0.085, lengthScale 1.9 -> 1.6
-            wallEdge125 = MakeSystem("TurnWallEdge125", transform, mat, wallEdgeCap125, 1.15f, 1.08f, new Vector2(0.042f, 0.078f), 0.70f, 1.20f, streak: true);
+            wallEdge125 = MakeSystem("TurnWallEdge125", transform, mat, wallEdgeCap125, 1.15f, 1.08f, new Vector2(0.018f, 0.034f), 0.74f, 1.16f, streak: true);
             WallBox125(wallEdge125);
             var re = wallEdge125.GetComponent<ParticleSystemRenderer>();
             re.renderMode = ParticleSystemRenderMode.Billboard;
             re.velocityScale = 0f;
             re.lengthScale = 1f;
-            re.maxParticleSize = 0.09f;
+            re.maxParticleSize = 0.030f;
             {
                 var noise = wallEdge125.noise;
                 noise.enabled = true;

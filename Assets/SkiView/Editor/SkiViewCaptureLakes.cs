@@ -767,6 +767,54 @@ public static partial class SkiViewCapture
         });
     }
 
+    /// <summary>Rider, all 13 lakes, jump, trick entry, and per-tier draw counts for the realism pass.</summary>
+    public static void RealismPassShots()
+    {
+        RiderShots();
+        LakeShotsAll13();
+        TrickShots();
+        Debug.Log("[SkiView] realism pass shots done");
+    }
+
+    /// <summary>Trick entry: the two course balls sit in the water, and the skier rides the trick ski.</summary>
+    public static void TrickShots()
+    {
+        Directory.CreateDirectory(OutDir);
+        EditorSceneManager.OpenScene(SkiViewBuilder.SCENE);
+        var game = UnityEngine.Object.FindFirstObjectByType<SkiViewGame>();
+        if (game == null) { Debug.LogWarning("[SkiView] trick shots: no game"); return; }
+        game.autopilot = true;
+        game.Init();
+        game.BeginTrickRound();
+        for (int i = 0; i < 150; i++) game.SimulateFor(1f / 60f);
+        game.ApplyVisuals(true);
+        var cam = game.cam;
+        var left = GameObject.Find("TrickEntryBuoyL");
+        var right = GameObject.Find("TrickEntryBuoyR");
+        Debug.Log($"[SkiView] trick buoys L={(left != null ? left.transform.position.ToString("F2") : "missing")} R={(right != null ? right.transform.position.ToString("F2") : "missing")} mode={game.mode} trick={game.trickMode}");
+        Shot(cam, game, "trick_1_entry", () =>
+        {
+            Vector3 mid = game.SkierPos;
+            if (left != null && right != null) mid = (left.transform.position + right.transform.position) * 0.5f;
+            cam.fieldOfView = 42f;
+            cam.transform.position = mid + game.BoatFwd * -8f + Vector3.up * 2.4f + Vector3.Cross(Vector3.up, game.BoatFwd).normalized * 6f;
+            cam.transform.LookAt(mid + Vector3.up * 0.4f);
+        });
+        Shot(cam, game, "trick_2_chase", () =>
+        {
+            game.camMode = SkiViewGame.CamMode.SkierChase;
+            game.ApplyVisuals(true);
+        });
+        int guard = 0;
+        while (game.mode != SkiViewGame.Mode.Trick && guard++ < 4000) game.SimulateFor(1f / 60f);
+        for (int i = 0; i < 90; i++) game.SimulateFor(1f / 60f);
+        Shot(cam, game, "trick_3_pass", () =>
+        {
+            game.camMode = SkiViewGame.CamMode.CloseChase;
+            game.ApplyVisuals(true);
+        });
+    }
+
     static void LogBuoyMats(string id)
     {
         int n = 0;
