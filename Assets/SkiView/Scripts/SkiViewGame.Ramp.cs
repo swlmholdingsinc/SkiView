@@ -118,6 +118,8 @@ namespace SkiView
             rampFxClamped = true;
             rampFxClampRoot = jumpRamp;
             SkiSpray.NotifySprayFxChanged();
+            if (rampFx != null) for (int i = 0; i < rampFx.Length; i++) SkiSpray.RegisterSpraySystem(rampFx[i]);
+            SkiSpray.RegisterSpraySystem(rampFoam);
             void Cap(ParticleSystem ps, int maxP)
             {
                 if (ps == null) return;
@@ -146,6 +148,7 @@ namespace SkiView
             {
                 var ps = kids[i];
                 if (ps == null) continue;
+                SkiSpray.RegisterSpraySystem(ps);
                 string nm = ps.name;
                 int maxP = nm.IndexOf("WaterlineFoam", System.StringComparison.OrdinalIgnoreCase) >= 0 ? 120
                     : nm.IndexOf("WaterFilm", System.StringComparison.OrdinalIgnoreCase) >= 0 ? 180 : 80;

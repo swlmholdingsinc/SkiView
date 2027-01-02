@@ -30,8 +30,13 @@ namespace SkiView
         {
             get
             {
+#if UNITY_WEBGL && !UNITY_EDITOR
                 string url = Application.absoluteURL ?? "";
                 if (map != null && mapUrl == url) return map;
+#else
+                if (map != null) return map;   // player / editor: command line is fixed for the process; skip the per-call absoluteURL string
+                string url = "";
+#endif
                 map = new Dictionary<string, string>(); mapUrl = url;
                 int q = url.IndexOf('?');
                 if (q >= 0)

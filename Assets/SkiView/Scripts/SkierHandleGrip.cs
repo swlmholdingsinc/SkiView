@@ -54,6 +54,8 @@ namespace SkiView
         Quaternion relBL, relBR;
         Quaternion seatRotL, seatRotR; bool seatedL, seatedR;
         Vector3 barAx = Vector3.right;
+        readonly System.Collections.Generic.List<Vector3> gripDs = new System.Collections.Generic.List<Vector3>(16);
+        static readonly float[] ThumbSigns = { 1f, -1f };
         public bool Seated => seatedL || seatedR;
         public float CurlGateL { get; private set; } public float CurlGateR { get; private set; }
         public float CurlL { get; private set; } public float CurlR { get; private set; }   // 0 relaxed .. 1 wrapped (applied)
@@ -201,10 +203,10 @@ namespace SkiView
                             // joint, the tip and each segment midpoint (carried rigidly) stay >= rT - thumbSink from the bar axis (v1 only tested the child and
                             // stopped at the first inside sample, so a Thumb2 that started inside kept 0 deg and the IP joint sat 9-16 mm inside the bar).
                             // Among valid: child within the surface band -> maximise wrap from the palm side; else closest to the surface; none valid -> furthest out.
-                            var ds = new System.Collections.Generic.List<Vector3>(); Vector3 prev = p;
+                            var ds = gripDs; ds.Clear(); Vector3 prev = p;
                             for (int jj = j + 1; jj <= 3; jj++) { Transform dn = jj < 3 ? t[f * 3 + jj] : tip[f]; if (!dn) continue; ds.Add((prev + dn.position) * 0.5f - p); ds.Add(dn.position - p); prev = dn.position; }
                             float bestW = -1f, bestErr = float.MaxValue, bestOut = -1f; Vector3 bestK = kFold; float errA = 0f, outA = 0f; Vector3 errK = kFold, outK = kFold;
-                            foreach (float sg in new[] { 1f, -1f })
+                            foreach (float sg in ThumbSigns)
                             for (int bi = 0; bi <= 4; bi++)
                             {
                                 Vector3 kk = Vector3.Slerp(kFold, sg * ax, bi * 0.25f * thumbAlongBar).normalized; if (kk.sqrMagnitude < 0.5f) continue;
@@ -224,7 +226,7 @@ namespace SkiView
                         else if (fingerSeg > 0f)
                         {   // GRIP-WRAP-v1: the chord between joints sagged into the bar (child on rT, segment middle 10-15 mm inside). Close until ANY sample
                             // of this and the downstream segments would go inside rT, or the child reaches the surface band.
-                            var ds = new System.Collections.Generic.List<Vector3>(); Vector3 prev = p;
+                            var ds = gripDs; ds.Clear(); Vector3 prev = p;
                             for (int jj = j + 1; jj <= 3; jj++) { Transform dn = jj < 3 ? t[f * 3 + jj] : tip[f]; if (!dn) continue; for (int s4 = 1; s4 <= 4; s4++) ds.Add(Vector3.Lerp(prev, dn.position, s4 * 0.25f) - p); prev = dn.position; }
                             for (float g = 0f; g <= lim[j]; g += 1f)
                             {

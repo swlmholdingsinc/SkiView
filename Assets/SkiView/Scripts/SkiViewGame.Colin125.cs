@@ -204,10 +204,10 @@ namespace SkiView
             // (c) contact shadow quad on the water (procedural mesh: zero MeshCollider / stripping dependency)
             if (contactShadow == null)
             {
-                var go = new GameObject("ContactShadow125");
+                var go = GameObject.Find("ContactShadow125") ?? new GameObject("ContactShadow125");
                 contactShadow = go.transform;
-                var mf = go.AddComponent<MeshFilter>(); mf.sharedMesh = BuildQuadMesh125();
-                var mr = go.AddComponent<MeshRenderer>(); mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
+                var mf = go.GetComponent<MeshFilter>() ?? go.AddComponent<MeshFilter>(); mf.sharedMesh = BuildQuadMesh125();
+                var mr = go.GetComponent<MeshRenderer>() ?? go.AddComponent<MeshRenderer>(); mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
                 var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
                 for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) { float dx = (x - 31.5f) / 31.5f, dy = (y - 31.5f) / 31.5f; float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy)); tex.SetPixel(x, y, new Color(0, 0, 0, a * a * 0.55f)); }
                 tex.Apply();

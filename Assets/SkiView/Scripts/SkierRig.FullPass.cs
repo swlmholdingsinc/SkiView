@@ -221,10 +221,9 @@ namespace SkiView
             fpPullW = Mathf.Max(fpGatePullW, Mathf.Max(wRecPull, Mathf.Max(wRec11, wExitPull)));
             // lean band: highest-weight window wins
             fpLeanLo = 0f; fpLeanHi = 90f; fpLeanW = 0f;
-            void Band(float w, float lo, float hi) { if (w > fpLeanW) { fpLeanW = w; fpLeanLo = lo; fpLeanHi = hi; } }
-            Band(fpGatePullW, fpGatePullLo, fpGatePullHi); Band(fpGateXW, fpGateXLo, fpGateXHi); Band(wBall, S.ballLeanLo, S.ballLeanHi); Band(wPeak, S.peakLeanLo, S.peakLeanHi); Band(wReach, fpReachLo, fpReachHi);
-            Band(wRec05, S.rec05Lo, S.rec05Hi); Band(wRecPull, S.recPullLo, S.recPullHi); Band(wRec11, 0f, S.rec11Hi);
-            Band(wExitPull, S.exitPullLo, S.exitPullHi); Band(wExitX, S.exitXLo, S.exitXHi);
+            FullPassBand(fpGatePullW, fpGatePullLo, fpGatePullHi); FullPassBand(fpGateXW, fpGateXLo, fpGateXHi); FullPassBand(wBall, S.ballLeanLo, S.ballLeanHi); FullPassBand(wPeak, S.peakLeanLo, S.peakLeanHi); FullPassBand(wReach, fpReachLo, fpReachHi);
+            FullPassBand(wRec05, S.rec05Lo, S.rec05Hi); FullPassBand(wRecPull, S.recPullLo, S.recPullHi); FullPassBand(wRec11, 0f, S.rec11Hi);
+            FullPassBand(wExitPull, S.exitPullLo, S.exitPullHi); FullPassBand(wExitX, S.exitXLo, S.exitXHi);
             Vector3 away = -toBoat; away.y = 0f;
             float awaySide = Vector3.Dot(away, rightH) >= 0f ? 1f : -1f;
             bool gateWins = fpLeanW == fpGatePullW && fpGatePullW > 0f;
@@ -248,6 +247,8 @@ namespace SkiView
         }
 
         /// <summary>H2 (after the A2B3 n05 PullPose line, before the torso limiter and the leg IK): phase clock, lean integrator, hips tilt about the travel axis.</summary>
+        void FullPassBand(float w, float lo, float hi) { if (w > fpLeanW) { fpLeanW = w; fpLeanLo = lo; fpLeanHi = hi; } }
+
         void FullPassHipsTilt(int buoy, Vector3 toBoat, Vector3 rightH)
         {
             FullPassClock(buoy, toBoat, rightH);

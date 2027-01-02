@@ -292,6 +292,8 @@ namespace SkiView
             ApplyJumpSkis();
             SetHair125(true); SetGear125(true);
             SetHair125(false); SetGear125(false);
+            SetTrickGear(true); SetTrickGear(false);
+            SetJumpGear(true); FixRampVisualHeight(); JumpGeometry(); SetJumpGear(false);
             if (solidRends == null) solidRends = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
         }
 

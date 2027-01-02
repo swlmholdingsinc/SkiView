@@ -10,7 +10,7 @@ namespace SkiView
     /// and never mutate shared .mat assets on disk. Instances are destroyed on scene unload.</summary>
     public static class SrpVariantMaterialCache
     {
-        static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>(128);
+        static readonly Dictionary<int, Dictionary<string, Material>> cache = new Dictionary<int, Dictionary<string, Material>>(128);
         static readonly Dictionary<int, Material> baseLookup = new Dictionary<int, Material>(128);
         static bool hooked;
 
@@ -38,11 +38,14 @@ namespace SkiView
         {
             foreach (var kv in cache)
             {
-                if (kv.Value != null)
+                if (kv.Value == null) continue;
+                foreach (var mat in kv.Value.Values)
                 {
-                    if (Application.isPlaying) UnityEngine.Object.Destroy(kv.Value);
-                    else UnityEngine.Object.DestroyImmediate(kv.Value);
+                    if (mat == null) continue;
+                    if (Application.isPlaying) UnityEngine.Object.Destroy(mat);
+                    else UnityEngine.Object.DestroyImmediate(mat);
                 }
+                kv.Value.Clear();
             }
             cache.Clear();
             baseLookup.Clear();
@@ -59,15 +62,20 @@ namespace SkiView
             if (baseMat == null) return null;
             EnsureHook();
             var root = ResolveBase(baseMat);
-            string k = root.GetInstanceID() + "|" + variantKey;
-            if (cache.TryGetValue(k, out var existing) && existing != null) return existing;
+            int id = root.GetInstanceID();
+            if (!cache.TryGetValue(id, out var byKey) || byKey == null)
+            {
+                byKey = new Dictionary<string, Material>(8);
+                cache[id] = byKey;
+            }
+            if (byKey.TryGetValue(variantKey, out var existing) && existing != null) return existing;
             var inst = new Material(root)
             {
                 name = root.name,
                 hideFlags = HideFlags.DontSave
             };
             configure?.Invoke(inst);
-            cache[k] = inst;
+            byKey[variantKey] = inst;
             baseLookup[inst.GetInstanceID()] = root;
             return inst;
         }

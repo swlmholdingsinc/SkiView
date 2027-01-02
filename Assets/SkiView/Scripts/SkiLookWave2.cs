@@ -99,6 +99,7 @@ namespace SkiView
             public readonly Renderer[] rs = new Renderer[MaxSlots]; public readonly int[] idx = new int[MaxSlots]; public readonly float[] mul = new float[MaxSlots], baseS = new float[MaxSlots]; public readonly Material[] baseMat = new Material[MaxSlots];
             public int n, skipped; public float wet, lastMul;
         }
+        static readonly string[] SkiLookKeys = { "skilook_0", "skilook_1", "skilook_2", "skilook_3", "skilook_4", "skilook_5", "skilook_6", "skilook_7", "skilook_8", "skilook_9", "skilook_10" };
         readonly Track[] tracks = { new Track(), new Track(), new Track() };   // 0 slalom/trick (game.ski), 1 jump L, 2 jump R
         readonly List<Renderer> rbuf = new List<Renderer>(64);
         readonly List<Material> mbuf = new List<Material>(8);
@@ -111,7 +112,7 @@ namespace SkiView
 
         void Update()
         {
-            if (game == null) { if (--findCooldown > 0) return; findCooldown = 60; game = FindObjectOfType<SkiViewGame>(); if (game == null) return; }
+            if (game == null) { if (--findCooldown > 0) return; findCooldown = 60; game = FindFirstObjectByType<SkiViewGame>(); if (game == null) return; }
             if (game.ski != lastSki) { lastSki = game.ski; skiSpray = lastSki != null ? lastSki.GetComponent<SkiSpray>() : null; }
             Step(tracks[0], skiSpray);
             Step(tracks[1], game.jumpSprayL);
@@ -369,7 +370,7 @@ namespace SkiView
                 var r = t.rs[i]; var bm = t.baseMat[i]; if (r == null || bm == null) continue;
                 if (step == 0) { SrpVariantMaterialCache.SetSharedSlot(r, t.idx[i], bm); continue; }
                 float sm = t.baseS[i] * (1f + (t.mul[i] - 1f) * q);
-                var vm = SrpVariantMaterialCache.GetOrCreate(bm, "skilook_" + step, m => m.SetFloat(ID_Smooth, sm));
+                var vm = SrpVariantMaterialCache.GetOrCreate(bm, SkiLookKeys[step], m => m.SetFloat(ID_Smooth, sm));
                 SrpVariantMaterialCache.SetSharedSlot(r, t.idx[i], vm);
             }
         }

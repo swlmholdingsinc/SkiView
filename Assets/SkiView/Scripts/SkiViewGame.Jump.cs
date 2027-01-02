@@ -961,12 +961,15 @@ namespace SkiView
             float tip = rootIsSki ? 0f : (mode == Mode.Jump ? 3f + jumpTip : (WaterPose ? 0f : 4f));
             float vy = mode == Mode.Jump ? jumpVYaw : 0f, sink = mode == Mode.Jump ? jumpSink : 0.03f;
             if (mode == Mode.Fallen) return;
-            foreach (var (t, sg) in new[] { (jumpSkiL, -1f), (jumpSkiR, 1f) })
-            {
-                var R = Quaternion.Euler(-tip, sg * vy, 0f);
-                Vector3 ankle = new Vector3(sg * jumpStanceHalf, air ? 0f : -sink, 0f);
-                t.localRotation = R; t.localPosition = ankle - R * new Vector3(0, 0, jumpSkiAnkleZ);
-            }
+            PoseOneJumpSki(jumpSkiL, -1f, tip, vy, air, sink);
+            PoseOneJumpSki(jumpSkiR, 1f, tip, vy, air, sink);
+        }
+
+        void PoseOneJumpSki(Transform t, float sg, float tip, float vy, bool air, float sink)
+        {
+            var R = Quaternion.Euler(-tip, sg * vy, 0f);
+            Vector3 ankle = new Vector3(sg * jumpStanceHalf, air ? 0f : -sink, 0f);
+            t.localRotation = R; t.localPosition = ankle - R * new Vector3(0, 0, jumpSkiAnkleZ);
         }
 
         bool JumpRootPose()
@@ -1010,8 +1013,12 @@ namespace SkiView
             if (jumpSkiL == null || jumpSkiR == null) return;
             float tt = actionT - fallImpactT; Vector3 side = Vector3.Cross(Vector3.up, fallFace);
             int k = 0;
-            foreach (var t in new[] { jumpSkiL, jumpSkiR })
-            {
+            FloatOneJumpSki(jumpSkiL, ref k, flat, tt, side);
+            FloatOneJumpSki(jumpSkiR, ref k, flat, tt, side);
+        }
+
+        void FloatOneJumpSki(Transform t, ref int k, Vector3 flat, float tt, Vector3 side)
+        {
                 float sg = k == 0 ? -1f : 1f, hop = k == 0 ? 1.4f : 0.5f, dur = k == 0 ? 0.55f : 0.4f;
                 Vector3 dirF = (fallFace + side * sg * (k == 0 ? 0.5f : 0.9f)).normalized;
                 Vector3 rest = flat + fallFace * (k == 0 ? 2.6f : 1.4f) + side * sg * (k == 0 ? 1.2f : 2.0f) + dirF * (0.4f * (1f - Mathf.Exp(-tt * 0.6f)));
@@ -1024,7 +1031,6 @@ namespace SkiView
                 t.SetPositionAndRotation(p - q * new Vector3(0, 0, 1.0f), q);
                 if (tt >= dur && k == 0 && splash[2].w == 0f) splash[2] = new Vector4(rest.x, rest.z, simTime, 0.3f);
                 k++;
-            }
         }
 
         public void ToggleJumpMode()

@@ -217,10 +217,58 @@ namespace SkiView
             SetAthlete(idx);
         }
         public void CycleAthlete() { SetAthlete((Mathf.Max(0, AthleteIdx) + 1) % Athletes.Length); banner = AthleteLabel; bannerT = 1.6f; }
+        Transform mhRiderMale, mhRiderHannah, mhRiderSofia;
+        void SyncMHSkierVariant(int idx)
+        {
+            if (rig == null || skierBody == null) return;
+            if (mhRiderMale == null)
+            {
+                var existing = rig.transform.Find("Rider_MHSkier");
+                mhRiderMale = existing != null ? existing : skierBody;
+            }
+            var at = Athletes[idx];
+            Transform want;
+            if (!at.female)
+            {
+                want = mhRiderMale;
+            }
+            else
+            {
+                bool isHannah = at.name == "LINNET" || at.name.IndexOf("HANNAH", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                ref Transform slot = ref (isHannah ? ref mhRiderHannah : ref mhRiderSofia);
+                if (slot == null)
+                {
+                    string resName = isHannah ? "SkierMH/Rider_MHSkier_Hannah" : "SkierMH/Rider_MHSkier_Sofia";
+                    var pf = Resources.Load<GameObject>(resName);
+                    if (pf != null)
+                    {
+                        var inst = Object.Instantiate(pf, mhRiderMale.parent, false);
+                        inst.name = isHannah ? "Rider_MHSkier_Hannah" : "Rider_MHSkier_Sofia";
+                        inst.transform.localPosition = mhRiderMale.localPosition;
+                        inst.transform.localRotation = mhRiderMale.localRotation;
+                        inst.transform.localScale = mhRiderMale.localScale;
+                        var ma = mhRiderMale.GetComponent<Animator>();
+                        var fa = inst.GetComponent<Animator>();
+                        if (ma != null && fa != null && ma.runtimeAnimatorController != null)
+                            fa.runtimeAnimatorController = ma.runtimeAnimatorController;
+                        slot = inst.transform;
+                    }
+                }
+                want = slot != null ? slot : mhRiderMale;
+            }
+            if (mhRiderMale != null) mhRiderMale.gameObject.SetActive(want == mhRiderMale);
+            if (mhRiderHannah != null) mhRiderHannah.gameObject.SetActive(want == mhRiderHannah);
+            if (mhRiderSofia != null) mhRiderSofia.gameObject.SetActive(want == mhRiderSofia);
+            skierBody = want;
+            var anim = want.GetComponent<Animator>();
+            if (anim != null) rig.RebindAnimator(anim);
+        }
+
         public void SetAthlete(int idx)
         {
             idx = ((idx % 4) + 4) % 4; AthleteIdx = idx; PlayerPrefs.SetInt("SkiView_AthleteIdx", idx);
             if (rig == null) return;
+            if (IsMHSkierPackage) SyncMHSkierVariant(idx);
             if (RosterAssetsExist()) BindRosterAssets(idx);
             else RosterBodyBound = false;
             EnsureHair125(); FGearSync10(); EnsureGear125();   /* dev10: respawn gear when M/F slalom set must change */

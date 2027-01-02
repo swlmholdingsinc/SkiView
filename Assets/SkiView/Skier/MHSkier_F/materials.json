@@ -1,0 +1,208 @@
+{
+  "version": "v107",
+  "updated_ct": "2027-01-02 08:59 CT",
+  "materials_per_skier": 3,
+  "expected_setpass_per_skier": 2,
+  "backface_culling_verified": true,
+  "gear_method": "body_topology_derived_solidified",
+  "solidify_thickness_mm": {
+    "vest": 3.0,
+    "shorts": 2.0,
+    "gloves": 1.2,
+    "fill_rim": true,
+    "inner_faces_inward": true,
+    "vest_rim": "rounded two-segment rim"
+  },
+  "gear_connected_components": {
+    "vest": 1,
+    "shorts": 1,
+    "gloves": 2,
+    "total": 4
+  },
+  "gear_non_manifold_edges": {
+    "LOD0": 0,
+    "LOD1": 0,
+    "LOD2": 0
+  },
+  "penetration_check_5poses": {
+    "A-pose": 0,
+    "@SlalomStance": 0,
+    "@LeanLeft": 0,
+    "FallForward": 0,
+    "DeepWaterStart": 0
+  },
+  "bones": 71,
+  "max_weights_per_vertex": [
+    4,
+    4,
+    2
+  ],
+  "lod_tris": {
+    "Body": [
+      16077,
+      5196,
+      2424
+    ],
+    "Gear": [
+      18926,
+      7682,
+      2506
+    ],
+    "Gear_LOD0_Parts": {
+      "Vest": 5436,
+      "Shorts": 3764,
+      "Gloves": 9726
+    },
+    "Hannah_HeadHair": [
+      25973,
+      6170,
+      2986
+    ],
+    "Sofia_HeadHair": [
+      25968,
+      6170,
+      2984
+    ],
+    "Total_Hannah": [
+      60976,
+      19048,
+      7916
+    ],
+    "Total_Sofia": [
+      60971,
+      19048,
+      7914
+    ]
+  },
+  "files": {
+    "body_gear_fbx": "SkiView_Body_MHSkier_F.fbx",
+    "hannah_head_hair_fbx": "SkiView_Head_MHSkier_Hannah.fbx",
+    "sofia_head_hair_fbx": "SkiView_Head_MHSkier_Sofia.fbx",
+    "power_grip_anim_fbx": "SkiView_Anim_PowerGrip_13in_F.fbx",
+    "review_sheet": "SkiView_MHSkier_F_ReviewSheet.jpg"
+  },
+  "materials": [
+    {
+      "name": "M_MHSkier_Hannah_Skin",
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "textures": {
+        "_BaseMap": "Textures/T_Hannah_SkinAtlas_BaseColor_4x2k.png",
+        "_BumpMap": "Textures/T_Hannah_SkinAtlas_Normal_4x2k.png",
+        "_MetallicGlossMap": "Textures/T_Hannah_SkinAtlas_MaskMS_2x1k.png"
+      }
+    },
+    {
+      "name": "M_MHSkier_Sofia_Skin",
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "textures": {
+        "_BaseMap": "Textures/T_Sofia_SkinAtlas_BaseColor_4x2k.png",
+        "_BumpMap": "Textures/T_Sofia_SkinAtlas_Normal_4x2k.png",
+        "_MetallicGlossMap": "Textures/T_Sofia_SkinAtlas_MaskMS_2x1k.png"
+      }
+    },
+    {
+      "name": "M_MHSkier_F_GearAtlas",
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "textures": {
+        "_BaseMap": "Textures/T_MHSkier_F_GearAtlas_BaseColor_2k.png",
+        "_BumpMap": "Textures/T_MHSkier_F_GearAtlas_Normal_2k.png",
+        "_MetallicGlossMap": "Textures/T_MHSkier_F_GearAtlas_MaskMS_1k.png"
+      }
+    },
+    {
+      "name": "M_MHSkier_Hannah_Hair",
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque_AlphaClip",
+      "alpha_clip": 0.35,
+      "textures": {
+        "_BaseMap": "Textures/T_Hannah_Hair_BaseColorAlpha_1k.png",
+        "_BumpMap": "Textures/T_Hannah_Hair_Normal_1k.png",
+        "_MetallicGlossMap": "Textures/T_Hannah_Hair_MaskMS_512.png"
+      }
+    },
+    {
+      "name": "M_MHSkier_Sofia_Hair",
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque_AlphaClip",
+      "alpha_clip": 0.35,
+      "textures": {
+        "_BaseMap": "Textures/T_Sofia_Hair_BaseColorAlpha_1k.png",
+        "_BumpMap": "Textures/T_Sofia_Hair_Normal_1k.png",
+        "_MetallicGlossMap": "Textures/T_Sofia_Hair_MaskMS_512.png"
+      }
+    }
+  ],
+  "penetration_check_all_lods": {
+    "Rest": [
+      0,
+      0,
+      0
+    ],
+    "A-pose": [
+      0,
+      0,
+      0
+    ],
+    "@SlalomStance": [
+      0,
+      0,
+      0
+    ],
+    "@LeanLeft": [
+      0,
+      0,
+      0
+    ],
+    "FallForward": [
+      0,
+      0,
+      0
+    ],
+    "DeepWaterStart": [
+      0,
+      0,
+      0
+    ]
+  },
+  "gear_atlas_back_collar_panel": {
+    "color": "muted warm off-white",
+    "location": "soft-edged curved band below the back collar",
+    "finish": "matte, non-metallic, same roughness as surrounding neoprene",
+    "edge": "feathered",
+    "text_or_logos": false
+  },
+  "gear_atlas_vest_uv": {
+    "front_u_center": 0.13,
+    "back_u_center": 0.37,
+    "v_range": [
+      0.5,
+      1.0
+    ]
+  },
+  "median_clearance_mm": {
+    "vest": [
+      14.48,
+      10.84,
+      12.07
+    ],
+    "shorts": [
+      4.77,
+      4.99,
+      7.06
+    ]
+  },
+  "skin_neck_match": {
+    "per_athlete": [
+      "Hannah",
+      "Sofia"
+    ],
+    "method": "body albedo matched to each head neck, with local blending around the seam",
+    "changed_maps": [
+      "_BaseMap"
+    ],
+    "geometry": "shared neck ring at z=1.425 m on all LODs; head normals and seam weights transferred to the body"
+  }
+}

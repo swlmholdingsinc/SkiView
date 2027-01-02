@@ -18,26 +18,41 @@ namespace SkiView
                     if (jphase == JPhase.Ramp && !popped) return "POP";
                     return "";
                 }
-                string setUp = "SET UP · " + (jumpMode ? "JUMP" : SkierSim.ROPE_LABEL[sim.ropeIndex]);
                 if (spinCall && turnaround)
                 {   // pass 19 spin turn: SPIN TURN while the boat pivots, then SET UP · <next rope> OFF
-                    if (mode == Mode.Sink) return spinSeen && !path.InSpin(boatS) ? setUp : "SPIN TURN";
-                    return mode == Mode.Turn && passes > 0 && sim.ropeM <= ropeTarget + 0.01f ? setUp : mode == Mode.DeepStart ? "DEEP-WATER START" : "SPIN TURN";
+                    if (mode == Mode.Sink) return spinSeen && !path.InSpin(boatS) ? HudSetUpCall() : "SPIN TURN";
+                    return mode == Mode.Turn && passes > 0 && sim.ropeM <= ropeTarget + 0.01f ? HudSetUpCall() : mode == Mode.DeepStart ? "DEEP-WATER START" : "SPIN TURN";
                 }
                 if (mode == Mode.Turn && turnaround && passes > 0 && path.spins != null && path.SpinAhead(boatS, 220f)) return "SPIN TURN";
                 if (DropPullingOut) return "PULL OUT WIDE";
                 if (dropPh >= 2 && mode == Mode.Sink) return RopeChoiceOpen ? (CanShorten ? "SAME LENGTH OR SHORTEN?" : "SAME LENGTH") : dropChosen ? (sim.ropeM > ropeTarget + 0.01f ? "SHORTENING ROPE" : "GET READY") : "SETTLING IN";   // 207
                 if (mode == Mode.Sink) return "SETTLING IN";
                 if (mode == Mode.DeepStart) return "DEEP-WATER START";
-                if (mode == Mode.Fallen) return string.IsNullOrEmpty(sim.message) ? "FALL" : sim.message.ToUpperInvariant();
-                if (mode == Mode.Turn && passes > 0) return sim.ropeM > ropeTarget + 0.01f || !turnaroundSetUp ? "AROUND THE ISLAND" : "SET UP · " + (jumpMode ? "JUMP" : SkierSim.ROPE_LABEL[sim.ropeIndex]);
+                if (mode == Mode.Fallen)
+                {
+                    if (string.IsNullOrEmpty(sim.message)) return "FALL";
+                    if (hudFallMsg != sim.message) { hudFallMsg = sim.message; hudFallUpper = sim.message.ToUpperInvariant(); }
+                    return hudFallUpper;
+                }
+                if (mode == Mode.Turn && passes > 0) return sim.ropeM > ropeTarget + 0.01f || !turnaroundSetUp ? "AROUND THE ISLAND" : HudSetUpCall();
                 return "";
             }
+        }
+        string hudFallMsg, hudFallUpper, hudSetUpJump = "SET UP · JUMP";
+        string[] hudSetUpRope;
+        string HudSetUpCall()
+        {
+            if (jumpMode) return hudSetUpJump;
+            if (sim == null) return "SET UP · JUMP";
+            int i = Mathf.Clamp(sim.ropeIndex, 0, SkierSim.ROPE_LABEL.Length - 1);
+            if (hudSetUpRope == null || hudSetUpRope.Length != SkierSim.ROPE_LABEL.Length) hudSetUpRope = new string[SkierSim.ROPE_LABEL.Length];
+            return hudSetUpRope[i] ?? (hudSetUpRope[i] = "SET UP · " + SkierSim.ROPE_LABEL[i]);
         }
         bool turnaroundSetUp => !turnaround || (path.Progress(boatS) > -250f && path.Progress(boatS) < 0f);   // b9.1: towed turn -> SET UP on the run-in
         public bool InTurnaround => turnaround && (mode == Mode.Sink || mode == Mode.DeepStart || mode == Mode.Turn);
         public bool CutOn => cutOn; public bool Popped => popped;
-        public static bool HudHidden => SkiViewArgs.Get("hud") == "0";
+        static int hudHiddenCached = -1;
+        public static bool HudHidden { get { if (hudHiddenCached < 0) hudHiddenCached = SkiViewArgs.Get("hud") == "0" ? 1 : 0; return hudHiddenCached == 1; } }
         bool argsApplied;
         void ApplyArgs()
         {
