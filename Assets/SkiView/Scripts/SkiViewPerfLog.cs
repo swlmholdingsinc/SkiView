@@ -185,6 +185,9 @@ namespace SkiView
         static int[] cachedRendererKeyStart;
         static int[] cachedRendererKeyCount;
         static int[] cachedPassKeys;
+        static int[] cachedDepthKeys;
+        static int[] cachedShadowKeys;
+        static byte[] cachedCloneFlags;
         static int cachedPassKeyN;
         static bool[] cachedRendererShadow;
         static LODGroup[] cachedRendererLod;
@@ -201,8 +204,9 @@ namespace SkiView
         static int cachedCascades = 1;
         static int cachedTreeSetPass, cachedTreeBatches, cachedTreeShadowSetPass, cachedTreeShadowBatches;
         static readonly Plane[] frustumPlanes = new Plane[6];
-        static readonly int[] matScratch = new int[256];
+        static readonly int[] matScratch = new int[512];
         static readonly int[] treeMatScratch = new int[256];
+        static readonly int[] treeDepthScratch = new int[256];
         static readonly int[] treeShadowScratch = new int[256];
         static readonly List<Material> matList = new List<Material>(16);
         static readonly List<Renderer> treeRendList = new List<Renderer>(32);
@@ -211,7 +215,25 @@ namespace SkiView
         static readonly int[] ownerShadowMatN = new int[4];
         static readonly int[] ownerShadowBatchN = new int[4];
         static readonly int[] ownerTotalN = new int[4];
-        static readonly char[] lineBuf = new char[2048];
+        const int KEY_CAP = 512;
+        static readonly int[] gMainKey = new int[KEY_CAP];
+        static readonly int[] gMainVote = new int[KEY_CAP * 4];
+        static readonly int[] gShadowKey = new int[KEY_CAP];
+        static readonly int[] gShadowVote = new int[KEY_CAP * 4];
+        static int gMainN, gShadowN;
+        static int cachedTreeDepthSetPass;
+        static int cachedTerrainSetPass;
+        static int cachedUiSetPass;
+        static int cachedCloneDrawN;
+        static int ownerSumN;
+        static int reconEngineSetPass;
+        static float reconDeltaPct;
+        static bool reconVerified;
+        static bool cachedDepthPassOn;
+        static readonly int[] loggedBadBounds = new int[128];
+        static int loggedBadBoundsN;
+        static readonly char[] pathBuf = new char[256];
+        static readonly char[] lineBuf = new char[2304];
         static int lp;
 
         // Mode timeline & per-lake steady-state aggregation
@@ -362,74 +384,199 @@ namespace SkiView
             return n != null && n.IndexOf("(Instance)", StringComparison.Ordinal) >= 0;
         }
 
-        static int PassKeyOf(Material mat)
+        static Material VariantMaterial(Material mat)
         {
-            if (mat == null) return 0;
+            if (mat == null) return null;
             Material src = SrpVariantMaterialCache.ResolveBase(mat);
             if (src == null) src = mat;
-            bool clone = src == mat && IsInstanceClone(mat);
-            Shader sh = src.shader;
-            int shaderId = sh != null ? sh.GetInstanceID() : 0;
-            int kw = KeywordHash(src);
-            int queue = src.renderQueue;
-            Texture tex = src.mainTexture;
-            if (tex == null && src.HasProperty("_BaseMap")) tex = src.GetTexture("_BaseMap");
-            int texId = tex != null ? tex.GetInstanceID() : 0;
-            int srcId = clone ? 0 : src.GetInstanceID();
+            if (src != mat && KeywordHash(mat) != KeywordHash(src)) return mat;
+            if (src == mat && IsInstanceClone(mat)) return mat;
+            return src;
+        }
+
+        static bool IsMaterialClone(Material mat)
+        {
+            if (mat == null) return false;
+            Material src = SrpVariantMaterialCache.ResolveBase(mat);
+            if (src != null && src != mat) return true;
+            return IsInstanceClone(mat);
+        }
+
+        static int FindPassIndex(Shader sh, string a, string b, string c)
+        {
+            if (sh == null) return -1;
+            int p = sh.FindPass(a);
+            if (p >= 0) return p;
+            if (b != null)
+            {
+                p = sh.FindPass(b);
+                if (p >= 0) return p;
+            }
+            if (c != null)
+            {
+                p = sh.FindPass(c);
+                if (p >= 0) return p;
+            }
+            return -1;
+        }
+
+        static int VariantPassKey(Material mat, int pass)
+        {
+            if (mat == null || pass < 0) return 0;
+            Material vm = VariantMaterial(mat);
+            if (vm == null || vm.shader == null) return 0;
+            int shaderId = vm.shader.GetInstanceID();
+            int kw = KeywordHash(vm);
             unchecked
             {
                 int h = 17;
                 h = h * 31 + shaderId;
                 h = h * 31 + kw;
-                h = h * 31 + queue;
-                h = h * 31 + texId;
-                h = h * 31 + srcId;
+                h = h * 31 + pass;
                 return h == 0 ? 1 : h;
             }
         }
 
+        static int PassKeyOf(Material mat)
+        {
+            if (mat == null || mat.shader == null) return 0;
+            int pass = FindPassIndex(mat.shader, "UniversalForward", "ForwardLit", "SRPDefaultUnlit");
+            if (pass < 0) pass = 0;
+            if (!mat.GetShaderPassEnabled(mat.shader.GetPassName(pass))) return 0;
+            return VariantPassKey(mat, pass);
+        }
+
+        static int DepthPassKeyOf(Material mat)
+        {
+            if (mat == null || mat.shader == null) return 0;
+            int pass = FindPassIndex(mat.shader, "DepthOnly", "DepthNormals", null);
+            if (pass < 0) return 0;
+            if (!mat.GetShaderPassEnabled(mat.shader.GetPassName(pass))) return 0;
+            return VariantPassKey(mat, pass);
+        }
+
+        static int ShadowPassKeyOf(Material mat)
+        {
+            if (mat == null || mat.shader == null) return 0;
+            int pass = mat.shader.FindPass("ShadowCaster");
+            if (pass < 0) return 0;
+            if (!mat.GetShaderPassEnabled("ShadowCaster")) return 0;
+            return VariantPassKey(mat, pass);
+        }
+
+        static bool NameHas(Transform t, string token)
+        {
+            while (t != null)
+            {
+                if (t.name.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                t = t.parent;
+            }
+            return false;
+        }
+
         static int OwnerOf(Renderer r, SkiViewGame game)
         {
-            int layer = r.gameObject.layer;
-            if (layer == PlanarReflection.SKIER_BODY_LAYER || layer == PlanarReflection.FP_LAYER) return OWNER_SKIER;
             Transform t = r.transform;
+            if (r is ParticleSystemRenderer) return OWNER_RUNTIME;
+            if (NameHas(t, "Spray") || NameHas(t, "Wake") || NameHas(t, "SkiSpray")) return OWNER_RUNTIME;
+            if (NameHas(t, "SkiViewUI") || NameHas(t, "Canvas") || NameHas(t, "EventSystem") ||
+                NameHas(t, "Volume") || NameHas(t, "ContactShadow"))
+                return OWNER_RUNTIME;
+
+            if (NameHas(t, "Crew_Driver") || NameHas(t, "DriverAtlas") || NameHas(t, "Driver_Atlas"))
+                return OWNER_SKIER;
+
             Transform heroBoat = HeroBoatRoot(game);
             if (game != null)
             {
-                if (game.skier != null && (t == game.skier || t.IsChildOf(game.skier))) return OWNER_SKIER;
-                if (game.rig != null && t.IsChildOf(game.rig.transform)) return OWNER_SKIER;
-                if (game.ski != null && (t == game.ski || t.IsChildOf(game.ski))) return OWNER_SKIER;
-                if (game.jumpSkiL != null && (t == game.jumpSkiL || t.IsChildOf(game.jumpSkiL))) return OWNER_SKIER;
-                if (game.jumpSkiR != null && (t == game.jumpSkiR || t.IsChildOf(game.jumpSkiR))) return OWNER_SKIER;
-                if (IsUnder(t, heroBoat)) return OWNER_BOAT;
-                if (IsUnder(t, game.handle)) return OWNER_BOAT;
+                if (game.ski != null && IsUnder(t, game.ski)) return OWNER_BOAT;
+                if (game.jumpSkiL != null && IsUnder(t, game.jumpSkiL)) return OWNER_BOAT;
+                if (game.jumpSkiR != null && IsUnder(t, game.jumpSkiR)) return OWNER_BOAT;
+                if (game.handle != null && IsUnder(t, game.handle)) return OWNER_BOAT;
                 if (game.rope != null && IsUnder(t, game.rope.transform)) return OWNER_BOAT;
-                if (game.boatSpray != null && IsUnder(t, game.boatSpray.transform)) return OWNER_BOAT;
-                if (game.boatSheet != null && IsUnder(t, game.boatSheet.transform)) return OWNER_BOAT;
+                if (game.jumpRamp != null && IsUnder(t, game.jumpRamp)) return OWNER_BOAT;
+                if (game.boatSpray != null && IsUnder(t, game.boatSpray.transform)) return OWNER_RUNTIME;
+                if (game.boatSheet != null && IsUnder(t, game.boatSheet.transform)) return OWNER_RUNTIME;
             }
-            else if (IsUnder(t, heroBoat)) return OWNER_BOAT;
-            while (t != null)
+            if (NameHas(t, "TrickSki") || NameHas(t, "Binding") || NameHas(t, "Buoy") ||
+                NameHas(t, "JumpRamp") || NameHas(t, "RopeV2_Runtime") || NameHas(t, "Handle"))
+                return OWNER_BOAT;
+
+            int layer = r.gameObject.layer;
+            if (layer == PlanarReflection.SKIER_BODY_LAYER || layer == PlanarReflection.FP_LAYER) return OWNER_SKIER;
+            if (game != null)
             {
-                string n = t.name;
-                if (n.IndexOf("SkiViewUI", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    n.IndexOf("Canvas", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    n.IndexOf("EventSystem", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    n.IndexOf("Volume", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    n.IndexOf("ContactShadow", StringComparison.OrdinalIgnoreCase) >= 0)
-                    return OWNER_RUNTIME;
-                if (n == "Boat_SWLM_SkiView" || n == "RopeV2_Runtime")
-                    return OWNER_BOAT;
-                if (n.IndexOf("mixamorig", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    n.IndexOf("Skier", StringComparison.OrdinalIgnoreCase) >= 0)
-                    return OWNER_SKIER;
-                t = t.parent;
+                if (game.skier != null && IsUnder(t, game.skier)) return OWNER_SKIER;
+                if (game.rig != null && t.IsChildOf(game.rig.transform)) return OWNER_SKIER;
+                if (game.skierBody != null && IsUnder(t, game.skierBody)) return OWNER_SKIER;
             }
-            if (r is ParticleSystemRenderer)
-            {
-                string pn = r.name;
-                if (pn.IndexOf("Spray", StringComparison.OrdinalIgnoreCase) >= 0) return OWNER_SKIER;
-            }
+            if (NameHas(t, "mixamorig") || NameHas(t, "Rider_") || NameHas(t, "Vest") ||
+                NameHas(t, "Hair") || NameHas(t, "Glove"))
+                return OWNER_SKIER;
+
+            if (IsUnder(t, heroBoat) || NameHas(t, "Boat_SWLM_SkiView")) return OWNER_BOAT;
             return OWNER_ENV;
+        }
+
+        static bool BoundsFinite(Bounds b)
+        {
+            Vector3 c = b.center;
+            Vector3 e = b.extents;
+            return float.IsFinite(c.x) && float.IsFinite(c.y) && float.IsFinite(c.z) &&
+                   float.IsFinite(e.x) && float.IsFinite(e.y) && float.IsFinite(e.z);
+        }
+
+        static void LogBadBoundsOnce(Renderer r)
+        {
+            if (r == null) return;
+            int id = r.GetInstanceID();
+            for (int i = 0; i < loggedBadBoundsN; i++) if (loggedBadBounds[i] == id) return;
+            if (loggedBadBoundsN < loggedBadBounds.Length) loggedBadBounds[loggedBadBoundsN++] = id;
+            int depth = 0;
+            Transform t = r.transform;
+            while (t != null && depth < 24) { depth++; t = t.parent; }
+            int n = 0;
+            for (int d = depth - 1; d >= 0; d--)
+            {
+                Transform cur = r.transform;
+                for (int u = 0; u < d; u++) cur = cur.parent;
+                if (n > 0 && n < pathBuf.Length) pathBuf[n++] = '/';
+                string nm = cur.name;
+                for (int c = 0; c < nm.Length && n < pathBuf.Length; c++) pathBuf[n++] = nm[c];
+            }
+            LogEvent("nonfinite_bounds", "frame=" + frameIndex + ";path=" + new string(pathBuf, 0, n));
+        }
+
+        static void VoteKey(int[] keys, int[] votes, ref int n, int key, int owner)
+        {
+            if (key == 0) return;
+            for (int i = 0; i < n; i++)
+            {
+                if (keys[i] != key) continue;
+                votes[i * 4 + owner]++;
+                return;
+            }
+            if (n >= KEY_CAP) return;
+            keys[n] = key;
+            votes[n * 4] = 0; votes[n * 4 + 1] = 0; votes[n * 4 + 2] = 0; votes[n * 4 + 3] = 0;
+            votes[n * 4 + owner] = 1;
+            n++;
+        }
+
+        static void AssignVotes(int[] votes, int n, int[] ownerN)
+        {
+            for (int o = 0; o < 4; o++) ownerN[o] = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int best = 0;
+                int bestV = votes[i * 4];
+                for (int o = 1; o < 4; o++)
+                {
+                    int v = votes[i * 4 + o];
+                    if (v > bestV) { bestV = v; best = o; }
+                }
+                ownerN[best]++;
+            }
         }
 
         static void RefreshLodCaches()
@@ -529,12 +676,24 @@ namespace SkiView
             if (cachedPassKeys != null && cachedPassKeys.Length >= need) return;
             int cap = Mathf.NextPowerOfTwo(Mathf.Max(64, need));
             var next = new int[cap];
+            var nextD = new int[cap];
+            var nextS = new int[cap];
+            var nextC = new byte[cap];
             if (cachedPassKeys != null)
             {
                 int n = cachedPassKeyN < cachedPassKeys.Length ? cachedPassKeyN : cachedPassKeys.Length;
-                for (int i = 0; i < n; i++) next[i] = cachedPassKeys[i];
+                for (int i = 0; i < n; i++)
+                {
+                    next[i] = cachedPassKeys[i];
+                    nextD[i] = cachedDepthKeys[i];
+                    nextS[i] = cachedShadowKeys[i];
+                    nextC[i] = cachedCloneFlags[i];
+                }
             }
             cachedPassKeys = next;
+            cachedDepthKeys = nextD;
+            cachedShadowKeys = nextS;
+            cachedCloneFlags = nextC;
         }
 
         static int LodIndexOf(LODGroup lg, Renderer r)
@@ -564,7 +723,8 @@ namespace SkiView
             if (cachedInstTrees == null || !cachedInstTrees.enabled || cachedTerrain.terrainData == null) return;
 
             var protos = cachedTerrain.terrainData.treePrototypes;
-            int matN = 0, shN = 0, draws = 0, shDraws = 0;
+            int matN = 0, depthN = 0, shN = 0, draws = 0, shDraws = 0;
+            cachedTreeDepthSetPass = 0;
             for (int p = 0; p < protos.Length; p++)
             {
                 var pf = protos[p].prefab;
@@ -593,22 +753,36 @@ namespace SkiView
                     for (int m = 0; m < matList.Count; m++)
                     {
                         int key = PassKeyOf(matList[m]);
-                        if (key == 0) continue;
-                        bool seen = false;
-                        for (int s = 0; s < matN; s++) if (treeMatScratch[s] == key) { seen = true; break; }
-                        if (!seen && matN < treeMatScratch.Length) treeMatScratch[matN++] = key;
-                        if (lod0Draw) draws++;
+                        if (key != 0)
+                        {
+                            bool seen = false;
+                            for (int s = 0; s < matN; s++) if (treeMatScratch[s] == key) { seen = true; break; }
+                            if (!seen && matN < treeMatScratch.Length) treeMatScratch[matN++] = key;
+                            if (lod0Draw) draws++;
+                        }
+                        int dkey = DepthPassKeyOf(matList[m]);
+                        if (dkey != 0)
+                        {
+                            bool dseen = false;
+                            for (int s = 0; s < depthN; s++) if (treeDepthScratch[s] == dkey) { dseen = true; break; }
+                            if (!dseen && depthN < treeDepthScratch.Length) treeDepthScratch[depthN++] = dkey;
+                        }
                         if (castSh)
                         {
-                            bool shSeen = false;
-                            for (int s = 0; s < shN; s++) if (treeShadowScratch[s] == key) { shSeen = true; break; }
-                            if (!shSeen && shN < treeShadowScratch.Length) treeShadowScratch[shN++] = key;
-                            if (lod0Draw) shDraws++;
+                            int skey = ShadowPassKeyOf(matList[m]);
+                            if (skey != 0)
+                            {
+                                bool shSeen = false;
+                                for (int s = 0; s < shN; s++) if (treeShadowScratch[s] == skey) { shSeen = true; break; }
+                                if (!shSeen && shN < treeShadowScratch.Length) treeShadowScratch[shN++] = skey;
+                                if (lod0Draw) shDraws++;
+                            }
                         }
                     }
                 }
             }
             cachedTreeSetPass = matN;
+            cachedTreeDepthSetPass = depthN;
             cachedTreeBatches = draws;
             cachedTreeShadowSetPass = shN;
             cachedTreeShadowBatches = shDraws;
@@ -682,10 +856,14 @@ namespace SkiView
                 int start = cachedPassKeyN;
                 for (int m = 0; m < matList.Count; m++)
                 {
-                    int key = PassKeyOf(matList[m]);
-                    if (key == 0) continue;
+                    var mat = matList[m];
+                    if (mat == null) continue;
                     EnsurePassKeyCap(cachedPassKeyN + 1);
-                    cachedPassKeys[cachedPassKeyN++] = key;
+                    cachedPassKeys[cachedPassKeyN] = PassKeyOf(mat);
+                    cachedDepthKeys[cachedPassKeyN] = DepthPassKeyOf(mat);
+                    cachedShadowKeys[cachedPassKeyN] = ShadowPassKeyOf(mat);
+                    cachedCloneFlags[cachedPassKeyN] = IsMaterialClone(mat) ? (byte)1 : (byte)0;
+                    cachedPassKeyN++;
                 }
                 cachedRendererKeyStart[cachedRendererN] = start;
                 cachedRendererKeyCount[cachedRendererN] = cachedPassKeyN - start;
@@ -695,8 +873,22 @@ namespace SkiView
             cachedTerrain = Terrain.activeTerrain;
             RefreshLodCaches();
             RefreshInstancedTreeCosts();
+            cachedTerrainSetPass = 0;
+            if (cachedTerrain != null && cachedTerrain.drawHeightmap && cachedTerrain.terrainData != null)
+            {
+                int layers = cachedTerrain.terrainData.alphamapLayers;
+                cachedTerrainSetPass = layers > 0 ? (layers + 3) / 4 : 1;
+            }
+            cachedUiSetPass = 0;
+            var canvases = UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+            for (int i = 0; i < canvases.Length; i++)
+            {
+                var cv = canvases[i];
+                if (cv != null && cv.enabled && cv.gameObject.activeInHierarchy && cv.isRootCanvas) cachedUiSetPass++;
+            }
             cachedCascades = Mathf.Max(1, QualitySettings.shadowCascades);
             var rp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            cachedDepthPassOn = rp != null && rp.supportsCameraDepthTexture;
             if (rp != null) cachedCascades = Mathf.Max(1, rp.shadowCascadeCount);
             cachedReflCam = null;
             var cams = Camera.allCameras;
@@ -733,6 +925,9 @@ namespace SkiView
             out int reflBatches, out int reflSetPass)
         {
             mainBatches = 0; mainSetPass = 0; shadowBatches = 0; shadowSetPass = 0; reflBatches = 0; reflSetPass = 0;
+            cachedCloneDrawN = 0;
+            gMainN = 0;
+            gShadowN = 0;
             for (int o = 0; o < 4; o++)
             {
                 ownerMatN[o] = 0; ownerBatchN[o] = 0; ownerShadowMatN[o] = 0; ownerShadowBatchN[o] = 0; ownerTotalN[o] = 0;
@@ -748,91 +943,109 @@ namespace SkiView
             Vector3 cp = cam != null ? cam.transform.position : Vector3.zero;
             RefreshLodActiveMasks();
 
-            for (int o = 0; o < 4; o++)
+            for (int i = 0; i < cachedRendererN; i++)
             {
-                int matN = 0;
-                int batches = 0;
-                for (int i = 0; i < cachedRendererN; i++)
+                var r = cachedRenderers[i];
+                if (!RendererIsDrawing(i, r)) continue;
+                if (((1 << r.gameObject.layer) & camMask) == 0) continue;
+                Bounds bb = r.bounds;
+                if (!BoundsFinite(bb)) { LogBadBoundsOnce(r); continue; }
+                if (havePlanes && !GeometryUtility.TestPlanesAABB(frustumPlanes, bb)) continue;
+                int owner = cachedRendererOwner[i];
+                ownerBatchN[owner] += cachedRendererSubs[i];
+                mainBatches += cachedRendererSubs[i];
+                int start = cachedRendererKeyStart[i];
+                int cnt = cachedRendererKeyCount[i];
+                for (int k = 0; k < cnt; k++)
                 {
-                    if (cachedRendererOwner[i] != o) continue;
-                    var r = cachedRenderers[i];
-                    if (!RendererIsDrawing(i, r)) continue;
-                    if (((1 << r.gameObject.layer) & camMask) == 0) continue;
-                    if (havePlanes && !GeometryUtility.TestPlanesAABB(frustumPlanes, r.bounds)) continue;
-                    batches += cachedRendererSubs[i];
-                    int start = cachedRendererKeyStart[i];
-                    int cnt = cachedRendererKeyCount[i];
-                    for (int k = 0; k < cnt; k++)
-                    {
-                        int key = cachedPassKeys[start + k];
-                        if (key != 0) AddMat(key, ref matN);
-                    }
+                    int slot = start + k;
+                    VoteKey(gMainKey, gMainVote, ref gMainN, cachedPassKeys[slot], owner);
+                    if (cachedDepthPassOn) VoteKey(gMainKey, gMainVote, ref gMainN, cachedDepthKeys[slot], owner);
+                    if (cachedCloneFlags[slot] != 0) cachedCloneDrawN++;
                 }
-                ownerBatchN[o] = batches;
-                ownerMatN[o] = matN;
-                mainBatches += batches;
-                mainSetPass += matN;
             }
 
             if (cachedInstTrees != null && cachedInstTrees.enabled)
             {
                 mainBatches += cachedTreeBatches;
-                mainSetPass += cachedTreeSetPass;
                 ownerBatchN[OWNER_ENV] += cachedTreeBatches;
-                ownerMatN[OWNER_ENV] += cachedTreeSetPass;
+                for (int s = 0; s < cachedTreeSetPass; s++) VoteKey(gMainKey, gMainVote, ref gMainN, treeMatScratch[s], OWNER_ENV);
+                if (cachedDepthPassOn)
+                    for (int s = 0; s < cachedTreeDepthSetPass; s++) VoteKey(gMainKey, gMainVote, ref gMainN, treeDepthScratch[s], OWNER_ENV);
             }
             else if (cachedTerrain != null && cachedTerrain.drawTreesAndFoliage)
             {
                 mainBatches += 8;
-                mainSetPass += 2;
                 ownerBatchN[OWNER_ENV] += 8;
-                ownerMatN[OWNER_ENV] += 2;
+                VoteKey(gMainKey, gMainVote, ref gMainN, 0x51A7E001, OWNER_ENV);
+                VoteKey(gMainKey, gMainVote, ref gMainN, 0x51A7E002, OWNER_ENV);
             }
 
-            // Shadow passes: count to the caster's owner, times cascade count.
+            for (int t = 0; t < cachedTerrainSetPass; t++)
+                VoteKey(gMainKey, gMainVote, ref gMainN, 0x7E11A100 + t, OWNER_ENV);
+            if (cam != null && cam.clearFlags == CameraClearFlags.Skybox)
+                VoteKey(gMainKey, gMainVote, ref gMainN, 0x5B0B0001, OWNER_ENV);
+            for (int u = 0; u < cachedUiSetPass; u++)
+                VoteKey(gMainKey, gMainVote, ref gMainN, 0x0C1A0001 + u, OWNER_RUNTIME);
+
+            AssignVotes(gMainVote, gMainN, ownerMatN);
+            for (int o = 0; o < 4; o++) mainSetPass += ownerMatN[o];
+
             int cascades = Mathf.Max(1, cachedCascades);
-            for (int o = 0; o < 4; o++)
+            for (int i = 0; i < cachedRendererN; i++)
             {
-                int matN = 0;
-                int batches = 0;
-                for (int i = 0; i < cachedRendererN; i++)
-                {
-                    if (cachedRendererOwner[i] != o) continue;
-                    var r = cachedRenderers[i];
-                    if (!RendererCastsShadowNow(i, r)) continue;
-                    if (shadowDist > 0f && Vector3.Distance(r.bounds.ClosestPoint(cp), cp) > shadowDist) continue;
-                    batches += cachedRendererSubs[i] * cascades;
-                    int start = cachedRendererKeyStart[i];
-                    int cnt = cachedRendererKeyCount[i];
-                    for (int k = 0; k < cnt; k++)
-                    {
-                        int key = cachedPassKeys[start + k];
-                        if (key != 0) AddMat(key, ref matN);
-                    }
-                }
-                ownerShadowBatchN[o] = batches;
-                ownerShadowMatN[o] = matN;
-                shadowBatches += batches;
-                shadowSetPass += matN;
+                var r = cachedRenderers[i];
+                if (!RendererCastsShadowNow(i, r)) continue;
+                Bounds bb = r.bounds;
+                if (!BoundsFinite(bb)) { LogBadBoundsOnce(r); continue; }
+                if (shadowDist > 0f && Vector3.Distance(bb.ClosestPoint(cp), cp) > shadowDist) continue;
+                int owner = cachedRendererOwner[i];
+                ownerShadowBatchN[owner] += cachedRendererSubs[i] * cascades;
+                shadowBatches += cachedRendererSubs[i] * cascades;
+                int start = cachedRendererKeyStart[i];
+                int cnt = cachedRendererKeyCount[i];
+                for (int k = 0; k < cnt; k++)
+                    VoteKey(gShadowKey, gShadowVote, ref gShadowN, cachedShadowKeys[start + k], owner);
             }
 
             if (cachedInstTrees != null && cachedInstTrees.enabled)
             {
                 ownerShadowBatchN[OWNER_ENV] += cachedTreeShadowBatches * cascades;
-                ownerShadowMatN[OWNER_ENV] += cachedTreeShadowSetPass;
                 shadowBatches += cachedTreeShadowBatches * cascades;
-                shadowSetPass += cachedTreeShadowSetPass;
+                for (int s = 0; s < cachedTreeShadowSetPass; s++)
+                    VoteKey(gShadowKey, gShadowVote, ref gShadowN, treeShadowScratch[s], OWNER_ENV);
             }
 
+            AssignVotes(gShadowVote, gShadowN, ownerShadowMatN);
             for (int o = 0; o < 4; o++)
-                ownerTotalN[o] = ownerMatN[o] + ownerShadowMatN[o];
+            {
+                ownerShadowMatN[o] *= cascades;
+                shadowSetPass += ownerShadowMatN[o];
+                ownerTotalN[o] = ownerMatN[o];
+            }
 
             if (cachedReflCam != null)
             {
-                // Planar reflection is currently forced off in PlanarReflection; count only if a live camera exists.
                 reflBatches = mainBatches;
                 reflSetPass = mainSetPass;
             }
+        }
+
+        static void ReconcileSetPass(long engineSetPass)
+        {
+            ownerSumN = 0;
+            for (int o = 0; o < 4; o++) ownerSumN += ownerMatN[o] + ownerShadowMatN[o];
+            reconEngineSetPass = (int)engineSetPass;
+            if (engineSetPass <= 0)
+            {
+                reconDeltaPct = 100f;
+                reconVerified = false;
+                return;
+            }
+            float delta = ownerSumN - engineSetPass;
+            if (delta < 0f) delta = -delta;
+            reconDeltaPct = (delta * 100f) / engineSetPass;
+            reconVerified = reconDeltaPct <= 5f;
         }
 
         static void BeginLakeAgg(string sceneName, double nowS)
@@ -1068,7 +1281,7 @@ namespace SkiView
             FrameTimingManager.CaptureFrameTimings();
 
             framesW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_frames.csv"), false, Encoding.UTF8);
-            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase,engine_batches,engine_setpass,main_batches,main_setpass,shadow_batches,shadow_setpass,refl_batches,refl_setpass,env_setpass,boat_setpass,skier_setpass,runtime_setpass,env_shadow_setpass,boat_shadow_setpass,skier_shadow_setpass,runtime_shadow_setpass,env_batches,boat_batches,skier_batches,runtime_batches,ft_samples,cpu_render_src,gpu_src,cpu_main_src,render_submit_ms,render_submit_src");
+            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase,engine_batches,engine_setpass,main_batches,main_setpass,shadow_batches,shadow_setpass,refl_batches,refl_setpass,env_setpass,boat_setpass,skier_setpass,runtime_setpass,env_shadow_setpass,boat_shadow_setpass,skier_shadow_setpass,runtime_shadow_setpass,env_batches,boat_batches,skier_batches,runtime_batches,ft_samples,cpu_render_src,gpu_src,cpu_main_src,render_submit_ms,render_submit_src,owner_sum,setpass_delta_pct,setpass_recon,material_clone_count");
 
             eventsW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_events.csv"), false, Encoding.UTF8);
             eventsW.WriteLine("frame,t_s,event,detail");
@@ -1431,7 +1644,11 @@ namespace SkiView
             LStr(SrcName(GpuSrcNames, gpuSrc)); LComma();
             LStr(SrcName(MainSrcNames, cpuMainSrc)); LComma();
             LFixed(submitMs, 3); LComma();
-            LStr(SrcName(SubmitSrcNames, submitSrc));
+            LStr(SrcName(SubmitSrcNames, submitSrc)); LComma();
+            LInt(ownerSumN); LComma();
+            LFixed(reconDeltaPct, 2); LComma();
+            LStr(reconVerified ? "VERIFIED" : "UNVERIFIED"); LComma();
+            LInt(cachedCloneDrawN);
             framesW.WriteLine(lineBuf, 0, lp);
             if ((frameIndex & 31) == 0) framesW.Flush();
         }
@@ -1490,6 +1707,7 @@ namespace SkiView
             double unityMb = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024.0 * 1024.0);
 
             AuditDraws(game.cam, out int mainBatches, out int mainSetPass, out int shadowBatches, out int shadowSetPass, out int reflBatches, out int reflSetPass);
+            ReconcileSetPass(engineSetPass);
             // Per-frame reported counts are the main-view audit. Engine totals stay in engine_* so a doubled
             // offscreen/shadow sample cannot inflate the budget columns.
             long batches = mainBatches;
@@ -1739,6 +1957,12 @@ namespace SkiView
             j.AppendFormat(ci, "  \"render_missing_frames\": {0},\n", renderMissingFrames);
             j.AppendFormat(ci, "  \"lake_to_lake_tex_growth_mb\": {0:F2},\n", texGrowthMb);
             j.Append("  \"setpass_budgets\": {\"env\": 57, \"env_reflection\": 6, \"boat_gear\": 8, \"skier\": 4, \"runtime_ui_post\": 7},\n");
+            j.Append("  \"setpass_gate\": {\"engine_max\": 76, \"owner_sum_tolerance_pct\": 5},\n");
+            j.AppendFormat(ci, "  \"last_owner_sum\": {0},\n", ownerSumN);
+            j.AppendFormat(ci, "  \"last_engine_setpass\": {0},\n", reconEngineSetPass);
+            j.AppendFormat(ci, "  \"last_setpass_delta_pct\": {0:F2},\n", reconDeltaPct);
+            j.AppendFormat(ci, "  \"last_setpass_recon\": \"{0}\",\n", reconVerified ? "VERIFIED" : "UNVERIFIED");
+            j.AppendFormat(ci, "  \"last_material_clone_count\": {0},\n", cachedCloneDrawN);
             j.Append("  \"lakes_steady_after_5s\": [\n");
             for (int i = 0; i < lakeAggs.Count; i++)
             {
