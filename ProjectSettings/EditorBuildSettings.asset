@@ -38,6 +38,15 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/SkiView/Scenes/SkiViewLake_marrowind.unity
     guid: 82469c4f4af6249cf990dc66be32a53f
+  - enabled: 0
+    path: Assets/SkiView/Scenes/SkiViewLake_nightfire.unity
+    guid: 693c25f7375381e49a968e58e0ddf057
+  - enabled: 0
+    path: Assets/SkiView/Scenes/SkiViewLake_glaciermirror.unity
+    guid: 254867e6690631a4183861e98200df6f
+  - enabled: 0
+    path: Assets/SkiView/Scenes/SkiViewLake_calderacove.unity
+    guid: 1c4a5db03f357804b931d18b2631fe71
   m_configObjects:
     com.unity.addressableassets: {fileID: 11400000, guid: 76410b6369e59d23eab38abeb2a79c2b, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

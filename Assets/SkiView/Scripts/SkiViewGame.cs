@@ -270,9 +270,6 @@ namespace SkiView
             if (AthleteIdx >= 0) SetAthlete(AthleteIdx);   // r5b: re-assert after Args/ApplySetup
             if (rig) rig.ResetSmoothing();   // #125 DT0-HOLD-v1: init snaps the rig smoothers
             ApplyVisuals(true);
-#if SKIVIEW_PERFLOG
-            SkiViewPerfLog.Tick(this);
-#endif
         }
 
         static float Heading(Vector3 f) => Mathf.Atan2(f.x, f.z);
@@ -294,6 +291,9 @@ namespace SkiView
             // that advances every render frame, so they no longer hold on 0-step frames (DT0-HOLD) and jump on step frames.
             if (RenderInterp && interpReady) { PresentBegin(); try { ApplyVisuals(false); } finally { PresentEnd(); } }
             else ApplyVisuals(false);
+#if UNITY_EDITOR || SKIVIEW_PERFLOG
+            SkiViewPerfLog.Tick(this);
+#endif
         }
 
         /// <summary>P1a: render interpolation between sim steps (on by default; -nointerp turns it off for A/B).</summary>
