@@ -130,21 +130,61 @@ namespace SkiView
         public const bool LeftFootForward = true;   // #125 GRIP RULING: lead foot = LEFT (Solve: fb = frontBoot -> aF = AnkleTarget(fb) -> TwoBone(lUL, lLL, lF, aF, ..); not configurable)
         public float ReleaseR { get; private set; }
 
+        Transform[] boneById;
+        bool[] boneTried;
+        Transform[] boneScan;
+        static string[] bonePlain, boneMix;
+        /// <summary>Cached humanoid bone. The mixamorig name fallback scans once and never rebuilds strings per frame.</summary>
+        public Transform CachedBone(HumanBodyBones b) { return B(b); }
         Transform B(HumanBodyBones b)
         {
             if (animator == null) return null;
+            int id = (int)b, n = (int)HumanBodyBones.LastBone;
+            if (id < 0 || id >= n) return null;
+            if (boneById == null || boneById.Length != n) { boneById = new Transform[n]; boneTried = new bool[n]; }
+            if (boneTried[id]) return boneById[id];
+            Transform t = null;
             if (animator.avatar != null && animator.avatar.isValid && animator.avatar.isHuman)
-                return animator.GetBoneTransform(b);
-            return FindBoneFallback(animator.transform, b);
+                t = animator.GetBoneTransform(b);
+            if (!t) t = FindBoneFallback(b);
+            boneById[id] = t;
+            boneTried[id] = true;
+            return t;
         }
-        static Transform FindBoneFallback(Transform root, HumanBodyBones b)
+        Transform FindBoneFallback(HumanBodyBones b)
         {
-            if (root == null) return null;
-            string n = b.ToString();
-            string mx = "mixamorig:" + n;
-            foreach (var t in root.GetComponentsInChildren<Transform>(true))
-                if (t.name == mx || t.name == n || t.name.EndsWith(":" + n)) return t;
+            int id = (int)b;
+            EnsureBoneNames();
+            if (id < 0 || id >= bonePlain.Length) return null;
+            if (boneScan == null) boneScan = animator.GetComponentsInChildren<Transform>(true);
+            string plain = bonePlain[id], mix = boneMix[id];
+            for (int i = 0; i < boneScan.Length; i++)
+            {
+                var t = boneScan[i];
+                if (t == null) continue;
+                string name = t.name;
+                if (name == mix || name == plain || BoneNameTail(name, plain)) return t;
+            }
             return null;
+        }
+        static bool BoneNameTail(string name, string plain)
+        {
+            int c = name.LastIndexOf(':');
+            if (c < 0) return false;
+            int start = c + 1;
+            return name.Length - start == plain.Length && string.CompareOrdinal(name, start, plain, 0, plain.Length) == 0;
+        }
+        static void EnsureBoneNames()
+        {
+            if (bonePlain != null) return;
+            int n = (int)HumanBodyBones.LastBone;
+            bonePlain = new string[n];
+            boneMix = new string[n];
+            for (int i = 0; i < n; i++)
+            {
+                bonePlain[i] = ((HumanBodyBones)i).ToString();
+                boneMix[i] = "mixamorig:" + bonePlain[i];
+            }
         }
         bool bootsFixed125;
         public float pivotLegFrac = 0.97f, pivotHip = 155f, twistLimitDeg = 180f;   /* pre25p: limit 40 left the lump and pulled the left hand 8 cm off the handle; measure only */ public float PivotW { get; private set; } public float TwistL { get; private set; } public float TwistR { get; private set; } Quaternion clipLUA, clipRUA, clipLLA, clipRLA;
@@ -187,6 +227,7 @@ namespace SkiView
             if (!bootsAligned125 || bootsVf125 == null || !bootsVf125.gameObject.activeInHierarchy || frontBoot == null || frontBoot.localPosition != bootsFront125) AlignKitBootsToV3();   // P1a: once (was every Drive); redone only if the active V3 ski changes or the boot was moved; MarkBootsDirty() forces it
             if (built && graph.IsValid()) return;
             if (animator == null) return;
+            boneById = null; boneTried = null; boneScan = null;
             graph = PlayableGraph.Create("SkierRig");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             var output = AnimationPlayableOutput.Create(graph, "skier", animator);
@@ -1125,7 +1166,10 @@ namespace SkiView
             Transform fb = J ? jumpBootL : frontBoot, rb = J ? jumpBootR : rearBoot;
             // Deep sit and the first rise: leave the ski where the start seated it under the water.
             // PoseSki at 0.55 depth put the deck back on the surface while the skier was still coming up.
+            SkiViewGcTrace.Begin("SkiView.Rig.Pose.Ski");
             if (!J && dwsDepth <= 0.22f) PoseSki(root, s, carve);
+            SkiViewGcTrace.End("SkiView.Rig.Pose.Ski");
+            SkiViewGcTrace.Begin("SkiView.Rig.Pose.Body");
             float sw = J ? 0f : Mathf.Clamp01(Mathf.InverseLerp(stretchFrom01, stretchFull01, rope01)) * Mathf.SmoothStep(0f, 1f, releaseWLeg) * s;
             Stretch01 = sw;
             float edge01n = Mathf.Clamp01(Mathf.Abs(edgeSigned) / 0.35f);
@@ -1602,6 +1646,8 @@ namespace SkiView
                     if (on_r6 && !barLatch125 && keepSide125 == 0) { if (ReleaseR > 0.02f && ReleaseL < 0.01f) keepSide125 = -1; else if (ReleaseL > 0.02f && ReleaseR < 0.01f) keepSide125 = 1; if (keepSide125 != 0) keepBuoy125 = buoy; } }
                 BarKeep125 = (on_r6 && !barLatch125) ? keepSide125 : 0; if (BarKeep125 == 0) holdInt125 = -1f; }
             DgStage125(5, armTL, armTR);   /* p4g-diag LOG ONLY: after pre-solve floor/BarKeep */
+            SkiViewGcTrace.End("SkiView.Rig.Pose.Body");
+            SkiViewGcTrace.Begin("SkiView.Rig.Pose.Arms");
             if (clavicle) clavicle.ApplyFollow(solveArms ??= SolveArmsCached);   // Diego runtime v3: clavicle follow wraps the arm solve (4 iterations)
             else SolveArmsCached();
             if (spine2 && neck && rUA && rLA && rH)
@@ -1633,6 +1679,8 @@ namespace SkiView
             }
             /* p4N7 Bug C: advance capIdx first; lean BEFORE LevelHead; arms BEFORE handleGrip; FinalLimit sync-only in window */
             /* p4N8: p4N7 early Advance/Lean/Arms removed - p4k3 pipeline runs untouched in-window */
+            SkiViewGcTrace.End("SkiView.Rig.Pose.Arms");
+            SkiViewGcTrace.Begin("SkiView.Rig.Pose.Grip");
             if (forearmTwist) forearmTwist.PreGrip();   // #125 FOREARM-TWIST-v1c: cache pre-grip ForeArm/hand
             if (toeHandsFree125 && handleGrip)
             {
@@ -1659,6 +1707,8 @@ namespace SkiView
                     if (Vector3.Distance(C7.InverseTransformPoint(t7), finPrevL125) <= wristLimDt125) { Quaternion u0 = lUA.rotation, l0 = lLA.rotation; Vector3 a0 = armTL; float tw0 = TwistL; SolveL4k(t7);
                         if (Mathf.Abs(Interior125(lUA.position, lLA.position, lH.position) - finPrevEL125) > elbowLimDt125) { lUA.rotation = u0; lLA.rotation = l0; armTL = a0; TwistL = tw0; HandsFromBones(); } else lim6_125g4k = 8192; } } }
             DgStage125(7, armTL, armTR);   /* p4g-diag LOG ONLY: after grip/twist/correctives + HandsFromBones */
+            SkiViewGcTrace.End("SkiView.Rig.Pose.Grip");
+            SkiViewGcTrace.Begin("SkiView.Rig.Pose.Late");
             FinalLimit125(buoy, J);
             // Hard Slalom Skyward Ceiling Guard: in slalom, neither hand can ever rise above its shoulder height + 4 cm!
             if (slalom125 && !toeHandsFree125 && action != RiderAction.Fall && lUA != null && rUA != null && lH != null && rH != null)
@@ -1694,6 +1744,7 @@ namespace SkiView
             DgStage125(8, d8TL, d8TR); DgLog125(buoy, J); act4h = false;
             W3Measure();   // Wave 3 probe values (read-only; fold-in: after the 6d2m/6d2n/6e late arm passes so the probe sees the final pose)
             PullCalmEnd();   /* PULLCALM-w2dev3: commit the final elbow bend */
+            SkiViewGcTrace.End("SkiView.Rig.Pose.Late");
             SkiViewGcTrace.End("SkiView.Rig.Pose");
             SkiViewGcTrace.Begin("SkiView.Rig.Clearance");
             MeasureClearance(root);
@@ -1808,7 +1859,7 @@ namespace SkiView
             if (!arm6eP4Env) { arm6eP4Env = true; string e = System.Environment.GetEnvironmentVariable("SKIVIEW_ARM6E_P4"); if (e == "0") arm6eP4 = false; else if (e == "1") arm6eP4 = true;
                 Debug.Log("[SkiView] arm6e P4r " + (arm6eP4 ? "ON (free palm <=0.23 m from its own hip, elbow 76..104, below the shoulder-hip midpoint)" : "OFF") + " (SKIVIEW_ARM6E_P4), 6e-P4r"); }
             if (!arm6eP4 || !lUA || !rUA || !lLA || !rLA || !lH || !rH || !lUL || !rUL) { p4WL = p4WR = 0f; p4OffL = p4OffR = Vector3.zero; return; }
-            if (!p4MidInit) { p4MidInit = true; if (animator && animator.isHuman) { p4MidL = animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal); p4MidR = animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal); } }
+            if (!p4MidInit) { p4MidInit = true; p4MidL = B(HumanBodyBones.LeftMiddleProximal); p4MidR = B(HumanBodyBones.RightMiddleProximal); }
             bool adv = driveDt > 0f && !holdAll;
             p4WL = on ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(P4_REL0, P4_REL1, ReleaseL)) : 0f;
             p4WR = on ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(P4_REL0, P4_REL1, ReleaseR)) : 0f;
@@ -2021,17 +2072,17 @@ namespace SkiView
             610, 44, 0.000f, 0.000f, -0.095830f, -0.040040f, 0.062040f, -0.326602f, 0.050907f, 0.008306f, 0.107980f, -0.069230f, -0.006910f, 0.284788f, 0.035295f, -0.134828f, -0.178545f, 0.270006f, -0.010755f, 0.185735f, 0.250393f, -0.008155f,
             610, 45, 0.000f, 0.000f, -0.095160f, -0.044580f, 0.068550f, -0.322840f, 0.047707f, 0.004836f, 0.108240f, -0.075510f, -0.000380f, 0.273997f, 0.031771f, -0.140254f, -0.178587f, 0.269593f, -0.010864f, 0.186423f, 0.248268f, -0.007648f,
         };
-        Quaternion[] p4n8Sv; Transform[] p4n8Tf; bool p4n8Dirty; bool p4n8Init; string p4n8Path;
+        Quaternion[] p4n8Sv; Transform[] p4n8Tf; bool p4n8Dirty; bool p4n8Init; string p4n8Path; bool p4n8DbgRead; string p4n8Dbg;
         void P4N8Restore125() { if (!p4n8Dirty) return; for (int i = 0; i < p4n8Tf.Length; i++) if (p4n8Tf[i]) p4n8Tf[i].localRotation = p4n8Sv[i]; p4n8Dirty = false; HandsFromBones(); }
         static Transform P4N8Find(Transform t, string nm) { if (t.name == nm) return t; for (int i = 0; i < t.childCount; i++) { var r = P4N8Find(t.GetChild(i), nm); if (r) return r; } return null; }
         void P4N8Arms125() {
             if (!lUA || !lLA || !lH || !rUA || !rLA || !rH || animator == null) return;
             if (!P4N7InWindow(out int lat, out int k, out int KB)) return;
             int row = -1; for (int i = 0; i < p4n8T.Length; i += 22) if ((int)p4n8T[i] == lat && (int)p4n8T[i + 1] == k) { row = i; break; } if (row < 0) return;
-            Transform C = animator.GetBoneTransform(HumanBodyBones.Chest); if (!C) return;
+            Transform C = chest ? chest : B(HumanBodyBones.Chest); if (!C) return;
             if (p4n8Tf == null) { p4n8Tf = new[] { lUA.parent, lUA, lLA, lH, rUA.parent, rUA, rLA, rH, C, P4N8Find(animator.transform, "forearm_twist_L"), P4N8Find(animator.transform, "forearm_twist_R") }; p4n8Sv = new Quaternion[11]; }
             if (!p4n8Dirty) { for (int i = 0; i < 11; i++) if (p4n8Tf[i]) p4n8Sv[i] = p4n8Tf[i].localRotation; p4n8Dirty = true; }
-            float pitch = p4n8T[row + 2], roll = p4n8T[row + 3]; Quaternion[] hw = { lH.rotation, rH.rotation };
+            float pitch = p4n8T[row + 2], roll = p4n8T[row + 3];
             if (Mathf.Abs(pitch) > 1e-4f || Mathf.Abs(roll) > 1e-4f) C.localRotation = Quaternion.Euler(pitch, 0f, roll) * C.localRotation;   /* same Chest-local Euler as p4N7 (feas rot model); head rides the chest as feas Gate H assumes */
             Vector3 V(int o) => new Vector3(p4n8T[row + o], p4n8T[row + o + 1], p4n8T[row + o + 2]);
             void Side(Transform ua, Transform la, Transform h, Vector3 wc, Vector3 ec, Vector3 sc, Transform tw) {
@@ -2049,7 +2100,8 @@ namespace SkiView
                     if (tw) { Vector3 axT = tw.parent == la ? Quaternion.Inverse(tw.localRotation) * axL : axL; tw.localRotation = tw.localRotation * Quaternion.AngleAxis(0.5f * tot, axT); } }
             }
             Side(lUA, lLA, lH, V(4), V(7), V(16), p4n8Tf[9]); Side(rUA, rLA, rH, V(10), V(13), V(19), p4n8Tf[10]); HandsFromBones(); if (correctives) correctives.Apply();   /* stateless blendshapes from the p4N8 pose */
-            string ap = System.Environment.GetEnvironmentVariable("SKIVIEW_ARMDBG125"); if (string.IsNullOrEmpty(ap)) return;
+            if (!p4n8DbgRead) { p4n8DbgRead = true; p4n8Dbg = System.Environment.GetEnvironmentVariable("SKIVIEW_ARMDBG125"); }
+            string ap = p4n8Dbg; if (string.IsNullOrEmpty(ap)) return;
             var ci = System.Globalization.CultureInfo.InvariantCulture;
             if (!p4n8Init) { p4n8Init = true; p4n8Path = ap + ".p4n8.csv"; System.IO.File.WriteAllText(p4n8Path, "pass,frame,cap,latch,k,dt,shL_err_mm,shR_err_mm,handL_err_mm,elbL_err_mm,handR_err_mm,elbR_err_mm,flexL,flexR\n"); }
             System.IO.File.AppendAllText(p4n8Path, string.Format(ci, "{0},{1},{2},{3},{4},{5:0.0000},{6:0.0000},{7:0.0000},{8:0.0000},{9:0.0000},{10:0.0000},{11:0.0000},{12:0.000},{13:0.000}\n",
@@ -2088,7 +2140,7 @@ namespace SkiView
         void P4N7Lean125() {
             if (!P4N7InWindow(out int lat, out int k, out int _discard)) return;
             int row = P4N7Row(lat, k); if (row < 0) return;
-            Transform C = animator ? animator.GetBoneTransform(HumanBodyBones.Chest) : null; if (!C) return;
+            Transform C = chest ? chest : (animator ? B(HumanBodyBones.Chest) : null); if (!C) return;
             float pitch = p4n7T[row + 2], roll = p4n7T[row + 3];
             if (Mathf.Abs(pitch) > 1e-4f || Mathf.Abs(roll) > 1e-4f)
                 C.localRotation = Quaternion.Euler(pitch, 0f, roll) * C.localRotation;
@@ -2098,7 +2150,7 @@ namespace SkiView
             if (!lUA || !lLA || !lH || !rUA || !rLA || !rH || animator == null) return;
             if (!P4N7InWindow(out int lat, out int k, out int KB)) return;
             int row = P4N7Row(lat, k); if (row < 0) return;
-            Transform C = animator.GetBoneTransform(HumanBodyBones.Chest); if (!C) return;
+            Transform C = chest ? chest : B(HumanBodyBones.Chest); if (!C) return;
             Vector3 lwc = new Vector3(p4n7T[row + 4], p4n7T[row + 5], p4n7T[row + 6]);
             Vector3 lec = new Vector3(p4n7T[row + 7], p4n7T[row + 8], p4n7T[row + 9]);
             Vector3 rwc = new Vector3(p4n7T[row + 10], p4n7T[row + 11], p4n7T[row + 12]);
@@ -2502,7 +2554,7 @@ namespace SkiView
             float pullOutW = twoHandW * Mathf.Clamp01(1f - wakeCutW - edgeW);
             float apexTurnW = 1f - twoHandW;
             // Distinguish apex vs turn smoothly within apexTurnW
-            bool isTurn = ph.ToString().IndexOf("Turn", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            bool isTurn = false;   // Phase is an unnamed struct; ToString() is the type name and never contains Turn
             float turnW = apexTurnW * (isTurn ? 0.90f : (Mathf.Clamp01(Mathf.InverseLerp(0.65f, 0.95f, Mathf.Abs(carve)))));
             float apexW = Mathf.Max(0f, apexTurnW - turnW);
             float wSum = Mathf.Max(0.001f, wakeCutW + pullOutW + edgeW + apexW + turnW);

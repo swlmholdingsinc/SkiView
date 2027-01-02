@@ -61,7 +61,7 @@ namespace SkiView
         public Transform boatTow, boatWake, boatSprayPoint;   // SkiBoat.fbx empties
         public ParticleSystem boatSpray, boatSheet; float lastBoatSprayT = -1f;   // pass 6: droplets + thin transom sheet (streaks, no puffs)
         public SkierRig rig; public bool IsMHSkierPackage => skierBody != null && skierBody.name == "Rider_MHSkier";
-        SkiSpray spray; float lastSprayT = -1f;
+        SkiSpray spray; bool sprayLooked; float lastSprayT = -1f;
         // pass 4: whole-body lean from the force balance on the ski edge (one line from the edge to the shoulders)
         float headPrev = float.NaN, headRate, leanRightDeg, rollLimit = 70f, waterLift125, poseLean125;
         float leanSgnHys; const float LEAN_SGN_DB_DEG = 4f;   // PULLCALM-w2dev3
@@ -233,7 +233,8 @@ namespace SkiView
         static readonly int ID_Time = Shader.PropertyToID("_SVTime"), ID_Wake = Shader.PropertyToID("_WakePts"),
             ID_WakeN = Shader.PropertyToID("_WakeCount"), ID_Ski = Shader.PropertyToID("_SkiPts"),
             ID_SkiN = Shader.PropertyToID("_SkiCount"), ID_Boat = Shader.PropertyToID("_BoatPos"), ID_BoatFwd = Shader.PropertyToID("_BoatFwd"),
-            ID_WakeLambda = Shader.PropertyToID("_WakeLambda"), ID_WakeAmp = Shader.PropertyToID("_WakeAmp");
+            ID_WakeLambda = Shader.PropertyToID("_WakeLambda"), ID_WakeAmp = Shader.PropertyToID("_WakeAmp"),
+            ID_SkierCover = Shader.PropertyToID("_SVSkierCover"), ID_WaterClipY = Shader.PropertyToID("_SVWaterClipY");
         // 211 Wave 3: WakeAmpToday is the WaterV5 material value (SkiViewBuilderEnv.cs :650), a crest-slope
         // scale, not a measured height in metres. Ski scales are tuning values (slalom + jump flatter / lighter
         // rooster; trick keeps today). Citations in README-211-wake-drop.md.
@@ -1087,6 +1088,7 @@ namespace SkiView
                 SkiViewGcTrace.Begin("SkiView.RigDrive");
                 rig.Drive(load, mode == Mode.Jump ? Mathf.Abs(headRate) / 1.5f : Mathf.Abs(M2Om) / 2.45f, mode == Mode.Fallen, vdt, pyl, reachT, act, mode == Mode.Sink ? 0f : actionT, WaterDepth, poseBuoy, poseReach, poseLat, poseIn);
                 SkiViewGcTrace.End("SkiView.RigDrive");
+                SkiViewGcTrace.Begin("SkiView.Apply.Seat");
                 if (mode == Mode.Fallen && actionT >= 1.90f) SettleVestFloat();
                 if (mode == Mode.Fallen) FloatFallenSki();
                 if (mode != Mode.Fallen && skiFloatDir.sqrMagnitude > 1e-6f)
@@ -1102,11 +1104,14 @@ namespace SkiView
                     skier.position += Vector3.up * (0.16f - rig.HeadY);
                 if (WaterPose && WaterDepth > 0.45f) SettleDeepSit();
                 if (WaterPose) KeepSkiOnWaterDuringStart();
+                SkiViewGcTrace.End("SkiView.Apply.Seat");
+                SkiViewGcTrace.Begin("SkiView.Apply.Skin");
                 RefreshSkierSkin();
+                SkiViewGcTrace.End("SkiView.Apply.Skin");
                 if (mode == Mode.Pass && skier != null && rig != null && rig.animator != null)
                 {
-                    Transform hips = rig.animator.GetBoneTransform(HumanBodyBones.Hips);
-                    Transform chest = rig.animator.GetBoneTransform(HumanBodyBones.Chest);
+                    Transform hips = RigBone(HumanBodyBones.Hips);
+                    Transform chest = RigBone(HumanBodyBones.Chest);
                     float low = 9f;
                     if (hips != null) low = Mathf.Min(low, hips.position.y);
                     if (chest != null) low = Mathf.Min(low, chest.position.y);
@@ -1120,7 +1125,7 @@ namespace SkiView
             }
             if (skier != null)
             {
-                if (spray == null) spray = ski != null ? ski.GetComponent<SkiSpray>() : skier.GetComponentInChildren<SkiSpray>();
+                if (spray == null) { if (ski != null) spray = ski.GetComponent<SkiSpray>(); else if (!sprayLooked) { sprayLooked = true; spray = skier.GetComponentInChildren<SkiSpray>(); } }
                 float sdt = lastSprayT < 0f ? 0f : Mathf.Clamp(simTime - lastSprayT, 0f, 1.5f);
                 lastSprayT = simTime;
                 JumpSpray(sdt, face);
@@ -1141,7 +1146,7 @@ namespace SkiView
                     spray.DriveTurnWall125(wallOn125 ? rig.ballTau : float.NaN, wallBall125, sim != null ? sim.ropeIndex : 0, BoatSpeed, edge, away, face, sdt, wallOn125);
                 }
             }
-            Vector3 Palm125(bool left) => Palm125Core(left);
+            SkiViewGcTrace.Begin("SkiView.Apply.Handle");
             if (handle != null)
             {
                 Vector3 hp = skier != null ? skier.TransformPoint(new Vector3(0, 1.05f, 0.35f)) : skierPos;
@@ -1152,7 +1157,7 @@ namespace SkiView
                     // handle follows the hands; with one hand released it hangs from the other
                     // #125 Christopher: the bar sits IN the palms (wrist -> middle-finger knuckle midpoint), oriented palm to palm
                     var hg = rig.HandleGrip; bool seat125 = hg != null && hg.Seated;   // #125 HANDS-GRIP-v4: bar on each palm's bar centre (barfit), not wrist->knuckle 0.6
-                    Vector3 pL = seat125 ? hg.BarCentreL : Palm125(true), pR = seat125 ? hg.BarCentreR : Palm125(false);
+                    Vector3 pL = seat125 ? hg.BarCentreL : Palm125Core(true), pR = seat125 ? hg.BarCentreR : Palm125Core(false);
                     { hp = (pL + pR) * 0.5f; Vector3 lr = pR - pL; if (lr.sqrMagnitude > 1e-4f) bar = lr.normalized; }
                     // run25 PM 2:56: as soon as a hand starts to let go the bar stays in the KEPT palm (f199: rel 0.4 left the bar between the palms, kept hand 8 cm off)
                     float kL = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(rig.ReleaseL * 4f)), kR = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(rig.ReleaseR * 4f));
@@ -1178,11 +1183,12 @@ namespace SkiView
                     handle.position = Vector3.Lerp(hp, dropped, dropU);
                 }
                 if (SkiViewClinic.Track && mode == Mode.Pass) SkiViewClinic.NoteHandle(rig, hp);   // W3-02: handle vs hip for the Clinic handle-low row (passive)
-                if (rig != null) { float hh = rig.handHalf; var hg2 = rig.HandleGrip; bool s2 = hg2 != null && hg2.Seated; HandleDistL125 = Vector3.Distance(s2 ? hg2.BarCentreL : Palm125(true), hp - bar * hh); HandleDistR125 = Vector3.Distance(s2 ? hg2.BarCentreR : Palm125(false), hp + bar * hh); }   // run24 QA log
+                if (rig != null) { float hh = rig.handHalf; var hg2 = rig.HandleGrip; bool s2 = hg2 != null && hg2.Seated; HandleDistL125 = Vector3.Distance(s2 ? hg2.BarCentreL : Palm125Core(true), hp - bar * hh); HandleDistR125 = Vector3.Distance(s2 ? hg2.BarCentreR : Palm125Core(false), hp + bar * hh); }   // run24 QA log
                 handle.rotation = Quaternion.FromToRotation(Vector3.up, bar);
                 handleBar = bar;
                 Handle13W1Apply(hp, pyl, bar);   // fold-in W1: Nora 13" handle mesh (SKIVIEW_W1HANDLE=1, default OFF)
             }
+            SkiViewGcTrace.End("SkiView.Apply.Handle");
             if (rope != null) { rope.enabled = !DropRopeHidden; if (sim != null) ApplyRopeColor(sim.ropeIndex); }
             if (handle != null) { if (handleRenderers == null || handleRendererOwner != handle) { handleRenderers = handle.GetComponentsInChildren<Renderer>(true); handleRendererOwner = handle; } foreach (var hr in handleRenderers) if (hr != null) hr.enabled = !DropRopeHidden; }   // code-audit: cached (was a per-frame GC alloc)
             if (rope != null && !DropRopeHidden)
@@ -1250,7 +1256,9 @@ namespace SkiView
             float uWake = path.Speed(boatS);
             Shader.SetGlobalFloat(ID_WakeLambda, uWake > 0.5f ? (2f * Mathf.PI * uWake * uWake / 9.81f) : 0f);   // λ=2πU²/g, MIT OCW 2.20 L21 §6.8; shader prefers _WakePts.y
             Shader.SetGlobalFloat(ID_WakeAmp, trickMode ? WakeAmpToday : WakeAmpToday * WakeAmpSkiScale);
+            SkiViewGcTrace.Begin("SkiView.Apply.Cover");
             PublishSkierWaterCover();
+            SkiViewGcTrace.End("SkiView.Apply.Cover");
 
             SkiViewGcTrace.Begin("SkiView.Apply.WaterGlobals");
             if (cam != null && cameraFollow) { SkiViewGcTrace.Begin("SkiView.UpdateCamera"); UpdateCamera(snapCamera); FirstPersonRig(); SkiViewGcTrace.End("SkiView.UpdateCamera"); }
@@ -1299,8 +1307,8 @@ namespace SkiView
             Transform lf = null, rf = null;
             if (rig != null && rig.animator != null)
             {
-                lf = rig.animator.GetBoneTransform(HumanBodyBones.LeftFoot);
-                rf = rig.animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                lf = RigBone(HumanBodyBones.LeftFoot);
+                rf = RigBone(HumanBodyBones.RightFoot);
             }
 
             // Feet are planted on the ski. If the ski was left behind, those feet sit on the stranded ski
@@ -1317,9 +1325,9 @@ namespace SkiView
             // then bend the knees until the boots are back in the bindings. A chest-deep sit keeps the head clear.
             if (WaterPose && rig != null && rig.animator != null)
             {
-                Transform hips = rig.animator.GetBoneTransform(HumanBodyBones.Hips);
-                Transform chest = rig.animator.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
-                Transform head = rig.animator.GetBoneTransform(HumanBodyBones.Head);
+                Transform hips = RigBone(HumanBodyBones.Hips);
+                Transform chest = RigBone(HumanBodyBones.Chest) ?? hips;
+                Transform head = RigBone(HumanBodyBones.Head);
                 // The deep-water clip walks the hips off the skier root. Put the body back over the root before the sit.
                 if (hips != null)
                 {
@@ -1348,8 +1356,8 @@ namespace SkiView
                         rig.PlantFeetOnSki();
                 }
                 // If the chest is still out of the water, sink the root and put the ski back on the surface under the boots.
-                chest = rig.animator.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
-                head = rig.animator.GetBoneTransform(HumanBodyBones.Head);
+                chest = RigBone(HumanBodyBones.Chest) ?? hips;
+                head = RigBone(HumanBodyBones.Head);
                 if (chest != null && chest.position.y > wantChestSafe(dd) + 0.05f)
                 {
                     skier.position += Vector3.down * (chest.position.y - wantChestSafe(dd));
@@ -1500,10 +1508,21 @@ namespace SkiView
             if (Mathf.Abs(low - 0.02f) > 0.004f) skiT.position += Vector3.up * (0.02f - low);
         }
 
+        Transform RigBone(HumanBodyBones b)
+        {
+            if (rig != null)
+            {
+                var cached = rig.CachedBone(b);
+                if (cached != null) return cached;
+            }
+            var an = rig != null ? rig.animator : null;
+            return an != null ? an.GetBoneTransform(b) : null;
+        }
+
         Vector3 Palm125Core(bool left)
         {
-            var an = rig != null ? rig.animator : null; Vector3 w = left ? rig.HandL : rig.HandR; if (an == null) return w;
-            var k = an.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+            Vector3 w = rig != null ? (left ? rig.HandL : rig.HandR) : Vector3.zero; if (rig == null) return w;
+            var k = RigBone(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
             return k != null ? Vector3.Lerp(w, k.position, 0.6f) : w;
         }
 
@@ -1553,15 +1572,14 @@ namespace SkiView
         void SettleDeepSit()
         {
             if (skier == null || rig == null || rig.animator == null) return;
-            var anim = rig.animator;
-            Transform head = anim.GetBoneTransform(HumanBodyBones.Head);
-            Transform chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? anim.GetBoneTransform(HumanBodyBones.Hips);
+            Transform head = RigBone(HumanBodyBones.Head);
+            Transform chest = RigBone(HumanBodyBones.Chest) ?? RigBone(HumanBodyBones.Hips);
             if (head == null || chest == null) return;
             const float chestWant = 0.10f;
             const float headMin = 0.22f;
             if (chest.position.y > chestWant && head.position.y > headMin)
                 skier.position += Vector3.down * Mathf.Min(chest.position.y - chestWant, head.position.y - headMin);
-            head = anim.GetBoneTransform(HumanBodyBones.Head);
+            head = RigBone(HumanBodyBones.Head);
             if (head != null && head.position.y < headMin)
                 skier.position += Vector3.up * (headMin - head.position.y);
         }
@@ -1569,10 +1587,9 @@ namespace SkiView
         void SettleVestFloat()
         {
             if (skier == null || rig == null || rig.animator == null) return;
-            var anim = rig.animator;
-            Transform head = anim.GetBoneTransform(HumanBodyBones.Head);
-            Transform hips = anim.GetBoneTransform(HumanBodyBones.Hips);
-            Transform chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
+            Transform head = RigBone(HumanBodyBones.Head);
+            Transform hips = RigBone(HumanBodyBones.Hips);
+            Transform chest = RigBone(HumanBodyBones.Chest) ?? hips;
             if (head == null || hips == null || chest == null) return;
 
             Vector3 spine = head.position - hips.position;
@@ -1594,8 +1611,8 @@ namespace SkiView
             Quaternion want = Quaternion.LookRotation(Vector3.up, spineWant);
             skier.rotation = want * Quaternion.Inverse(have) * skier.rotation;
 
-            head = anim.GetBoneTransform(HumanBodyBones.Head);
-            hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            head = RigBone(HumanBodyBones.Head);
+            hips = RigBone(HumanBodyBones.Hips);
             // A flat supine board puts the head and hips at the same height. Lifting the face then lifts the hips out of the water.
             // Tip the body so the head rides above the hips, then sink the hips under the surface.
             if (head != null && hips != null)
@@ -1610,27 +1627,27 @@ namespace SkiView
                     axis.Normalize();
                     float ang = Mathf.Asin(Mathf.Clamp((wantRise - rise) / span, -0.55f, 0.55f)) * Mathf.Rad2Deg;
                     skier.RotateAround(hips.position, axis, ang);
-                    head = anim.GetBoneTransform(HumanBodyBones.Head);
-                    hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+                    head = RigBone(HumanBodyBones.Head);
+                    hips = RigBone(HumanBodyBones.Hips);
                     if (head != null && hips != null && head.position.y < hips.position.y)
                         skier.RotateAround(hips.position, axis, -2f * ang);
                 }
             }
 
-            head = anim.GetBoneTransform(HumanBodyBones.Head);
-            hips = anim.GetBoneTransform(HumanBodyBones.Hips);
-            chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
+            head = RigBone(HumanBodyBones.Head);
+            hips = RigBone(HumanBodyBones.Hips);
+            chest = RigBone(HumanBodyBones.Chest) ?? hips;
             Vector3 floatOff = hips.position - skier.position;
             floatOff.y = 0f;
             if (floatOff.sqrMagnitude > 0.04f) hips.position -= floatOff;
-            hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            hips = RigBone(HumanBodyBones.Hips);
             if (hips != null && hips.position.y > -0.18f) skier.position += Vector3.down * (hips.position.y + 0.22f);
             if (hips != null && hips.position.y < -0.32f) skier.position += Vector3.up * (-0.22f - hips.position.y);
-            head = anim.GetBoneTransform(HumanBodyBones.Head);
+            head = RigBone(HumanBodyBones.Head);
             // Face stays clear. A 0.16 m floor was lifting the hips back onto the surface after the sink.
             if (head != null && head.position.y < 0.11f) skier.position += Vector3.up * (0.11f - head.position.y);
-            chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? hips;
-            hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            chest = RigBone(HumanBodyBones.Chest) ?? hips;
+            hips = RigBone(HumanBodyBones.Hips);
             // Sink until the waterline crosses the vest, and keep the face clear.
             if (chest != null && chest.position.y > -0.02f && head != null && head.position.y > 0.11f)
                 skier.position += Vector3.down * Mathf.Min(chest.position.y + 0.06f, head.position.y - 0.11f);
@@ -1643,15 +1660,15 @@ namespace SkiView
             Vector3 coverAt = skier != null ? skier.position : skierPos;
             if (rig != null && rig.animator != null)
             {
-                Transform hips = rig.animator.GetBoneTransform(HumanBodyBones.Hips);
-                Transform head = rig.animator.GetBoneTransform(HumanBodyBones.Head);
+                Transform hips = RigBone(HumanBodyBones.Hips);
+                Transform head = RigBone(HumanBodyBones.Head);
                 if (hips != null && head != null) coverAt = (hips.position + head.position) * 0.5f;
                 else if (hips != null) coverAt = hips.position;
             }
-            Shader.SetGlobalVector("_SVSkierCover", new Vector4(coverAt.x, coverAt.y, coverAt.z, coverR));
+            Shader.SetGlobalVector(ID_SkierCover, new Vector4(coverAt.x, coverAt.y, coverAt.z, coverR));
             // Cut at the waterline. A cut that follows the chest climbs with the rise and hides the vest.
             float clipY = coverR > 0.05f ? 0.045f : 0.02f;
-            Shader.SetGlobalFloat("_SVWaterClipY", clipY);
+            Shader.SetGlobalFloat(ID_WaterClipY, clipY);
             SkierWaterClip216.Sync(skier, coverR > 0.05f);
         }
 

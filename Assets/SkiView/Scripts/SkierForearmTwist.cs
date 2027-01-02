@@ -78,7 +78,8 @@ namespace SkiView
         public void PreGrip()
         {
             if (!inited) Init();
-            foreach (var s in new[] { L, R }) { if (!s.twist) continue; s.preFore = s.fore.localRotation; s.pre = true; }
+            if (L.twist) { L.preFore = L.fore.localRotation; L.pre = true; }
+            if (R.twist) { R.preFore = R.fore.localRotation; R.pre = true; }
         }
 
         /// <summary>SkierRig: right after handleGrip.Apply. Re-shares the ForeArm roll from the unwrapped total roll; hand world kept.</summary>

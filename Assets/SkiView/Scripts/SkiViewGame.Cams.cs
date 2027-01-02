@@ -455,7 +455,11 @@ namespace SkiView
             if (!fpBareArms207) FpBareArms207();
             bool on = fpRig != null && camMode == CamMode.FirstPerson && !jcLast && mode != Mode.Fallen && camBlend >= 0.6f;
             if (fpRig != null && fpRig.gameObject.activeSelf != on) fpRig.gameObject.SetActive(on);
-            if (handle != null) foreach (var hr in handle.GetComponentsInChildren<Renderer>(true)) hr.enabled = !on;   // code-audit: lofted handle = child renderers (one-off toggle, not per frame)
+            if (handle != null)
+            {
+                if (handleRenderers == null || handleRendererOwner != handle) { handleRenderers = handle.GetComponentsInChildren<Renderer>(true); handleRendererOwner = handle; }
+                for (int i = 0; i < handleRenderers.Length; i++) if (handleRenderers[i] != null) handleRenderers[i].enabled = !on;
+            }
             if (on && !fpShown) FpHideBody207();
             fpShown = on;
             // DWS plow spray starts at the chest, right under a first-person eye: cap its on-screen size so drops near the lens

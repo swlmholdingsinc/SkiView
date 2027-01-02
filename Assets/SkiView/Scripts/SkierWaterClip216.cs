@@ -18,10 +18,12 @@ namespace SkiView
         static Transform clipOwner;
         static Shader clipShader;
         static bool on;
+        static readonly int ID_Cover = Shader.PropertyToID("_SVSkierCover");
+        static readonly int ID_ClipY = Shader.PropertyToID("_SVWaterClipY");
 
         public static void Sync(Transform skier, bool wantOn)
         {
-            if (Shader.GetGlobalFloat("_SVWaterClipY") < 0.001f) Shader.SetGlobalFloat("_SVWaterClipY", 0.015f);
+            if (Shader.GetGlobalFloat(ID_ClipY) < 0.001f) Shader.SetGlobalFloat(ID_ClipY, 0.015f);
             if (skier == null) return;
             // Push the clip onto each skier material as well. A global alone has left the body drawn on top of the lake.
             if (wantOn) PushClip(skier);
@@ -96,8 +98,8 @@ namespace SkiView
 
         static void PushClip(Transform skier)
         {
-            Vector4 cover = Shader.GetGlobalVector("_SVSkierCover");
-            float clipY = Shader.GetGlobalFloat("_SVWaterClipY");
+            Vector4 cover = Shader.GetGlobalVector(ID_Cover);
+            float clipY = Shader.GetGlobalFloat(ID_ClipY);
             if (clipY < 0.001f) clipY = 0.015f;
             rendBuf.Clear();
             skier.GetComponentsInChildren(true, rendBuf);
@@ -111,8 +113,8 @@ namespace SkiView
                 {
                     var mat = matBuf[m];
                     if (mat == null) continue;
-                    mat.SetVector("_SVSkierCover", cover);
-                    mat.SetFloat("_SVWaterClipY", clipY);
+                    mat.SetVector(ID_Cover, cover);
+                    mat.SetFloat(ID_ClipY, clipY);
                 }
             }
         }
