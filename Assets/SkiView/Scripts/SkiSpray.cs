@@ -46,9 +46,9 @@ namespace SkiView
         public float wallMinH125 = 2.05f, wallMaxH125 = 3.5f;   // r4 (Karthik option c): floor 2.00 -> 2.05 so apex p50 (~0.975 H) stays >= 2.0 m
         public float wallEdgeFloor125 = 0.75f;      // amplitude at a flat ski (edge01 <= 0.5); 1 at edge01 >= 1. Never 0: every ball throws a wall
         public float wallSpeedRefMS125 = 15.20f;    // 34 mph; height scales with (boat speed / ref)^2, clamped 0.8..1.3 (ballistic, derived)
-        public float wallRate125 = 12000f;          // droplet curtain: dense enough to read as a wall of water off the rail
-        public int wallCap125 = 9800;               // core alive cap, High. Mobile Spray scale still cuts the count.
-        public float wallEdgeRate125 = 5600f;       // edge droplets, same launch as the core
+        public float wallRate125 = 16000f;          // droplet curtain: dense enough to read as a wall of water off the rail
+        public int wallCap125 = 12000;              // core alive cap, High. Mobile Spray scale still cuts the count.
+        public float wallEdgeRate125 = 7200f;       // edge droplets, same launch as the core
         public int wallEdgeCap125 = 4600;
         public float wallOutM125 = 0.80f;           // outward drift of the wall top at its apex (m), off the outside edge, away from the turn
         public float sheetMaxH125 = 1.70f;          // cut/pull sheet apex cap (m); the tall wall is the turn wall only
@@ -655,7 +655,7 @@ namespace SkiView
             // dense billboard core: fills as a sheet. Shape, launch and timing stay with DriveTurnWall125 / r4.
             // COLIN-J9: size 0.16-0.24 -> 0.14-0.22 and alpha 1.0 -> WallCoreAlphaJ9 (same cap / rate: phone fill <= 210m3, see J9 README)
             // Droplet curtain, not a filled sheet: velocity-stretched droplets, noise so the fan curves off the rail.
-            wall125 = MakeSystem("TurnWall125", transform, mat, wallCap125, 1.20f, 1.10f, new Vector2(0.028f, 0.052f), 0.86f, 1.18f, streak: true);
+            wall125 = MakeSystem("TurnWall125", transform, mat, wallCap125, 1.20f, 1.10f, new Vector2(0.034f, 0.062f), 0.86f, 1.18f, streak: true);
             WallBox125(wall125);
             WallCoreLifetime125(wall125);
             {

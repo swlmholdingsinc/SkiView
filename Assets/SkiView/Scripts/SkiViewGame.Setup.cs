@@ -156,6 +156,7 @@ namespace SkiView
                 v3 = Object.Instantiate(pf, skiT, false).transform; v3.name = want;
                 v3.localPosition = new Vector3(0, 0, 0.671f); v3.localRotation = Quaternion.identity;
             }
+            RestoreSlalomSkiMetres(v3);
             AlignSkiV3207(v3);   // 207 (Scott 6:10 PM "legs look grey... just the ski"): the ski stood up along his legs
             string colour = SKI_IDS[k];
             var alb = Resources.Load<Texture2D>("Skis/V3/" + colour + "_albedo");
@@ -210,6 +211,40 @@ namespace SkiView
             var skier = skiT.parent;
             var boots = skier != null ? skier.GetComponentInChildren<SkierRig>(true) : null;
             if (boots != null) boots.AlignKitBootsToV3();
+        }
+
+        /// <summary>The V3 FBX is authored in centimetres. The Resources prefab root carries 100x, but the lake scenes saved that
+        /// root at scale 1 after the boot markers were already moved into metres. The mesh then draws about 2 cm long, so the
+        /// rider stands on a stub. Scale the mesh children back up and leave the metre markers where they are.</summary>
+        static void RestoreSlalomSkiMetres(Transform v3)
+        {
+            if (v3 == null) return;
+            Renderer body = null;
+            foreach (var r in v3.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null || r is ParticleSystemRenderer) continue;
+                if (r.name.StartsWith("SkiV3_LOD0", System.StringComparison.Ordinal)) { body = r; break; }
+            }
+            if (body == null) return;
+            Vector3 sz = body.bounds.size;
+            float longest = Mathf.Max(sz.x, Mathf.Max(sz.y, sz.z));
+            if (longest >= 0.80f) return;
+            Transform boot = v3.Find("FrontBoot");
+            bool markersInMetres = boot != null && Mathf.Abs(boot.localPosition.z) > 0.05f;
+            if (markersInMetres)
+            {
+                foreach (Transform ch in v3)
+                {
+                    if (ch == null) continue;
+                    if (ch.name.IndexOf("Boot", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (ch.name.IndexOf("Emitter", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (ch.GetComponent<MeshFilter>() == null) continue;
+                    ch.localScale *= 100f;
+                }
+            }
+            else if (v3.localScale.x < 2f) v3.localScale = Vector3.one * 100f;
+            sz = body.bounds.size;
+            Debug.Log($"[SkiView] slalom ski restored {v3.name} root={v3.localScale.x:0.##} lod0={sz.x:0.00},{sz.y:0.00},{sz.z:0.00}");
         }
 
         /// <summary>207 root-cause fix for the "grey legs / no legs, just the ski" look. Since r6b21 the SlalomSki_V3 prefabs carry the

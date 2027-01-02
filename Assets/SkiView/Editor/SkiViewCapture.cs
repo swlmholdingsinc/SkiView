@@ -788,7 +788,19 @@ public static partial class SkiViewCapture
         while (!(game.mode == SkiViewGame.Mode.Pass && game.sim.nextBuoy >= 1 && Mathf.Abs(game.sim.Lateral) < 2.5f) && guard++ < 8000) game.SimulateFor(1f / 60f);
         Transform k = game.skier;
         void At(string n, Vector3 local, Vector3 lookLocal, float fov = 40f)
-            => Shot(cam, game, n, () => { cam.fieldOfView = fov; cam.transform.position = k.position + Quaternion.LookRotation(Flat(k.forward)) * local; cam.transform.LookAt(k.position + Quaternion.LookRotation(Flat(k.forward)) * lookLocal); });
+            => Shot(cam, game, n, () =>
+            {
+                cam.fieldOfView = fov;
+                cam.transform.position = k.position + Quaternion.LookRotation(Flat(k.forward)) * local;
+                cam.transform.LookAt(k.position + Quaternion.LookRotation(Flat(k.forward)) * lookLocal);
+                if (game.ski == null) return;
+                foreach (var sr in game.ski.GetComponentsInChildren<Renderer>(false))
+                {
+                    if (sr == null || !sr.enabled || sr is ParticleSystemRenderer) continue;
+                    if (!sr.name.StartsWith("SkiV3_LOD0")) continue;
+                    Debug.Log($"[SkiView] skibounds {n} {sr.name} scale={sr.transform.lossyScale.ToString("F3")} size={sr.bounds.size.ToString("F2")}");
+                }
+            });
         // boat-camera style (like the reference frames: from ahead, a little to the side) so the lean reads as tilt in the image
         At("rider_pull_front", new Vector3(1.4f, 1.3f, 5.5f), new Vector3(0, 0.75f, 0));
         At("rider_pull_behind", new Vector3(-1.2f, 1.4f, -5.5f), new Vector3(0, 0.75f, 0));   // sun behind the camera
@@ -844,7 +856,7 @@ public static partial class SkiViewCapture
                     if (skins[i] != null && skins[i].enabled) { skin = skins[i].name + "@" + skins[i].bounds.center.ToString("F2") + " sz=" + skins[i].bounds.size.ToString("F2"); break; }
             }
             string skiP = game.ski != null ? game.ski.position.ToString("F2") : "-";
-            if (game.ski != null && (n.StartsWith("dws_") || n.StartsWith("fall_3") || n.StartsWith("rider_pull")))
+            if (game.ski != null && (n.StartsWith("dws_") || n.StartsWith("fall_3") || n.StartsWith("rider_")))
             {
                 Debug.Log($"[SkiView] skiscale {n} skiScale={game.ski.lossyScale.ToString("F3")} skiEuler={game.ski.eulerAngles.ToString("F1")}");
                 foreach (var sr in game.ski.GetComponentsInChildren<Renderer>(false))

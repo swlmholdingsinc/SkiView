@@ -38,6 +38,7 @@ namespace SkiView
             HideRipRapTrees();
             HideRetainingWalls();
             HideShoreWalls();
+            HideLooseShoreRocks();
             SetBackMeshTrees(game);
             VaryHouses();
             SoftenWarmGrade(game != null ? game.lakeId : null);
@@ -543,6 +544,40 @@ namespace SkiView
                 n++;
             }
             if (n > 0) Debug.Log($"[SkiView] lake finish: hid {n} shoreline wall faces");
+        }
+
+        /// <summary>Individual shore stones sit in a row too short for the long-wall test, and they still read as a retaining wall.</summary>
+        static void HideLooseShoreRocks()
+        {
+            int n = 0;
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (r == null || !r.enabled) continue;
+                string name = r.name;
+                if (name.IndexOf("Dock", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (name.IndexOf("House", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (name.IndexOf("Ramp", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (name.IndexOf("Boat", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (name.IndexOf("Post", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (name.IndexOf("Leg", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (name.IndexOf("Tree", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                string mn = r.sharedMaterial != null ? r.sharedMaterial.name : "";
+                bool rock = name.IndexOf("Rock", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Riprap", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Stone", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || mn.IndexOf("Rock", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || mn.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || mn.IndexOf("ShoreRock", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || mn.IndexOf("Stone", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!rock) continue;
+                Bounds b = r.bounds;
+                if (b.min.y > 0.85f || b.max.y < -0.15f) continue;
+                if (b.size.y > 3.4f) continue;
+                r.enabled = false;
+                n++;
+            }
+            if (n > 0) Debug.Log($"[SkiView] lake finish: hid {n} loose shore rocks");
         }
 
         static void HideRetainingWalls()
