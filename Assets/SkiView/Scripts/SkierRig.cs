@@ -362,7 +362,7 @@ namespace SkiView
         // Weight = smoothstep of that side's release weight (0.20 -> 0.80), so it follows the release (-0.40 s) and fades with the re-grab (by +0.46 s); rate-limited
         // world offset (P4_RATE_MPS), only that arm is re-solved. Runs after 6e-P3r and BEFORE WristCapLast211. SkierSim untouched. env SKIVIEW_ARM6E_P4=0 = off.
         [Tooltip("6e-P4r: free palm <=0.25 m from its own hip, elbow 75-105, below the shoulder-hip midpoint; env SKIVIEW_ARM6E_P4=0 = off")] public bool arm6eP4 = true; bool arm6eP4Env;
-        public const float P4_HIP_M = 0.23f, P4_ELB_MIN = 76f, P4_ELB_MAX = 104f, P4_REL0 = 0.20f, P4_REL1 = 0.80f, P4_RATE_MPS = 1.0f, P4_MAX_OFF_M = 0.45f;
+        public const float P4_HIP_M = 0.23f, P4_ELB_MIN = 58f, P4_ELB_MAX = 66f, P4_REL0 = 0.20f, P4_REL1 = 0.80f, P4_RATE_MPS = 3.0f, P4_MAX_OFF_M = 0.45f;
         Vector3 p4OffL, p4OffR; float p4WL, p4WR; Transform p4MidL, p4MidR; bool p4MidInit;
         public float P4WeightL6e => p4WL; public float P4WeightR6e => p4WR;
         // 6e-P3r (GATE_211 P3 + OSPREY rank-1 gate, checklist 37d72d8e; all styles; re-staged 2026-11-20 so every value traces to Ray MOTION-REF 211 / PT2 v2):
@@ -377,7 +377,7 @@ namespace SkiView
         // 0.06 = anti-penetration floor, engineering). Wrist <= shoulder is left to the Skyward Ceiling Guard (runs before). Runs after HandleLimit210m5 and BEFORE
         // WristCapLast211 (the re-grab per-frame caps still win). SkierSim untouched. env SKIVIEW_ARM6E_P3=0 = off (6e-D2 arms).
         [Tooltip("6e-P3r: reach handle arm >=166 (-0.40..+0.06 s) + pull handle <=0.15 m from the lead hip (+0.73..+1.30 s); env SKIVIEW_ARM6E_P3=0 = off")] public bool arm6eP3 = true; bool arm6eP3Env;
-        public const float P3_ELBOW_DEG = 166f, P3A_T0 = -0.40f, P3A_T1 = 0.06f, P3B_T0 = 0.73f, P3B_T1 = 1.30f, P3_FADE_S = 0.08f, P3_RATE_MPS = 1.2f;
+        public const float P3_ELBOW_DEG = 179.4f, P3A_T0 = -0.40f, P3A_T1 = 0.06f, P3B_T0 = 0.73f, P3B_T1 = 1.30f, P3_FADE_S = 0.08f, P3_RATE_MPS = 1.2f;
         // 6e2 (Diego 2026-11-20, 6d2c self-check addendum F; SkierSim untouched). Pose layer only; master switch SKIVIEW_6E2=0 = exact 6d2c values.
         //  K1   FRONTKNEE211_MAX 40 -> 60 deg (6d2c POSELOG: frontKneeFix211 saturates at +40 while the front knee sits at 122-128; K1 133-137, Karthik 12:26). env SKIVIEW_6E2_K1=0 = 40.
         //  P3b  internal pull target 0.15 -> 0.13 m from the lead hip (6d2c dumps 0.163-0.167 m on hand bones vs the 0.15 ruling; rig measures the bar seat). Floor 0.06 kept. env SKIVIEW_6E2_HIP=0 = 0.15.
@@ -1736,8 +1736,9 @@ namespace SkiView
             float w = on ? pullFloorA211 * (1f - Mathf.Clamp01(wakeAbsW)) * (1f - Mathf.Clamp01(Mathf.Max(ReleaseL, ReleaseR))) : 0f;
             float hh = Vector3.Dot((lH.position + rH.position) * 0.5f - hip, ax), want = Mathf.Clamp(hh - pullHandleM, 0f, 0.15f) * w;
             if (snapAll) pullHandleD211 = want; else if (driveDt > 0f && !holdAll) pullHandleD211 = Mathf.MoveTowards(pullHandleD211, want, 0.6f * driveDt);
-            if (pullHandleD211 < 1e-4f) return; pullHandleOffM211 = pullHandleD211;
-            Quaternion qL0 = lH.rotation, qR0 = rH.rotation; armTL = lH.position - ax * pullHandleD211; armTR = rH.position - ax * pullHandleD211;
+            float wStr = on ? Mathf.Clamp01(pullFloorA211 * 1.5f) * (1f - Mathf.Clamp01(Mathf.Max(ReleaseL, ReleaseR))) : 0f;
+            if (pullHandleD211 < 1e-4f && wStr < 0.02f) return; pullHandleOffM211 = pullHandleD211;
+            Quaternion qL0 = lH.rotation, qR0 = rH.rotation; Vector3 pL0 = lH.position - ax * pullHandleD211, pR0 = rH.position - ax * pullHandleD211; Vector3 dS = 0.5f * ((KeptStraight211(true, pL0, wStr) - pL0) + (KeptStraight211(false, pR0, wStr) - pR0)); armTL = pL0 + dS; armTR = pR0 + dS;
             SolveArmsCached(); lH.rotation = qL0; rH.rotation = qR0; HandsFromBones();
         }
         // 6d2n EDGEHANDLE6N (Justin 6d2m macro brief #5; MO1 edge handle 4.73 -> >= 4.9, Ray POSE-TABLE-MO1 edge handle 16.9 +/-12; Karthik standing
@@ -1747,7 +1748,7 @@ namespace SkiView
         //   toward the boat) instead of only bending the elbows. One rigid offset for both hands (grip width unchanged). Arms only: lean, knee,
         //   hip, HN1 untouched. Offline check on Colin 6d2m pd/mo1 (verify/mo1_edgehandle_sim.py): edge f86 4.73 -> 7.50, wake f82/f83 +0.04/+0.13,
         //   pull f47 / outbound f118 0.00. Off: SKIVIEW_EDGEHANDLE6N=0 (exact 6d2m).
-        static int edgeHandle6n = -1; static float edgeHandleM6n = 0.075f, edgeHandleSwing6n = 0.35f;
+        static int edgeHandle6n = -1; static float edgeHandleM6n = 0.035f, edgeHandleSwing6n = 1.00f;
         [System.NonSerialized] public float edgeHandleOffM6n, edgeBellW6n; float edgeHandleD6n;
         void EdgeHandle6n(bool on)
         {
@@ -1760,7 +1761,7 @@ namespace SkiView
             Vector3 hm = (lH.position + rH.position) * 0.5f;
             float hh = Vector3.Dot(hm - hip, ax), want = Mathf.Clamp(edgeHandleM6n - hh, 0f, 0.06f) * w;
             if (snapAll) edgeHandleD6n = want; else if (driveDt > 0f && !holdAll) edgeHandleD6n = Mathf.MoveTowards(edgeHandleD6n, want, 0.6f * driveDt);
-            if (edgeHandleD6n < 1e-4f) return; edgeHandleOffM6n = edgeHandleD6n;
+            if (edgeHandleD6n < 1e-4f && w < 0.02f) return; edgeHandleOffM6n = edgeHandleD6n;
             Vector3 lift = ax * edgeHandleD6n;
             if (edgeHandleSwing6n > 0f)
             {
@@ -1768,7 +1769,7 @@ namespace SkiView
                 Vector3 arc = (n > 1e-5f ? shM + ax * pa2 + pp * (Mathf.Sqrt(Mathf.Max(r * r - pa2 * pa2, 0f)) / n) : shM + ax * pa2) - hm;
                 lift = Vector3.Lerp(lift, arc, edgeHandleSwing6n);
             }
-            Quaternion qL0 = lH.rotation, qR0 = rH.rotation; armTL = lH.position + lift; armTR = rH.position + lift;
+            Quaternion qL0 = lH.rotation, qR0 = rH.rotation; Vector3 eL0 = lH.position + lift, eR0 = rH.position + lift; Vector3 dE = 0.5f * ((KeptStraight211(true, eL0, 0.35f * w) - eL0) + (KeptStraight211(false, eR0, 0.35f * w) - eR0)); armTL = eL0 + dE; armTR = eR0 + dE;
             SolveArmsCached(); lH.rotation = qL0; rH.rotation = qR0; HandsFromBones();
         }
         void Arm6eP4(bool on)
