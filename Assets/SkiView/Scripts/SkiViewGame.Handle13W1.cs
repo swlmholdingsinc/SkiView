@@ -67,7 +67,7 @@ namespace SkiView
                 h13Legacy = handle.GetComponentsInChildren<Renderer>(true);
                 foreach (var r in h13Legacy) if (r != null) r.forceRenderingOff = true;   // survives the per-frame enabled toggles
                 float hh0 = rig != null ? rig.handHalf : -1f;
-                if (w1HandHalfOn == 1 && rig != null) rig.handHalf = 0.0625f;
+                if (w1HandHalfOn == 1 && rig != null) rig.handHalf = 0.07f;
                 int tris = 0; foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true)) if (mf.sharedMesh != null) tris += (int)(mf.sharedMesh.GetIndexCount(0) / 3);
                 Debug.Log("[SkiView] foldin w1handle mesh=" + pf.name + " tow=" + (h13Tow != null) + " legacyHidden=" + h13Legacy.Length
                           + " handHalf " + hh0.ToString("0.000") + "->" + (rig != null ? rig.handHalf.ToString("0.000") : "n/a") + " lodTris(sub0)=" + tris);
