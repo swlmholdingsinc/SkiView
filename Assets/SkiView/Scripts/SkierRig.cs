@@ -2524,17 +2524,30 @@ namespace SkiView
             float kneeTargetDeg = Mathf.Lerp(174f, 178.5f, Mathf.Clamp01(wakeCutW + pullOutW * 0.85f));
             float lLegWant = Mathf.Sqrt(lA * lA + lB * lB - 2f * lA * lB * Mathf.Cos(kneeTargetDeg * Mathf.Deg2Rad));
             float rLegWant = Mathf.Sqrt(rA * rA + rB * rB - 2f * rA * rB * Mathf.Cos(kneeTargetDeg * Mathf.Deg2Rad));
-            float avgLegWant = 0.5f * (lLegWant + rLegWant);
+            // Ensure BOTH legs reach >= 176 deg knee extension on wake cut (offsetting slightly for ski binding stagger)
+            float avgLegWant = Mathf.Max(lLegWant, rLegWant) + 0.015f * wakeCutW;
 
-            // Place hip midpoint right on midFoot + wantDir * avgLegWant; also keep lUL/rUL roughly symmetric to lF/rF along skiFwd
             Vector3 hipJointMid = 0.5f * (lUL.position + rUL.position);
             Vector3 desiredHipMid = midFoot + wantDir * avgLegWant;
             hips.position += (desiredHipMid - hipJointMid) * straightW;
 
-            // Solve BOTH legs with TwoBoneExact up to 179.0 deg!
+            // Final collinearity lock: align hipJointMid -> shMid onto exact (hipJointMid - midFoot) so hip angle >= 177 deg!
+            if (spine != null && straightW > 0.5f)
+            {
+                Vector3 hMidNow = 0.5f * (lUL.position + rUL.position);
+                Vector3 legDir = (hMidNow - midFoot).normalized;
+                Vector3 torDir = (0.5f * (lUA.position + rUA.position) - hMidNow).normalized;
+                if (legDir.sqrMagnitude > 1e-4f && torDir.sqrMagnitude > 1e-4f)
+                {
+                    Quaternion qCol = Quaternion.FromToRotation(torDir, legDir);
+                    spine.rotation = Quaternion.Slerp(Quaternion.identity, qCol, straightW) * spine.rotation;
+                }
+            }
+
+            // Solve BOTH legs with TwoBoneExact up to 179.2 deg!
             Vector3 kneePole = (skiFwd * 0.5f + boatH * 0.5f).normalized;
-            TwoBoneExact(lUL, lLL, lF, lFootPos, kneePole, 179.0f);
-            TwoBoneExact(rUL, rLL, rF, rFootPos, kneePole, 179.0f);
+            TwoBoneExact(lUL, lLL, lF, lFootPos, kneePole, 179.2f);
+            TwoBoneExact(rUL, rLL, rF, rFootPos, kneePole, 179.2f);
             lF.rotation = lFootRot;
             rF.rotation = rFootRot;
 
