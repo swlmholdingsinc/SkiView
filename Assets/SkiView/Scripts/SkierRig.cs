@@ -597,6 +597,12 @@ namespace SkiView
         public int HandleLimitFrames211 => hl5N;
         public int HandleLimitBackoffs211 => hl5BackN;
         static float Sm5(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
+        Vector3 BootFwd(Transform boot, Vector3 up, Vector3 fwd)
+        {
+            Vector3 bf = boot != null ? boot.forward : fwd;
+            bf -= Vector3.Dot(bf, up) * up;
+            return bf.sqrMagnitude > 1e-6f ? bf.normalized : fwd;
+        }
         Vector3 HipCentre5() => (lUL && rUL) ? (lUL.position + rUL.position) * 0.5f : (hips ? hips.position : transform.position);
         Vector3 HandleCentre5() { var hg = handleGrip; return (hg && hg.Seated) ? (hg.BarCentreL + hg.BarCentreR) * 0.5f : (lH.position + rH.position) * 0.5f; }
         Vector3 Hl5Step(Vector3 p, Vector3 q, float capW, float capF, float dt)
@@ -1424,26 +1430,20 @@ namespace SkiView
                 if (WaDefCutOn) { float def6i = WakeFrontTarget(WakeAbsT(WakeAbsTBall)) - KneeDeg; wakeDefCut = dt > 0f ? Mathf.MoveTowards(wakeDefCut, Mathf.Clamp01(def6i / WAKEDEF_FULL_DEG), WAKEDEF_RATE * dt) : wakeDefCut; ex3 *= 1f - wakeDefCut; }   /* 6d2i WAKEDEFICIT (Karthik 18:56): cut the WA3 rear shift by the front-knee deficit so front meets rear; no clamp changed */
                 if (ex3 > 0.0005f && dA3 > 1e-5f) { wakeRearShift = Mathf.Min(ex3, kneeShiftDt125); hips.position += toA3 / dA3 * wakeRearShift; } }
             else { wakeRearShift = 0f; wakeDefCut = 0f; }
-            Vector3 BootFwd(Transform boot)
-            {
-                Vector3 bf = boot != null ? boot.forward : fwd;
-                bf -= Vector3.Dot(bf, up) * up;
-                return bf.sqrMagnitude > 1e-6f ? bf.normalized : fwd;
-            }
             PullCalmBegin(dt, ph.turn); PullCalmPelvis(root, fwd, dt, slalom125 && !J && W3Weight <= 0f && action == RiderAction.None, ph.turn);   /* PULLCALM-w2dev3: pull-phase pelvis/spine stabiliser before the leg IK (SKIVIEW_PULLCALM=0 = off) */
             Vector3 highSide = (Vector3.up - up) * 0.5f;
             if (W3Weight > 0f) { highSide *= w3Trick.worldUpBlend; aR = W3ToeFoot(aR, toBoat.sqrMagnitude > 1e-4f ? toBoat.normalized : fwd, legLen); }   // Wave 3 flip world-up fade, toe-hold free leg
             if (J)
             {
                 Vector3 lift = jumpPose == 3 ? up * 0.12f : Vector3.zero;
-                TwoBone(lUL, lLL, lF, aF, (lUL.position + aF) * 0.5f + BootFwd(fb) * 0.45f - right * 0.05f + highSide + lift);
-                TwoBone(rUL, rLL, rF, aR, (rUL.position + aR) * 0.5f + BootFwd(rb) * 0.45f + right * 0.05f + highSide + lift);
+                TwoBone(lUL, lLL, lF, aF, (lUL.position + aF) * 0.5f + BootFwd(fb, up, fwd) * 0.45f - right * 0.05f + highSide + lift);
+                TwoBone(rUL, rLL, rF, aR, (rUL.position + aR) * 0.5f + BootFwd(rb, up, fwd) * 0.45f + right * 0.05f + highSide + lift);
             }
             else
             {
                 if (fullPassR12 && a2b3R12 && slalom125) FullPassReachClamp(aF, aR);   /* FULLPASS-R12 dev16: hard leg-reach clamp (feet stay in the bindings); OFF = skipped */
-                TwoBone(lUL, lLL, lF, aF, (lUL.position + aF) * 0.5f + BootFwd(fb) * 0.5f + highSide);
-                TwoBone(rUL, rLL, rF, aR, (rUL.position + aR) * 0.5f + BootFwd(rb) * 0.5f + highSide);
+                TwoBone(lUL, lLL, lF, aF, (lUL.position + aF) * 0.5f + BootFwd(fb, up, fwd) * 0.5f + highSide);
+                TwoBone(rUL, rLL, rF, aR, (rUL.position + aR) * 0.5f + BootFwd(rb, up, fwd) * 0.5f + highSide);
             }
             // #125 Christopher: feet must END in the bindings. If a leg can't reach (lean/hip fold), pull the pelvis toward the
             // boots and re-solve, so the error goes into the torso position, never into a floating foot.
@@ -1452,8 +1452,8 @@ namespace SkiView
                 Vector3 eF = aF - lF.position, eR = aR - rF.position;
                 if (Mathf.Max(eF.magnitude, eR.magnitude) < 0.008f) break;
                 hips.position += (eF.magnitude > eR.magnitude ? eF : eR) * 1.0f;
-                TwoBone(lUL, lLL, lF, aF, (lUL.position + aF) * 0.5f + BootFwd(fb) * 0.5f + highSide);
-                TwoBone(rUL, rLL, rF, aR, (rUL.position + aR) * 0.5f + BootFwd(rb) * 0.5f + highSide);
+                TwoBone(lUL, lLL, lF, aF, (lUL.position + aF) * 0.5f + BootFwd(fb, up, fwd) * 0.5f + highSide);
+                TwoBone(rUL, rLL, rF, aR, (rUL.position + aR) * 0.5f + BootFwd(rb, up, fwd) * 0.5f + highSide);
             }
             FootErrF = (aF - lF.position).magnitude; FootErrR = (aR - rF.position).magnitude;
             AimFoot(lF, lT, fb); AimFoot(rF, rT, rb);

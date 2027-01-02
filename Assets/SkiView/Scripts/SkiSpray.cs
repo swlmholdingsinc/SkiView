@@ -94,7 +94,7 @@ namespace SkiView
         [System.NonSerialized] int sunLookCountCached = -1, sunLookColCountCached = -1;
         [System.NonSerialized] System.Collections.Generic.List<SunLookMat> sunLookMatList;
         [System.NonSerialized] System.Collections.Generic.List<SunLookCol> sunLookColList;
-        struct SunLookMat { public Material mat; public float sun, scatter, alpha; public Color tint; }
+        struct SunLookMat { public Material mat; public float sun, scatter, alpha; public Color tint; public bool isMist; }
         struct SunLookCol { public ParticleSystem ps; public Color baseCol; }
 
         /// <summary>COLIN-J9: hard ceiling for every SkiSpray emitter (m above the water, particle centre). Justin 6:15 AM CT: no spray above ~4 m.</summary>
@@ -323,72 +323,77 @@ namespace SkiView
             if (!sunLookMats)
             {
                 var map = new System.Collections.Generic.Dictionary<Material, Material>();
-                void Inst(ParticleSystem ps)
-                {
-                    if (ps == null) return;
-                    var r = ps.GetComponent<ParticleSystemRenderer>();
-                    if (r == null || r.sharedMaterial == null) return;
-                    var src = r.sharedMaterial;
-                    if (!src.HasProperty("_Scatter") || !src.HasProperty("_Tint")) return;
-                    if (!map.TryGetValue(src, out var inst))
-                    {
-                        inst = new Material(src);
-                        inst.name = src.name + " (haze206)";
-                        inst.hideFlags = HideFlags.HideAndDontSave;
-                        map[src] = inst;
-                        sunLookMatList.Add(new SunLookMat {
-                            mat = inst,
-                            sun = inst.HasProperty("_Sun") ? inst.GetFloat("_Sun") : 0.45f,
-                            scatter = inst.GetFloat("_Scatter"),
-                            alpha = inst.HasProperty("_AlphaMul") ? inst.GetFloat("_AlphaMul") : 1f,
-                            tint = inst.GetColor("_Tint")
-                        });
-                    }
-                    r.sharedMaterial = inst;
-                }
-                Inst(sheet); Inst(rooster); Inst(foam); Inst(legs); Inst(mist); Inst(wall125); Inst(wallEdge125);
+                InstSunLookMat125(sheet, map); InstSunLookMat125(rooster, map); InstSunLookMat125(foam, map); InstSunLookMat125(legs, map); InstSunLookMat125(mist, map); InstSunLookMat125(wall125, map); InstSunLookMat125(wallEdge125, map);
                 sunLookMats = true;
             }
             else
             {
                 // wall / edge are created after the first Drive(); inherit an already-instanced mat, or instance now
-                void Late(ParticleSystem ps)
-                {
-                    if (ps == null) return;
-                    var r = ps.GetComponent<ParticleSystemRenderer>();
-                    if (r == null || r.sharedMaterial == null) return;
-                    for (int i = 0; i < sunLookMatList.Count; i++) if (sunLookMatList[i].mat == r.sharedMaterial) return;
-                    var src = r.sharedMaterial;
-                    if (!src.HasProperty("_Scatter") || !src.HasProperty("_Tint")) return;
-                    var inst = new Material(src);
-                    inst.name = src.name + " (haze206)";
-                    inst.hideFlags = HideFlags.HideAndDontSave;
-                    r.sharedMaterial = inst;
-                    sunLookMatList.Add(new SunLookMat {
-                        mat = inst,
-                        sun = inst.HasProperty("_Sun") ? inst.GetFloat("_Sun") : 0.45f,
-                        scatter = inst.GetFloat("_Scatter"),
-                        alpha = inst.HasProperty("_AlphaMul") ? inst.GetFloat("_AlphaMul") : 1f,
-                        tint = inst.GetColor("_Tint")
-                    });
-                }
-                Late(wall125); Late(wallEdge125);
-            }
-            void Base(ParticleSystem ps)
-            {
-                if (ps == null) return;
-                for (int i = 0; i < sunLookColList.Count; i++) if (sunLookColList[i].ps == ps) return;
-                sunLookColList.Add(new SunLookCol { ps = ps, baseCol = ps.main.startColor.color });
+                LateSunLookMat125(wall125); LateSunLookMat125(wallEdge125);
             }
             if (!sunLookBases)
             {
-                Base(sheet); Base(rooster); Base(foam); Base(legs); Base(mist); Base(wall125); Base(wallEdge125);
+                BaseSunLookCol125(sheet); BaseSunLookCol125(rooster); BaseSunLookCol125(foam); BaseSunLookCol125(legs); BaseSunLookCol125(mist); BaseSunLookCol125(wall125); BaseSunLookCol125(wallEdge125);
                 sunLookBases = true;
             }
             else
             {
-                Base(wall125); Base(wallEdge125);
+                BaseSunLookCol125(wall125); BaseSunLookCol125(wallEdge125);
             }
+        }
+
+        void InstSunLookMat125(ParticleSystem ps, System.Collections.Generic.Dictionary<Material, Material> map)
+        {
+            if (ps == null) return;
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            if (r == null || r.sharedMaterial == null) return;
+            var src = r.sharedMaterial;
+            if (!src.HasProperty("_Scatter") || !src.HasProperty("_Tint")) return;
+            if (!map.TryGetValue(src, out var inst))
+            {
+                inst = new Material(src);
+                inst.name = src.name + " (haze206)";
+                inst.hideFlags = HideFlags.HideAndDontSave;
+                map[src] = inst;
+                AddSunLookMat125(inst);
+            }
+            r.sharedMaterial = inst;
+        }
+
+        void LateSunLookMat125(ParticleSystem ps)
+        {
+            if (ps == null) return;
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            if (r == null || r.sharedMaterial == null) return;
+            for (int i = 0; i < sunLookMatList.Count; i++) if (sunLookMatList[i].mat == r.sharedMaterial) return;
+            var src = r.sharedMaterial;
+            if (!src.HasProperty("_Scatter") || !src.HasProperty("_Tint")) return;
+            var inst = new Material(src);
+            inst.name = src.name + " (haze206)";
+            inst.hideFlags = HideFlags.HideAndDontSave;
+            r.sharedMaterial = inst;
+            AddSunLookMat125(inst);
+        }
+
+        void AddSunLookMat125(Material inst)
+        {
+            float alpha = inst.HasProperty("_AlphaMul") ? inst.GetFloat("_AlphaMul") : 1f;
+            float scatter = inst.GetFloat("_Scatter");
+            sunLookMatList.Add(new SunLookMat {
+                mat = inst,
+                sun = inst.HasProperty("_Sun") ? inst.GetFloat("_Sun") : 0.45f,
+                scatter = scatter,
+                alpha = alpha,
+                tint = inst.GetColor("_Tint"),
+                isMist = inst.name.IndexOf("mist", System.StringComparison.OrdinalIgnoreCase) >= 0 || (alpha <= 0.45f && scatter >= 3.2f)
+            });
+        }
+
+        void BaseSunLookCol125(ParticleSystem ps)
+        {
+            if (ps == null) return;
+            for (int i = 0; i < sunLookColList.Count; i++) if (sunLookColList[i].ps == ps) return;
+            sunLookColList.Add(new SunLookCol { ps = ps, baseCol = ps.main.startColor.color });
         }
 
         /// <summary>COLIN-HAZE206: tint particle colour/alpha and SprayParticle _Tint/_Scatter/_AlphaMul from the
@@ -433,8 +438,7 @@ namespace SkiView
                 e.mat.SetColor("_Tint", tint);
                 e.mat.SetFloat("_Scatter", e.scatter * scMul);
                 // mist is the haze source (large puffs, _Scatter 3.5, _AlphaMul 0.35); sheets/drops keep authored alpha
-                bool isMist = e.mat.name.IndexOf("mist", System.StringComparison.OrdinalIgnoreCase) >= 0 || (e.alpha <= 0.45f && e.scatter >= 3.2f);
-                e.mat.SetFloat("_AlphaMul", e.alpha * (isMist ? mistA : 1f));
+                e.mat.SetFloat("_AlphaMul", e.alpha * (e.isMist ? mistA : 1f));
                 if (e.mat.HasProperty("_Sun")) e.mat.SetFloat("_Sun", e.sun);
             }
             for (int i = 0; i < sunLookColList.Count; i++)
@@ -595,25 +599,27 @@ namespace SkiView
         {
             float q = Mathf.Clamp01(SkiViewQuality.Spray);
             bool wallOn = wall125 != null && WallW125 > 0.001f;
-            int CapN(int n) { return Mathf.Max(1, Mathf.RoundToInt(n * q)); }
-            void Cap(ParticleSystem ps, int n)
-            {
-                if (ps == null) return;
-                var m = ps.main;
-                int want = CapN(n);
-                if (m.maxParticles != want) m.maxParticles = want;
-            }
             if (wallOn)
             {
-                Cap(sheet, 220); Cap(rooster, 140); Cap(mist, 70); Cap(legs, 50); Cap(foam, 150);
-                Cap(wall125, 240); Cap(wallEdge125, 80);
+                CapParticles125(sheet, 220, q); CapParticles125(rooster, 140, q); CapParticles125(mist, 70, q); CapParticles125(legs, 50, q); CapParticles125(foam, 150, q);
+                CapParticles125(wall125, 240, q); CapParticles125(wallEdge125, 80, q);
             }
             else
             {
-                Cap(sheet, 320); Cap(rooster, 180); Cap(mist, 120); Cap(legs, 110); Cap(foam, 220);
-                Cap(wall125, 1); Cap(wallEdge125, 1);
+                CapParticles125(sheet, 320, q); CapParticles125(rooster, 180, q); CapParticles125(mist, 120, q); CapParticles125(legs, 110, q); CapParticles125(foam, 220, q);
+                CapParticles125(wall125, 1, q); CapParticles125(wallEdge125, 1, q);
             }
             capQ = q;
+        }
+
+        static int CapN125(int n, float q) { return Mathf.Max(1, Mathf.RoundToInt(n * q)); }
+
+        static void CapParticles125(ParticleSystem ps, int n, float q)
+        {
+            if (ps == null) return;
+            var m = ps.main;
+            int want = CapN125(n, q);
+            if (m.maxParticles != want) m.maxParticles = want;
         }
 
         // COLIN-WC206: dense curtain texture for the wall CORE instance only. Lives in Resources so a player build includes it
@@ -899,27 +905,28 @@ namespace SkiView
             // never clip the wall mid-turn (a clipped emitter would drop particles = a hole in the wall).
             float q125b = Mathf.Max(WallMinCountScale125b, SkiViewQuality.Spray);
             // COLIN-WD206: same launch/lifetime/pose on core and edge. Rates split; each emitter fits under its own cap.
-            void DriveOne(ParticleSystem ps, float rate)
-            {
-                if (ps == null) return;
-                var psm = ps.main;
-                psm.startSpeed = new ParticleSystem.MinMaxCurve(0.98f * kReq125 * spd, kReq125 * spd);
-                psm.startLifetime = new ParticleSystem.MinMaxCurve(1.1f * tUp, 1.5f * tUp);
-                ps.transform.SetPositionAndRotation(pos, pose);
-                var em = ps.emission;
-                float rateFit = 0.95f * ps.main.maxParticles / Mathf.Max(0.05f, 1.3f * tUp);
-                em.rateOverTime = Mathf.Min(rate * w * amp * q125b, rateFit);
-                if (!Application.isPlaying && dt > 0f)
-                {
-                    int n = Mathf.CeilToInt(dt * 60f); float sub = dt / n;
-                    for (int i = 0; i < n; i++) ps.Simulate(sub, false, false, false);
-                }
-            }
-            DriveOne(wall125, wallRate125);
-            DriveOne(wallEdge125, wallEdgeRate125);
+            DriveWallOne125(wall125, wallRate125, kReq125, spd, tUp, pos, pose, w, amp, q125b, dt);
+            DriveWallOne125(wallEdge125, wallEdgeRate125, kReq125, spd, tUp, pos, pose, w, amp, q125b, dt);
             if (mist != null && w > 0f) { var me = mist.emission; me.rateOverTime = me.rateOverTime.constant + 4200f * w * amp * q125b; }
             ApplyInstanceBudget125();
             ApplyFinalSprayClamp();
+        }
+
+        static void DriveWallOne125(ParticleSystem ps, float rate, float kReq125, float spd, float tUp, Vector3 pos, Quaternion pose, float w, float amp, float q125b, float dt)
+        {
+            if (ps == null) return;
+            var psm = ps.main;
+            psm.startSpeed = new ParticleSystem.MinMaxCurve(0.98f * kReq125 * spd, kReq125 * spd);
+            psm.startLifetime = new ParticleSystem.MinMaxCurve(1.1f * tUp, 1.5f * tUp);
+            ps.transform.SetPositionAndRotation(pos, pose);
+            var em = ps.emission;
+            float rateFit = 0.95f * ps.main.maxParticles / Mathf.Max(0.05f, 1.3f * tUp);
+            em.rateOverTime = Mathf.Min(rate * w * amp * q125b, rateFit);
+            if (!Application.isPlaying && dt > 0f)
+            {
+                int n = Mathf.CeilToInt(dt * 60f); float sub = dt / n;
+                for (int i = 0; i < n; i++) ps.Simulate(sub, false, false, false);
+            }
         }
 
         // ---- final runtime clamp: runs after every writer of maxParticles / emission / size ----
@@ -930,6 +937,12 @@ namespace SkiView
         static int[] clampPri;
         static int[] clampOtherMax;
         static int clampN;
+        static ParticleSystem[] clampPrevPs;
+        static ParticleSystemRenderer[] clampPrevR;
+        static byte[] clampPrevKind;
+        static int[] clampPrevPri;
+        static int[] clampPrevOtherMax;
+        static int clampPrevN;
         static int clampCacheUntilFrame = -1;
         static int clampLateFrame = -1;
         static ParticleSystem.Particle[] clampBuf;
@@ -1062,19 +1075,51 @@ namespace SkiView
             // Include inactive so a ramp spawned or toggled after start is still capped before it emits.
             var found = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             int n = found != null ? found.Length : 0;
+            int cap = Mathf.Max(n, 32);
+            int keep = clampPs != null ? clampN : 0;
+            if (clampPrevPs == null || clampPrevPs.Length < Mathf.Max(keep, cap))
+            {
+                int prevCap = Mathf.Max(keep, cap);
+                clampPrevPs = new ParticleSystem[prevCap];
+                clampPrevR = new ParticleSystemRenderer[prevCap];
+                clampPrevKind = new byte[prevCap];
+                clampPrevPri = new int[prevCap];
+                clampPrevOtherMax = new int[prevCap];
+            }
+            clampPrevN = keep;
+            for (int p = 0; p < keep; p++)
+            {
+                clampPrevPs[p] = clampPs[p];
+                clampPrevR[p] = clampR[p];
+                clampPrevKind[p] = clampKind[p];
+                clampPrevPri[p] = clampPri[p];
+                clampPrevOtherMax[p] = clampOtherMax[p];
+            }
             if (clampPs == null || clampPs.Length < n)
             {
-                clampPs = new ParticleSystem[Mathf.Max(n, 32)];
-                clampR = new ParticleSystemRenderer[clampPs.Length];
-                clampKind = new byte[clampPs.Length];
-                clampPri = new int[clampPs.Length];
-                clampOtherMax = new int[clampPs.Length];
+                clampPs = new ParticleSystem[cap];
+                clampR = new ParticleSystemRenderer[cap];
+                clampKind = new byte[cap];
+                clampPri = new int[cap];
+                clampOtherMax = new int[cap];
             }
             clampN = 0;
             for (int i = 0; i < n; i++)
             {
                 var ps = found[i];
                 if (ps == null) continue;
+                int prev = -1;
+                for (int p = 0; p < clampPrevN; p++) if (clampPrevPs[p] == ps) { prev = p; break; }
+                if (prev >= 0)
+                {
+                    clampPs[clampN] = ps;
+                    clampR[clampN] = clampPrevR[prev];
+                    clampKind[clampN] = clampPrevKind[prev];
+                    clampPri[clampN] = clampPrevPri[prev];
+                    clampOtherMax[clampN] = clampPrevOtherMax[prev];
+                    clampN++;
+                    continue;
+                }
                 string nm = ps.name;
                 // Keep every ParticleSystem in the cache so the 10-system cap matches PerfLog, including ramp FX
                 // spawned after start. Spray/foam/water names and JumpRamp children are treated as water FX.

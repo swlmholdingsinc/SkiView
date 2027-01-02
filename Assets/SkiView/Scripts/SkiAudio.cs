@@ -31,6 +31,8 @@ namespace SkiView
         Camera audioCam; int musicArg = -1; string sfxArg; bool sfxArgRead;
         float duckUntil, duckRelease = 1.2f, dBoat, dSkier, dAmb, dMusic;
         bool ambBedClip;
+        bool muteCached;
+        float muteBoat, muteSkier, muteAmb, muteUi, muteMusic;
         float sprayPrev, sprayEnv, roosterEnv, ropeLoadEnv, ropeLoadPrev; bool ropeWasSlack;
         int ui = 0; float plowT = -1f, sinkPlungeAt = -1f, washAt = -1f, throttleUpT = -1f;
         float dopplerRestoreAt = -1f; SkiViewGame.CamMode camModePrev; bool camModeInit;
@@ -186,9 +188,20 @@ namespace SkiView
             => PlayFromPool(poolSpray, id, at, srcDb, group, pitch, jitter, startTime, cooldown);
 
         // pass 19: ?mute=boat,skier,amb,ui,music and ?solo=<group> (James's captures)
-        static float M(string g) => (SkiViewArgs.Has("solo") && SkiViewArgs.Get("solo") != g) || SkiViewArgs.Listed("mute", g) || SkiViewArgs.Listed("mute", "all") ? -80f : 0f;
-        float GBoat => -3f + camBoat + dBoat + M("boat") + Snap(SkiAudioSnapshots.BOAT); float GSkier => camSkier + dSkier + M("skier") + Snap(SkiAudioSnapshots.SKIER); float GAmb => -6f + camAmb + dAmb + M("amb") + Snap(SkiAudioSnapshots.AMB); float GUI => -4f + M("ui") + Snap(SkiAudioSnapshots.UI); float GMusic => -2f + dMusic + M("music") + Snap(SkiAudioSnapshots.MUSIC);
-        float GPA => -2f + M("amb") + Snap(SkiAudioSnapshots.PA);   // Wave 3 PA_Crowd group (base -2 dB)
+        // Listed() splits and lowercases the mute string. Cache the five group offsets once.
+        void EnsureMuteCache()
+        {
+            if (muteCached) return;
+            muteCached = true;
+            muteBoat = MuteDb("boat"); muteSkier = MuteDb("skier"); muteAmb = MuteDb("amb"); muteUi = MuteDb("ui"); muteMusic = MuteDb("music");
+        }
+        static float MuteDb(string g) => (SkiViewArgs.Has("solo") && SkiViewArgs.Get("solo") != g) || SkiViewArgs.Listed("mute", g) || SkiViewArgs.Listed("mute", "all") ? -80f : 0f;
+        float GBoat { get { EnsureMuteCache(); return -3f + camBoat + dBoat + muteBoat + Snap(SkiAudioSnapshots.BOAT); } }
+        float GSkier { get { EnsureMuteCache(); return camSkier + dSkier + muteSkier + Snap(SkiAudioSnapshots.SKIER); } }
+        float GAmb { get { EnsureMuteCache(); return -6f + camAmb + dAmb + muteAmb + Snap(SkiAudioSnapshots.AMB); } }
+        float GUI { get { EnsureMuteCache(); return -4f + muteUi + Snap(SkiAudioSnapshots.UI); } }
+        float GMusic { get { EnsureMuteCache(); return -2f + dMusic + muteMusic + Snap(SkiAudioSnapshots.MUSIC); } }
+        float GPA { get { EnsureMuteCache(); return -2f + muteAmb + Snap(SkiAudioSnapshots.PA); } }   // Wave 3 PA_Crowd group (base -2 dB)
         float Snap(int g) => snapsOn ? snaps.Offset(g) : 0f;
         bool Has(string id) { var e = bank != null ? bank.Get(id) : null; return e != null && e.clip != null; }
         public void UiClick() { ui = (ui + 1 + Random.Range(0, 3)) % 4; Play(UI_CLICKS[ui], null, -10f, GUI, 1f, 0.03f, 0f, 0.05f); }
