@@ -17,9 +17,11 @@ namespace SkiView
         public BoatPath path;
         public float[] islandCentres;   // b10.5: turn-island xz pairs from venue (drop mouth / circle clearance)
         public void EnsureIslandCentresPublic() => EnsureIslandCentres();
+        [System.NonSerialized] bool islandCentresAttempted;
         void EnsureIslandCentres()
         {
-            if (islandCentres != null && islandCentres.Length >= 2) return;
+            if (islandCentresAttempted || (islandCentres != null && islandCentres.Length >= 2)) return;
+            islandCentresAttempted = true;
             var ta = Resources.Load<TextAsset>("SkiViewIslandCentres");
             if (ta == null) { Debug.LogWarning("[SkiView] SkiViewIslandCentres.json missing from Resources"); return; }
             string key = string.IsNullOrEmpty(lakeId) ? "skiview" : lakeId;
