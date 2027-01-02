@@ -676,7 +676,7 @@ namespace SkiView
             r.renderMode = ParticleSystemRenderMode.Billboard;
             r.velocityScale = 0f;
             r.lengthScale = 1f;
-            r.maxParticleSize = 0.042f;
+            r.maxParticleSize = 0.055f;
             if (mat != null)
             {
                 // wall-only instance: do not write the shared Spray_sheet mat or spray_sheet.png.

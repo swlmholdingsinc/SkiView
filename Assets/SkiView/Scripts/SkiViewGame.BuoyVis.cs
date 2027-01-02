@@ -18,8 +18,8 @@ namespace SkiView
         // cannot wash them to pale yellow at the far end of the course.
         public static readonly Color BUOY_ORANGE = new Color(1f, 0.32f, 0.01f, 1f);
         public static readonly Color BUOY_EMIT = new Color(0.62f, 0.16f, 0.012f, 1f);
-        static readonly Color BUOY_ORANGE_FAR = new Color(1f, 0.006f, 0.0f, 1f);
-        static readonly Color BUOY_EMIT_FAR = new Color(6.15f, 0.50f, 0.003f, 1f);
+        static readonly Color BUOY_ORANGE_FAR = new Color(1f, 0.02f, 0.0f, 1f);
+        static readonly Color BUOY_EMIT_FAR = new Color(8.6f, 0.42f, 0.002f, 1f);
         static MaterialPropertyBlock buoyFarBlock;
         public const float PHONE_BUOY_SCALE = 1.25f;
         const int BUOY_KEEP_N = 24;
@@ -44,6 +44,8 @@ namespace SkiView
                 m.SetColor("_EmissionColor", BUOY_EMIT);
                 m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             }
+            // Per-ball distance paint uses property blocks. Instancing would ignore those blocks and leave far balls on the near orange.
+            m.enableInstancing = false;
         }
 
         void InitBuoyVis()
@@ -168,7 +170,7 @@ namespace SkiView
                 var mr = v.t.GetComponent<MeshRenderer>();
                 if (mr == null) continue;
                 float dist = Vector3.Distance(cp, v.t.position);
-                float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(4f, 22f, dist));
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.5f, 14f, dist));
                 if (k < 0.03f) { mr.SetPropertyBlock(null); continue; }
                 buoyFarBlock.Clear();
                 Color baseC = Color.Lerp(BUOY_ORANGE, BUOY_ORANGE_FAR, k);

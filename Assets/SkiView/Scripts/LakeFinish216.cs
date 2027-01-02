@@ -36,6 +36,7 @@ namespace SkiView
             SoftenBanks();
             SoftenShoreLip();
             HideRetainingWalls();
+            HideShoreWalls();
             SetBackMeshTrees(game);
             VaryHouses();
             SoftenWarmGrade(game != null ? game.lakeId : null);
@@ -382,6 +383,33 @@ namespace SkiView
                 if (!shore) continue;
                 r.enabled = false;
             }
+        }
+
+        /// <summary>A shoreline strip that is still a vertical rock face reads as a retaining wall. Hide those faces so the lawn meets the water.</summary>
+        static void HideShoreWalls()
+        {
+            int n = 0;
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (r == null || !r.enabled) continue;
+                string name = r.name;
+                if (name.IndexOf("Dock", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (name.IndexOf("House", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (name.IndexOf("Ramp", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (name.IndexOf("Boat", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                Bounds b = r.bounds;
+                bool shoreName = name.IndexOf("Shore", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Rock", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Bank", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Wall", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Edging", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!shoreName) continue;
+                if (b.size.y < 0.48f || b.min.y > 0.35f || b.max.y < 0.12f) continue;
+                if (b.size.x < 4f && b.size.z < 4f) continue;
+                r.enabled = false;
+                n++;
+            }
+            if (n > 0) Debug.Log($"[SkiView] lake finish: hid {n} shoreline wall faces");
         }
 
         static void HideRetainingWalls()

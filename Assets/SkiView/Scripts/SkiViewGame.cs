@@ -1321,9 +1321,22 @@ namespace SkiView
         /// <summary>Keep both bindings under the surface while the skier is chest-deep. Seating the tail on the water leaves the boots in the air.</summary>
         void SinkChestDeepBindings()
         {
-            if (!WaterPose || WaterDepth <= 0.55f || ski == null || rig == null || rig.frontBoot == null || rig.rearBoot == null) return;
-            float bootY = (rig.frontBoot.position.y + rig.rearBoot.position.y) * 0.5f;
-            if (bootY > -0.03f) ski.position += Vector3.down * (bootY + 0.05f);
+            if (!WaterPose || WaterDepth <= 0.55f || ski == null) return;
+            float top = float.NegativeInfinity;
+            var rs = ski.GetComponentsInChildren<Renderer>();
+            for (int i = 0; i < rs.Length; i++)
+            {
+                if (rs[i] == null || !rs[i].enabled || rs[i] is ParticleSystemRenderer) continue;
+                string n = rs[i].name;
+                // Tips may break the surface. Bindings and the deck under the boots stay wet.
+                if (n.IndexOf("Bind", System.StringComparison.OrdinalIgnoreCase) < 0
+                    && n.IndexOf("Boot", System.StringComparison.OrdinalIgnoreCase) < 0
+                    && n.IndexOf("Plate", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                top = Mathf.Max(top, rs[i].bounds.max.y);
+            }
+            if (float.IsNegativeInfinity(top) && rig != null && rig.frontBoot != null && rig.rearBoot != null)
+                top = Mathf.Max(rig.frontBoot.position.y, rig.rearBoot.position.y);
+            if (top > -0.02f) ski.position += Vector3.down * (top + 0.04f);
         }
 
         static float SkiBottomY(Transform skiT)
@@ -1536,10 +1549,15 @@ namespace SkiView
             }
             if (!blocked && CameraInsideTree(p)) blocked = true;
             if (!blocked && CameraInsideSolid(p)) blocked = true;
-            if (!blocked) return;
-            for (int i = 0; i < 12 && (p.y < 0.45f || GroundY(p) > -0.35f || CameraInsideTree(p) || CameraInsideSolid(p)); i++)
+            if (!blocked)
+            {
+                // A chase lens that sits on the waterline fills the frame with the lake and loses the skier.
+                if (p.y < 1.15f && GroundY(p) < -0.2f) { p.y = 1.15f; cam.transform.position = p; }
+                return;
+            }
+            for (int i = 0; i < 12 && (p.y < 1.15f || GroundY(p) > -0.35f || CameraInsideTree(p) || CameraInsideSolid(p)); i++)
                 p = Vector3.Lerp(p, open, 0.32f);
-            if (p.y < 0.45f) p.y = 0.45f;
+            if (p.y < 1.15f) p.y = 1.15f;
             cam.transform.position = p;
         }
 

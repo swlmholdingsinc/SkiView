@@ -498,7 +498,16 @@ public static partial class SkiViewCapture
             if (rc.name == "ideal")
             {
                 StepUntil(game, () => game.JumpRunT >= -6.0f, 8f);
-                Shot(cam, game, "jump_1_approach", null);   // boat camera (counter-cut through the wakes)
+                Shot(cam, game, "jump_1_approach", () =>
+                {
+                    Vector3 at = Vector3.Lerp(game.SkierPos, lip, 0.35f) + Vector3.up * 0.8f;
+                    Vector3 c = game.SkierPos - fwd * 16f + side * 7f + Vector3.up * 3.2f;
+                    if (c.y < 1.4f) c.y = 1.4f;
+                    c = ClearSolidCam(c, at);
+                    cam.transform.position = c;
+                    cam.transform.LookAt(at);
+                    cam.fieldOfView = 48f;
+                });
                 StepUntil(game, () => game.JumpRunT >= -1.4f, 6f);
                 Shot(cam, game, "jump_2_cut", () => { Vector3 c = lip - side * 12f + fwd * 10f + Vector3.up * 3.0f, at = Vector3.Lerp(lip - fwd * 5f, Sk(0.8f), 0.5f); c = ClearSolidCam(c, at); cam.transform.position = c; cam.transform.LookAt(at); cam.fieldOfView = Fov(c, at, Vector3.Distance(lip, game.SkierPos) * 0.8f + 5f); });
             }
@@ -514,7 +523,16 @@ public static partial class SkiViewCapture
             {
                 if (rc.name == "ideal")
                 {
-                    Shot(cam, game, "jump_5_airborne", null);   // the playable shore jump camera
+                    Shot(cam, game, "jump_5_airborne", () =>
+                    {
+                        Vector3 at = Sk(0.4f);
+                        Vector3 c = at - fwd * 11f + side * 8f + Vector3.up * 1.6f;
+                        if (c.y < 1.4f) c.y = 1.4f;
+                        c = ClearSolidCam(c, at);
+                        cam.transform.position = c;
+                        cam.transform.LookAt(at);
+                        cam.fieldOfView = 42f;
+                    });
                     // close side view square to the flight line (pose check: the body folds forward over the skis)
                     Vector3 v = game.JumpVel; v.y = 0f; v.Normalize(); Vector3 sv = Vector3.Cross(Vector3.up, v); if (Vector3.Dot(sv, side) > 0) sv = -sv;
                     Shot(cam, game, "jump_5b_side", () => { Vector3 c = Sk(0.4f) + sv * 16f + Vector3.up * 1.4f; if (c.y < 1.2f) c.y = 1.2f; c = ClearSolidCam(c, Sk(0.5f)); cam.transform.position = c; cam.transform.LookAt(Sk(0.5f)); cam.fieldOfView = Fov(c, Sk(0.5f), 4.2f); });

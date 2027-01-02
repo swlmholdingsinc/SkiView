@@ -776,6 +776,14 @@ public static partial class SkiViewCapture
         Debug.Log("[SkiView] realism pass shots done");
     }
 
+    /// <summary>One wrap capture: skier, lakes, trick, then the home jump ramp.</summary>
+    public static void WrapFinishShots()
+    {
+        RealismPassShots();
+        JumpShots();
+        Debug.Log("[SkiView] wrap finish shots done");
+    }
+
     /// <summary>Trick entry: the two course balls sit in the water, and the skier rides the trick ski.</summary>
     public static void TrickShots()
     {
@@ -787,6 +795,17 @@ public static partial class SkiViewCapture
         game.Init();
         game.BeginTrickRound();
         for (int i = 0; i < 150; i++) game.SimulateFor(1f / 60f);
+        // Entry stills belong on the water. A wake hop can invert the skier for a few frames.
+        int settle = 0;
+        while (settle++ < 240)
+        {
+            game.SimulateFor(1f / 60f);
+            if (game.skier == null || game.rig == null || game.rig.animator == null) break;
+            Transform head = game.rig.animator.GetBoneTransform(HumanBodyBones.Head);
+            Transform hips = game.rig.animator.GetBoneTransform(HumanBodyBones.Hips);
+            if (head != null && hips != null && game.skier.position.y < 0.7f && head.position.y > hips.position.y + 0.25f && hips.position.y < 1.3f)
+                break;
+        }
         game.ApplyVisuals(true);
         var cam = game.cam;
         var left = GameObject.Find("TrickEntryBuoyL");

@@ -33,6 +33,8 @@ Shader "SkiView/ClearCoatSki"
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST; float4 _BaseColor; float _BumpScale, _Metallic, _Smoothness, _ClearCoat, _ClearCoatRoughness, _Aniso;
             CBUFFER_END
+            float4 _SVSkierCover;
+            float _SVWaterClipY;
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
             TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
@@ -49,6 +51,7 @@ Shader "SkiView/ClearCoatSki"
                 o.shadowCoord = TransformWorldToShadowCoord(o.ws); return o;
             }
             half4 frag(V i) : SV_Target {
+                if (_SVSkierCover.w > 0.05 && i.ws.y < _SVWaterClipY) discard;
                 float4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
                 float4 mask = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uv);
                 float metallic = mask.r * _Metallic; float smooth = mask.a * _Smoothness;
@@ -93,6 +96,8 @@ Shader "SkiView/ClearCoatSki"
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST; float4 _BaseColor; float _BumpScale, _Metallic, _Smoothness, _ClearCoat, _ClearCoatRoughness, _Aniso;
             CBUFFER_END
+            float4 _SVSkierCover;
+            float _SVWaterClipY;
             
             float3 _LightDirection; float3 _LightPosition;
             struct A { float4 pos : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; };
@@ -121,7 +126,7 @@ Shader "SkiView/ClearCoatSki"
             }
             half4 fsh(V i) : SV_Target
             {
-                
+                if (_SVSkierCover.w > 0.05 && i.ws.y < _SVWaterClipY) discard;
                 return 0;
             }
             ENDHLSL
@@ -142,6 +147,8 @@ Shader "SkiView/ClearCoatSki"
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST; float4 _BaseColor; float _BumpScale, _Metallic, _Smoothness, _ClearCoat, _ClearCoatRoughness, _Aniso;
             CBUFFER_END
+            float4 _SVSkierCover;
+            float _SVWaterClipY;
             
             float3 _LightDirection; float3 _LightPosition;
             struct A { float4 pos : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; };
@@ -170,7 +177,7 @@ Shader "SkiView/ClearCoatSki"
             }
             half4 fsh(V i) : SV_Target
             {
-                
+                if (_SVSkierCover.w > 0.05 && i.ws.y < _SVWaterClipY) discard;
                 return 0;
             }
             ENDHLSL
