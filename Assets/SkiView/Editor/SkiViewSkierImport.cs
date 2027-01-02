@@ -27,7 +27,7 @@ class SkiViewSkierImport : AssetPostprocessor
         // SkiView_Body_MHSkier.fbx is a body-only MetaHuman mesh (no Head bone; rig uses SkiView_Head_Cole_MH.fbx Avatar).
         // Forcing Human/CreateFromThisModel causes a Rig Error and rewrites its .meta on every compile.
         if (assetPath.EndsWith("SkiView_Body_MHSkier.fbx") || assetPath.EndsWith("SkiView_Body_MHSkier_F.fbx")) { mi.animationType = ModelImporterAnimationType.Generic; mi.avatarSetup = ModelImporterAvatarSetup.NoAvatar; mi.importAnimation = false; return; }
-        if (assetPath.EndsWith("SkiView_Anim_PowerGrip_13in_F.fbx")) { mi.animationType = ModelImporterAnimationType.Generic; mi.avatarSetup = ModelImporterAvatarSetup.NoAvatar; mi.importAnimation = true; return; }
+        if (assetPath.EndsWith("SkiView_Anim_PowerGrip_13in_F.fbx")) { mi.animationType = ModelImporterAnimationType.Human; mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel; mi.importAnimation = true; return; }   // female grip clip stays Humanoid; Generic/NoAvatar drops the human map
         if (assetPath.Contains("SV_SkierSki") || assetPath.Contains("TrickSki") || assetPath.Contains("JumpSki") || assetPath.Contains("/Ramp/")) { mi.animationType = ModelImporterAnimationType.None; mi.importAnimation = false; return; }
         mi.animationType = ModelImporterAnimationType.Human; mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         mi.importAnimation = assetPath.Contains("@");
