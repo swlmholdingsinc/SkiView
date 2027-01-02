@@ -84,6 +84,26 @@ namespace SkiView
             public readonly string[] errorShaderSamples = new string[5];
             public readonly string[] nullMaterialSamples = new string[5];
             public int errorShaderSampleN, nullMaterialSampleN;
+            public readonly List<float> frameSetPassTotal = new List<float>(1024);
+            public readonly List<float> pipelineSamples = new List<float>(1024);
+            public int maxFrameSetPassTotal, maxPipelineSetPass;
+            public int maxColinSetPass, maxNoraSetPass, maxHollySetPass, maxRuntimeOwnerSetPass;
+            public readonly ModeSetPassAgg[] modes = CreateModeAggs();
+        }
+
+        class ModeSetPassAgg
+        {
+            public readonly List<float> frameSetPassTotal = new List<float>(512);
+            public readonly List<float> pipelineSamples = new List<float>(512);
+            public int maxFrameSetPassTotal, maxPipelineSetPass;
+            public int maxColinSetPass, maxNoraSetPass, maxHollySetPass, maxRuntimeOwnerSetPass;
+        }
+
+        static ModeSetPassAgg[] CreateModeAggs()
+        {
+            var modes = new ModeSetPassAgg[DUMP_MODES];
+            for (int i = 0; i < DUMP_MODES; i++) modes[i] = new ModeSetPassAgg();
+            return modes;
         }
 
         static bool initialized;
@@ -266,6 +286,8 @@ namespace SkiView
         static readonly string[] DumpOwnerNames = { "Colin", "Nora", "Holly", "Runtime" };
         static readonly string[] DumpPassNames = { "main", "shadow", "reflection", "particle" };
         static int dumpModeIdx;
+        static int frameSetPassTotal = -1;
+        static readonly ModeSetPassAgg[] sessionModeAggs = CreateModeAggs();
         static readonly int[] gReflKey = new int[KEY_CAP];
         static readonly int[] gReflVote = new int[KEY_CAP * 4];
         static int gReflN;
@@ -273,7 +295,7 @@ namespace SkiView
         static readonly int[] loggedBadBounds = new int[128];
         static int loggedBadBoundsN;
         static readonly char[] pathBuf = new char[256];
-        static readonly char[] lineBuf = new char[3072];
+        static readonly char[] lineBuf = new char[4096];
         static int lp;
 
         // Mode timeline & per-lake steady-state aggregation
@@ -766,6 +788,7 @@ namespace SkiView
             pipeDepthNormals = -1;
             ownerSumN = -1;
             reconSumN = -1;
+            frameSetPassTotal = -1;
             cachedCloneDrawN = -1;
             reconDeltaPct = -1f;
             reconVerified = false;
@@ -1489,13 +1512,13 @@ namespace SkiView
             noraBudgetN = ownerMatN[OWNER_BOAT] + ownerShadowMatN[OWNER_BOAT];
             hollyBudgetN = ownerMatN[OWNER_SKIER] + ownerShadowMatN[OWNER_SKIER];
             runtimeBudgetN = ownerMatN[OWNER_RUNTIME] + ownerShadowMatN[OWNER_RUNTIME];
-            // Unity "SetPass Calls Count" is shader-pass switches used to render GameObjects.
-            // On Pass/Turn/Trick the owner sum alone matches that counter; adding pipeline blits double-counts.
-            // Reconcile owners against the engine. Pipeline stays a separate bucket against its cap of 8.
+            // Owner split: owner sum vs engine SetPass, both excluding pipeline, within 5%.
+            // Hard gate: engine SetPass + pipeline <= 76. Pipeline is Diego's bucket, cap 8.
             reconSumN = ownerSumN;
             reconEngineSetPass = (int)engineSetPass;
+            frameSetPassTotal = (int)engineSetPass + pipelineSetPass;
             budgetPass = colinBudgetN <= 49 && noraBudgetN <= 8 && hollyBudgetN <= 4 &&
-                         runtimeBudgetN <= 7 && pipelineSetPass <= 8 && engineSetPass > 0 && engineSetPass <= 76;
+                         runtimeBudgetN <= 7 && pipelineSetPass <= 8 && engineSetPass > 0 && frameSetPassTotal <= 76;
             if (engineSetPass <= 0)
             {
                 reconDeltaPct = 100f;
@@ -1774,6 +1797,17 @@ namespace SkiView
             frameIndex = 0;
             lastModeStr = null;
             lakeAggs.Clear();
+            for (int i = 0; i < DUMP_MODES; i++)
+            {
+                sessionModeAggs[i].frameSetPassTotal.Clear();
+                sessionModeAggs[i].pipelineSamples.Clear();
+                sessionModeAggs[i].maxFrameSetPassTotal = 0;
+                sessionModeAggs[i].maxPipelineSetPass = 0;
+                sessionModeAggs[i].maxColinSetPass = 0;
+                sessionModeAggs[i].maxNoraSetPass = 0;
+                sessionModeAggs[i].maxHollySetPass = 0;
+                sessionModeAggs[i].maxRuntimeOwnerSetPass = 0;
+            }
             materialIntegrityGatePass = true;
             lastFtSamples = 0;
             lastCpuRenderSrc = lastGpuSrc = SRC_NONE;
@@ -1816,17 +1850,18 @@ namespace SkiView
             FrameTimingManager.CaptureFrameTimings();
 
             framesW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_frames.csv"), false, Encoding.UTF8);
-            // Log header: Unity SetPass Calls Count is shader-pass switches used to render GameObjects.
-            // On Pass/Turn/Trick, owner_sum alone matches that counter. recon_sum is owner_sum.
-            // Pipeline blits are reported separately against cap 8 and are not added into recon_sum.
-            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase,engine_batches,engine_setpass,main_batches,main_setpass,shadow_batches,shadow_setpass,refl_batches,refl_setpass,env_setpass,boat_setpass,skier_setpass,runtime_setpass,env_shadow_setpass,boat_shadow_setpass,skier_shadow_setpass,runtime_shadow_setpass,env_batches,boat_batches,skier_batches,runtime_batches,ft_samples,cpu_render_src,gpu_src,cpu_main_src,render_submit_ms,render_submit_src,owner_sum,pipeline_setpass,recon_sum,setpass_delta_pct,setpass_recon,material_clone_count,colin_main,colin_refl,colin_shadow,colin_total,colin_cap,nora_total,nora_cap,holly_total,holly_cap,runtime_total,runtime_cap,pipeline_cap,engine_gate,budget_recon,pipe_CopyDepth,pipe_CopyColor,pipe_DrawSkybox,pipe_UberPost,pipe_UI,pipe_FinalBlit,pipe_DepthNormals,recon_basis");
+            // Log header: owner sum reconciles to engine SetPass within 5%, both excluding pipeline.
+            // Hard gate is frame_setpass_total = engine SetPass + pipeline, <= 76.
+            // Pipeline is Diego's column, cap 8. Owner caps: Colin 49, Nora 8, Holly 4, Runtime 7.
+            // -skiviewNoAudit writes frame_setpass_total -1 because pipeline is unknown.
+            framesW.WriteLine("frame,t_s,dt_ms,cpu_main_ms,cpu_render_ms,gpu_ms,tris,verts,batches,setpass,tex_mb,unity_mb,gc_b,shadow_casters,realtime_lights,transparent_draws,particles_spray,particles_wake,particles_total,particles_systems,particles_max_screen,overdraw_est,lake,mode,phase,engine_batches,engine_setpass,main_batches,main_setpass,shadow_batches,shadow_setpass,refl_batches,refl_setpass,env_setpass,boat_setpass,skier_setpass,runtime_setpass,env_shadow_setpass,boat_shadow_setpass,skier_shadow_setpass,runtime_shadow_setpass,env_batches,boat_batches,skier_batches,runtime_batches,ft_samples,cpu_render_src,gpu_src,cpu_main_src,render_submit_ms,render_submit_src,owner_sum,pipeline_setpass,recon_sum,setpass_delta_pct,setpass_recon,material_clone_count,colin_main,colin_refl,colin_shadow,colin_total,colin_cap,nora_total,nora_cap,holly_total,holly_cap,runtime_total,runtime_cap,pipeline_cap,engine_gate,budget_recon,pipe_CopyDepth,pipe_CopyColor,pipe_DrawSkybox,pipe_UberPost,pipe_UI,pipe_FinalBlit,pipe_DepthNormals,recon_basis,frame_setpass_total,frame_setpass_gate,pipeline_gate");
 
             eventsW = new StreamWriter(Path.Combine(outDir, $"{prefix}_{sessionId}_events.csv"), false, Encoding.UTF8);
             eventsW.WriteLine("frame,t_s,event,detail");
 
             InitJointWriter(game);
             string initScene = SceneManager.GetActiveScene().name;
-            LogEvent("session_start", "seed=" + BENCH_SEED + ";capture60=" + (captureFramerate60 ? 1 : 0) + ";scene=" + initScene + ";rt=" + BENCH_RT_W + "x" + BENCH_RT_H + ";ft=" + (FrameTimingManager.IsFeatureEnabled() ? 1 : 0) + ";batchmode=" + (batchModeTimingUnavailable ? 1 : 0) + ";audit=" + (auditDisabled ? 0 : 1) + ";recon=owners_vs_engine;pipeline_separate_cap=8");
+            LogEvent("session_start", "seed=" + BENCH_SEED + ";capture60=" + (captureFramerate60 ? 1 : 0) + ";scene=" + initScene + ";rt=" + BENCH_RT_W + "x" + BENCH_RT_H + ";ft=" + (FrameTimingManager.IsFeatureEnabled() ? 1 : 0) + ";batchmode=" + (batchModeTimingUnavailable ? 1 : 0) + ";audit=" + (auditDisabled ? 0 : 1) + ";recon=owners_vs_engine;hard_gate=engine_plus_pipeline_le_76;pipeline_cap=8;pipeline_owner=Diego");
             BeginLakeAgg(initScene, 0.0);
 
             bool autoBench = benchArmed || HasCliFlag("-skiviewBench");
@@ -2203,7 +2238,7 @@ namespace SkiView
             LInt(7); LComma();
             LInt(8); LComma();
             LInt(76); LComma();
-            LStr(budgetPass ? "PASS" : "FAIL"); LComma();
+            LStr(auditDisabled ? "NOT_MEASURED" : (budgetPass ? "PASS" : "FAIL")); LComma();
             LInt(pipeCopyDepth); LComma();
             LInt(pipeCopyColor); LComma();
             LInt(pipeSkybox); LComma();
@@ -2211,7 +2246,10 @@ namespace SkiView
             LInt(pipeUi); LComma();
             LInt(pipeFinalBlit); LComma();
             LInt(pipeDepthNormals); LComma();
-            LStr(auditDisabled ? "audit_off" : "owners_vs_engine");
+            LStr(auditDisabled ? "audit_off" : "owners_vs_engine_excluding_pipeline;hard_gate_engine_plus_pipeline_le_76;pipeline_cap_8_diego"); LComma();
+            LInt(frameSetPassTotal); LComma();
+            LStr(FrameSetPassGateName()); LComma();
+            LStr(PipelineGateName());
             framesW.WriteLine(lineBuf, 0, lp);
             if ((frameIndex & 31) == 0) framesW.Flush();
         }
@@ -2283,6 +2321,7 @@ namespace SkiView
             {
                 AuditDraws(game.cam, out mainBatches, out mainSetPass, out shadowBatches, out shadowSetPass, out reflBatches, out reflSetPass);
                 ReconcileSetPass(engineSetPass);
+                RecordSetPassGates();
             }
             // Per-frame reported counts are the main-view audit. Engine totals stay in engine_* so a doubled
             // offscreen/shadow sample cannot inflate the budget columns.
@@ -2491,6 +2530,192 @@ namespace SkiView
             return Percentile(vals, p);
         }
 
+        static string FrameSetPassGateName()
+        {
+            if (auditDisabled || frameSetPassTotal < 0) return "NOT_MEASURED";
+            return frameSetPassTotal <= 76 ? "PASS" : "FAIL";
+        }
+
+        static string PipelineGateName()
+        {
+            if (auditDisabled || pipelineSetPass < 0) return "NOT_MEASURED";
+            return pipelineSetPass <= 8 ? "PASS" : "FAIL";
+        }
+
+        static void NoteModeGate(ModeSetPassAgg agg)
+        {
+            if (agg == null) return;
+            agg.frameSetPassTotal.Add(frameSetPassTotal);
+            agg.pipelineSamples.Add(pipelineSetPass);
+            if (frameSetPassTotal > agg.maxFrameSetPassTotal) agg.maxFrameSetPassTotal = frameSetPassTotal;
+            if (pipelineSetPass > agg.maxPipelineSetPass) agg.maxPipelineSetPass = pipelineSetPass;
+            if (colinBudgetN > agg.maxColinSetPass) agg.maxColinSetPass = colinBudgetN;
+            if (noraBudgetN > agg.maxNoraSetPass) agg.maxNoraSetPass = noraBudgetN;
+            if (hollyBudgetN > agg.maxHollySetPass) agg.maxHollySetPass = hollyBudgetN;
+            if (runtimeBudgetN > agg.maxRuntimeOwnerSetPass) agg.maxRuntimeOwnerSetPass = runtimeBudgetN;
+        }
+
+        static void RecordSetPassGates()
+        {
+            if (auditDisabled || frameSetPassTotal < 0) return;
+            if (currentLakeAgg != null)
+            {
+                currentLakeAgg.frameSetPassTotal.Add(frameSetPassTotal);
+                currentLakeAgg.pipelineSamples.Add(pipelineSetPass);
+                if (frameSetPassTotal > currentLakeAgg.maxFrameSetPassTotal) currentLakeAgg.maxFrameSetPassTotal = frameSetPassTotal;
+                if (pipelineSetPass > currentLakeAgg.maxPipelineSetPass) currentLakeAgg.maxPipelineSetPass = pipelineSetPass;
+                if (colinBudgetN > currentLakeAgg.maxColinSetPass) currentLakeAgg.maxColinSetPass = colinBudgetN;
+                if (noraBudgetN > currentLakeAgg.maxNoraSetPass) currentLakeAgg.maxNoraSetPass = noraBudgetN;
+                if (hollyBudgetN > currentLakeAgg.maxHollySetPass) currentLakeAgg.maxHollySetPass = hollyBudgetN;
+                if (runtimeBudgetN > currentLakeAgg.maxRuntimeOwnerSetPass) currentLakeAgg.maxRuntimeOwnerSetPass = runtimeBudgetN;
+                if (dumpModeIdx >= 0 && dumpModeIdx < DUMP_MODES) NoteModeGate(currentLakeAgg.modes[dumpModeIdx]);
+            }
+            if (dumpModeIdx >= 0 && dumpModeIdx < DUMP_MODES) NoteModeGate(sessionModeAggs[dumpModeIdx]);
+        }
+
+        static bool GateSamplesFail(List<float> samples, int maxValue, int cap)
+        {
+            if (samples == null || samples.Count == 0) return false;
+            if (maxValue > cap) return true;
+            return Percentile(samples, 0.95f) > cap;
+        }
+
+        static string SessionFrameSetPassGate()
+        {
+            if (auditDisabled) return "NOT_MEASURED";
+            bool any = false;
+            for (int i = 0; i < lakeAggs.Count; i++)
+            {
+                var a = lakeAggs[i];
+                if (a.frameSetPassTotal.Count == 0) continue;
+                any = true;
+                if (GateSamplesFail(a.frameSetPassTotal, a.maxFrameSetPassTotal, 76)) return "FAIL";
+                for (int m = 0; m < DUMP_MODES; m++)
+                {
+                    var mode = a.modes[m];
+                    if (mode.frameSetPassTotal.Count == 0) continue;
+                    if (GateSamplesFail(mode.frameSetPassTotal, mode.maxFrameSetPassTotal, 76)) return "FAIL";
+                }
+            }
+            for (int m = 0; m < DUMP_MODES; m++)
+            {
+                var mode = sessionModeAggs[m];
+                if (mode.frameSetPassTotal.Count == 0) continue;
+                any = true;
+                if (GateSamplesFail(mode.frameSetPassTotal, mode.maxFrameSetPassTotal, 76)) return "FAIL";
+            }
+            return any ? "PASS" : "NOT_MEASURED";
+        }
+
+        static string SessionPipelineGate()
+        {
+            if (auditDisabled) return "NOT_MEASURED";
+            bool any = false;
+            for (int i = 0; i < lakeAggs.Count; i++)
+            {
+                var a = lakeAggs[i];
+                if (a.pipelineSamples.Count == 0) continue;
+                any = true;
+                if (GateSamplesFail(a.pipelineSamples, a.maxPipelineSetPass, 8)) return "FAIL";
+                for (int m = 0; m < DUMP_MODES; m++)
+                {
+                    var mode = a.modes[m];
+                    if (mode.pipelineSamples.Count == 0) continue;
+                    if (GateSamplesFail(mode.pipelineSamples, mode.maxPipelineSetPass, 8)) return "FAIL";
+                }
+            }
+            for (int m = 0; m < DUMP_MODES; m++)
+            {
+                var mode = sessionModeAggs[m];
+                if (mode.pipelineSamples.Count == 0) continue;
+                any = true;
+                if (GateSamplesFail(mode.pipelineSamples, mode.maxPipelineSetPass, 8)) return "FAIL";
+            }
+            return any ? "PASS" : "NOT_MEASURED";
+        }
+
+        static string SessionOwnerCapGate()
+        {
+            if (auditDisabled) return "NOT_MEASURED";
+            bool any = false;
+            for (int i = 0; i < lakeAggs.Count; i++)
+            {
+                var a = lakeAggs[i];
+                if (a.frameSetPassTotal.Count == 0) continue;
+                any = true;
+                if (a.maxColinSetPass > 49 || a.maxNoraSetPass > 8 || a.maxHollySetPass > 4 || a.maxRuntimeOwnerSetPass > 7)
+                    return "FAIL";
+            }
+            return any ? "PASS" : "NOT_MEASURED";
+        }
+
+        static void AppendGateRow(StringBuilder j, CultureInfo ci, string lake, string mode, ModeSetPassAgg agg, bool comma)
+        {
+            float p95 = agg.frameSetPassTotal.Count > 0 ? Percentile(agg.frameSetPassTotal, 0.95f) : -1f;
+            float pipeP95 = agg.pipelineSamples.Count > 0 ? Percentile(agg.pipelineSamples, 0.95f) : -1f;
+            string gate = auditDisabled || agg.frameSetPassTotal.Count == 0 ? "NOT_MEASURED" :
+                (GateSamplesFail(agg.frameSetPassTotal, agg.maxFrameSetPassTotal, 76) ? "FAIL" : "PASS");
+            string pipeGate = auditDisabled || agg.pipelineSamples.Count == 0 ? "NOT_MEASURED" :
+                (GateSamplesFail(agg.pipelineSamples, agg.maxPipelineSetPass, 8) ? "FAIL" : "PASS");
+            j.Append("    {");
+            if (!string.IsNullOrEmpty(lake)) j.AppendFormat(ci, "\"lake\": \"{0}\", ", lake);
+            if (!string.IsNullOrEmpty(mode)) j.AppendFormat(ci, "\"mode\": \"{0}\", ", mode);
+            j.AppendFormat(ci, "\"frames\": {0}, \"frame_setpass_total_p95\": {1:F2}, \"frame_setpass_total_max\": {2}, \"frame_setpass_total_gate\": \"{3}\", ",
+                agg.frameSetPassTotal.Count, p95, agg.frameSetPassTotal.Count > 0 ? agg.maxFrameSetPassTotal : -1, gate);
+            j.AppendFormat(ci, "\"pipeline_p95\": {0:F2}, \"pipeline_max\": {1}, \"pipeline_gate\": \"{2}\", \"pipeline_owner\": \"Diego\", ",
+                pipeP95, agg.pipelineSamples.Count > 0 ? agg.maxPipelineSetPass : -1, pipeGate);
+            j.AppendFormat(ci, "\"colin_max\": {0}, \"colin_cap\": 49, \"nora_max\": {1}, \"nora_cap\": 8, \"holly_max\": {2}, \"holly_cap\": 4, \"runtime_max\": {3}, \"runtime_cap\": 7",
+                agg.maxColinSetPass, agg.maxNoraSetPass, agg.maxHollySetPass, agg.maxRuntimeOwnerSetPass);
+            j.Append(comma ? "},\n" : "}\n");
+        }
+
+        static void AppendSetPassGateSummary(StringBuilder j, CultureInfo ci)
+        {
+            j.Append("  \"frame_setpass_total_by_lake\": [\n");
+            for (int i = 0; i < lakeAggs.Count; i++)
+            {
+                var a = lakeAggs[i];
+                var row = new ModeSetPassAgg();
+                row.frameSetPassTotal.AddRange(a.frameSetPassTotal);
+                row.pipelineSamples.AddRange(a.pipelineSamples);
+                row.maxFrameSetPassTotal = a.maxFrameSetPassTotal;
+                row.maxPipelineSetPass = a.maxPipelineSetPass;
+                row.maxColinSetPass = a.maxColinSetPass;
+                row.maxNoraSetPass = a.maxNoraSetPass;
+                row.maxHollySetPass = a.maxHollySetPass;
+                row.maxRuntimeOwnerSetPass = a.maxRuntimeOwnerSetPass;
+                AppendGateRow(j, ci, a.name, null, row, i + 1 < lakeAggs.Count);
+            }
+            j.Append("  ],\n");
+            j.Append("  \"frame_setpass_total_by_mode\": [\n");
+            int modeWritten = 0;
+            int modeCount = 0;
+            for (int m = 0; m < DUMP_MODES; m++) if (sessionModeAggs[m].frameSetPassTotal.Count > 0 || auditDisabled) modeCount++;
+            for (int m = 0; m < DUMP_MODES; m++)
+            {
+                if (sessionModeAggs[m].frameSetPassTotal.Count == 0 && !auditDisabled) continue;
+                modeWritten++;
+                AppendGateRow(j, ci, null, DumpModeNames[m], sessionModeAggs[m], modeWritten < modeCount);
+            }
+            j.Append("  ],\n");
+            j.Append("  \"frame_setpass_total_by_lake_mode\": [\n");
+            int lakeModeCount = 0;
+            for (int i = 0; i < lakeAggs.Count; i++)
+                for (int m = 0; m < DUMP_MODES; m++)
+                    if (lakeAggs[i].modes[m].frameSetPassTotal.Count > 0 || auditDisabled) lakeModeCount++;
+            int lakeModeWritten = 0;
+            for (int i = 0; i < lakeAggs.Count; i++)
+            {
+                for (int m = 0; m < DUMP_MODES; m++)
+                {
+                    if (lakeAggs[i].modes[m].frameSetPassTotal.Count == 0 && !auditDisabled) continue;
+                    lakeModeWritten++;
+                    AppendGateRow(j, ci, lakeAggs[i].name, DumpModeNames[m], lakeAggs[i].modes[m], lakeModeWritten < lakeModeCount);
+                }
+            }
+            j.Append("  ],\n");
+        }
+
         static void WriteSummary()
         {
             if (string.IsNullOrEmpty(outDir)) return;
@@ -2535,16 +2760,19 @@ namespace SkiView
             j.AppendFormat(ci, "  \"gpu_missing_frames\": {0},\n", gpuMissingFrames);
             j.AppendFormat(ci, "  \"render_missing_frames\": {0},\n", renderMissingFrames);
             j.AppendFormat(ci, "  \"lake_to_lake_tex_growth_mb\": {0:F2},\n", texGrowthMb);
-            j.Append("  \"setpass_budgets\": {\"colin\": 49, \"colin_main\": 43, \"colin_reflection\": 6, \"nora\": 8, \"holly\": 4, \"runtime\": 7, \"pipeline\": 8},\n");
-            j.Append("  \"setpass_gate\": {\"engine_max\": 76, \"owners_vs_engine_tolerance_pct\": 5, \"pipeline_cap\": 8, \"recon_basis\": \"owners_vs_engine\"},\n");
-            j.Append("  \"setpass_recon_rule\": \"Unity SetPass Calls Count is shader-pass switches used to render GameObjects. Owner sum is reconciled to the engine within 5%. Pipeline blits are reported separately against cap 8 and are not added into recon_sum.\",\n");
+            j.Append("  \"setpass_budgets\": {\"colin\": 49, \"colin_main\": 43, \"colin_reflection\": 6, \"nora\": 8, \"holly\": 4, \"runtime\": 7, \"pipeline\": 8, \"pipeline_owner\": \"Diego\"},\n");
+            j.Append("  \"setpass_gate\": {\"frame_setpass_total_max\": 76, \"owners_vs_engine_tolerance_pct\": 5, \"pipeline_cap\": 8, \"recon_basis\": \"owners_vs_engine_excluding_pipeline;hard_gate_engine_plus_pipeline_le_76;pipeline_cap_8_diego\"},\n");
+            j.Append("  \"setpass_recon_rule\": \"Owner sum reconciles to engine SetPass within 5%, both excluding pipeline. Hard gate is frame_setpass_total = engine SetPass + pipeline, <= 76 for p95 and max, per lake and per mode. Pipeline is Diego's column, capped at 8. Owner caps: Colin 49, Nora 8, Holly 4, Runtime 7.\",\n");
+            j.AppendFormat(ci, "  \"frame_setpass_total_gate\": \"{0}\",\n", SessionFrameSetPassGate());
+            j.AppendFormat(ci, "  \"pipeline_gate\": \"{0}\",\n", SessionPipelineGate());
+            j.AppendFormat(ci, "  \"owner_cap_gate\": \"{0}\",\n", SessionOwnerCapGate());
             j.AppendFormat(ci, "  \"last_owner_sum\": {0},\n", ownerSumN);
             j.AppendFormat(ci, "  \"last_pipeline_setpass\": {0},\n", pipelineSetPass);
             j.AppendFormat(ci, "  \"last_recon_sum\": {0},\n", reconSumN);
             j.AppendFormat(ci, "  \"last_engine_setpass\": {0},\n", reconEngineSetPass);
             j.AppendFormat(ci, "  \"last_setpass_delta_pct\": {0:F2},\n", reconDeltaPct);
-            j.AppendFormat(ci, "  \"last_setpass_recon\": \"{0}\",\n", reconVerified ? "VERIFIED" : "UNVERIFIED");
-            j.AppendFormat(ci, "  \"last_budget_recon\": \"{0}\",\n", budgetPass ? "PASS" : "FAIL");
+            j.AppendFormat(ci, "  \"last_setpass_recon\": \"{0}\",\n", auditDisabled ? "SKIPPED" : (reconVerified ? "VERIFIED" : "UNVERIFIED"));
+            j.AppendFormat(ci, "  \"last_budget_recon\": \"{0}\",\n", auditDisabled ? "NOT_MEASURED" : (budgetPass ? "PASS" : "FAIL"));
             j.AppendFormat(ci, "  \"last_material_clone_count\": {0},\n", cachedCloneDrawN);
             j.AppendFormat(ci, "  \"material_integrity_gate\": \"{0}\",\n", materialIntegrityGatePass ? "PASS" : "FAIL");
             j.Append("  \"material_integrity\": [\n");
@@ -2589,6 +2817,7 @@ namespace SkiView
                     (i + 1 < lakeAggs.Count) ? "," : "");
             }
             j.Append("  ],\n");
+            AppendSetPassGateSummary(j, ci);
             j.Append("  \"audit_mode_dump\": \"");
             j.Append(prefix).Append('_').Append(sessionId).Append("_audit_modes.csv");
             j.Append("\"\n}\n");
