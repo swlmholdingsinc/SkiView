@@ -250,9 +250,17 @@ namespace SkiView
                 foreach (var r in go.GetComponentsInChildren<Renderer>(true))
                 {
                     if (!r.name.ToLowerInvariant().Contains("eye")) continue;
-                    var ms = r.materials;
-                    for (int i = 0; i < ms.Length; i++) if (ms[i] != null && ms[i].HasProperty("_IrisColor")) ms[i].SetColor("_IrisColor", iris);
-                    r.materials = ms;
+                    var ms = r.sharedMaterials;
+                    bool eyeChg = false;
+                    string eyeKey = "ath_eye_" + idx;
+                    for (int i = 0; i < ms.Length; i++)
+                    {
+                        var bm = SrpVariantMaterialCache.ResolveBase(ms[i]);
+                        if (bm == null || !bm.HasProperty("_IrisColor")) continue;
+                        var vm = SrpVariantMaterialCache.GetOrCreate(bm, eyeKey, m => m.SetColor("_IrisColor", iris));
+                        if (!ReferenceEquals(ms[i], vm)) { ms[i] = vm; eyeChg = true; }
+                    }
+                    if (eyeChg) r.sharedMaterials = ms;
                 }
             }
             if (hair125 != null) hair125.SetActive(true);
@@ -270,25 +278,49 @@ namespace SkiView
                 if ((n.Contains("head_v2") || n.Contains("fp_head") || (n.Contains("head") && n.Contains("SV_Skier"))) && !isLiveHair) { r.enabled = false; continue; }
                 if (isLiveHair)
                 {
-                    var ms = r.materials;
+                    var ms = r.sharedMaterials;
                     bool isCap = n.Contains("cap");
+                    Color hairCol = isCap ? Color.white : ((hair125 != null && r.transform.IsChildOf(hair125.transform)) || IsMhHair211(r) ? new Color(0.188f, 0.180f, 0.173f) : at.hair);
+                    string hairKey = isCap ? "ath_cap" : ("ath_hair_" + idx + "_" + (IsMhHair211(r) ? "mh" : "p"));
+                    bool hairChg = false;
                     for (int i = 0; i < ms.Length; i++)
                     {
-                        if (ms[i] == null) continue;
-                        // lookfix2/Holly v2: Cap is URP Lit — force white so atlas chromaticity wins (Aniso dark path retired for Cap)
-                        if (ms[i].HasProperty("_BaseColor")) ms[i].SetColor("_BaseColor", isCap ? Color.white : ((hair125 != null && r.transform.IsChildOf(hair125.transform)) || IsMhHair211(r) ? new Color(0.188f, 0.180f, 0.173f) : at.hair));   // 6d2b-2 (Holly v7c, Karthik 11:30): Cap white; Hair125 Cards+Fringe sRGB(48,46,44) since AnisoHair baseRgb = _BaseColor*strand (shader:63, atlas RGB unused); ponytail125 keeps at.hair
-                        if (ms[i].HasProperty("_SpecIntensity")) ms[i].SetFloat("_SpecIntensity", 0.16f);
+                        var bm = SrpVariantMaterialCache.ResolveBase(ms[i]);
+                        if (bm == null) continue;
+                        var vm = SrpVariantMaterialCache.GetOrCreate(bm, hairKey, m =>
+                        {
+                            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", hairCol);
+                            if (m.HasProperty("_SpecIntensity")) m.SetFloat("_SpecIntensity", 0.16f);
+                        });
+                        if (!ReferenceEquals(ms[i], vm)) { ms[i] = vm; hairChg = true; }
                     }
-                    r.materials = ms;
+                    if (hairChg) r.sharedMaterials = ms;
                 }
                 else if (n.Contains("vest"))
                 {
-                    var ms = r.materials;
-                    bool skipTint6i = false && VestTintSkipOn6i && idx == 2 && ms.Length > 0 && ms[0] != null && ms[0].name.StartsWith("M_125_Vest");   /* 6d2j: tint skip DROPPED (tintable base, every athlete tinted). 6d2i (Karthik 18:46): OSPREY hero (athlete C) keeps the 6h white-tinted vest maps; other athletes keep vestA */
-                    if (skipTint6i) Debug.Log($"[SkiView] vesttintskip OSPREY (athlete {idx}) {r.name}: slot 0 {ms[0].name} keeps white tint, 6d2i");
-                    if (!skipTint6i && ms.Length > 0 && ms[0] != null && ms[0].HasProperty("_BaseColor")) ms[0].SetColor("_BaseColor", VestChoiceColor(ms[0].name.StartsWith("M_125_Vest_F") ? FVestColor10(at.name, at.vestA) : at.vestA));   /* dev10: F vest KESTREL #008080 / LINNET #4A346E (Justin) */
-                    if (ms.Length > 1 && ms[1] != null && ms[1].HasProperty("_BaseColor")) ms[1].SetColor("_BaseColor", at.vestB);
-                    r.materials = ms;
+                    var ms = r.sharedMaterials;
+                    bool vestChg = false;
+                    if (ms.Length > 0 && ms[0] != null)
+                    {
+                        var bm0 = SrpVariantMaterialCache.ResolveBase(ms[0]);
+                        if (bm0 != null && bm0.HasProperty("_BaseColor"))
+                        {
+                            Color vc0 = VestChoiceColor(bm0.name.StartsWith("M_125_Vest_F") ? FVestColor10(at.name, at.vestA) : at.vestA);
+                            var vm0 = SrpVariantMaterialCache.GetOrCreate(bm0, "ath_vest0_" + idx + "_" + vestChoice, m => m.SetColor("_BaseColor", vc0));
+                            if (!ReferenceEquals(ms[0], vm0)) { ms[0] = vm0; vestChg = true; }
+                        }
+                    }
+                    if (ms.Length > 1 && ms[1] != null)
+                    {
+                        var bm1 = SrpVariantMaterialCache.ResolveBase(ms[1]);
+                        if (bm1 != null && bm1.HasProperty("_BaseColor"))
+                        {
+                            Color vc1 = at.vestB;
+                            var vm1 = SrpVariantMaterialCache.GetOrCreate(bm1, "ath_vest1_" + idx, m => m.SetColor("_BaseColor", vc1));
+                            if (!ReferenceEquals(ms[1], vm1)) { ms[1] = vm1; vestChg = true; }
+                        }
+                    }
+                    if (vestChg) r.sharedMaterials = ms;
                 }
             }
             if (jumpMode) jumpBoatKmh = DivisionTopJumpKmh(at.female);   // skis-runsetup: JUMP_DIVISIONS table (was 54.0 / 57.9 literals)

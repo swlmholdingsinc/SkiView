@@ -161,7 +161,7 @@ namespace SkiView
                         string n = r.name.ToLowerInvariant();
                         if (!(n.Contains("skin") || n.Contains("body") || n.Contains("arm") || n.Contains("leg") || n.Contains("calf") || n.Contains("neck"))) continue;
                         if (n.Contains("rash") || n.Contains("vest") || n.Contains("short") || n.Contains("glove") || n.Contains("boot") || n.Contains("hair") || n.Contains("helmet") || n.Contains("SV_Head")) continue;
-                        var mats = r.materials;
+                        var mats = r.sharedMaterials;
                         for (int i = 0; i < mats.Length; i++)
                         {
                             var src = mats[i]; if (src == null) continue;
@@ -181,7 +181,7 @@ namespace SkiView
                             }
                             mats[i] = sm;
                         }
-                        r.materials = mats;
+                        r.sharedMaterials = mats;
                         SkinRenderer125(r);   // rev2: Simple probes on PC skin
                     }
                 }
