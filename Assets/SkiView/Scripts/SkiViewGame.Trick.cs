@@ -288,6 +288,10 @@ namespace SkiView
             HideTrickBuoys();
             BuildJumpBuoys();
             if (jbRoot != null) jbRoot.SetActive(false);
+            NormalizeJumpGear();
+            ApplyJumpSkis();
+            SetHair125(true); SetGear125(true);
+            SetHair125(false); SetGear125(false);
         }
 
         void ApplyTrickSki(bool on)
