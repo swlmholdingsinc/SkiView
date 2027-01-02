@@ -133,7 +133,7 @@ namespace SkiView
                 var ca = prof.Add<ColorAdjustments>(true);
                 ca.saturation.Override(GradeSaturation); ca.contrast.Override(GradeContrast); ca.postExposure.Override(GradePostExposure);
                 ca.colorFilter.Override(Color.white);   // was warm (1, 0.98, 0.96): it worked against the cool morning sun
-                var bl = prof.Add<Bloom>(true);
+                var bl = prof.Add<Bloom>(false);
                 bl.threshold.Override(1.2f); bl.intensity.Override(0.14f); bl.scatter.Override(0.65f);
                 bl.tint.Override(Color.white);
                 bl.highQualityFiltering.Override(false); bl.downscale.Override(BloomDownscaleMode.Quarter); bl.maxIterations.Override(4);

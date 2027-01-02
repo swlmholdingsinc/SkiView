@@ -16,9 +16,9 @@ namespace SkiView
         public static bool a2b3R12 = true;   // rel16 (Karthik, Dec 11 2026): DEFAULT ON. Kill switch in every build: -a2b3 0 or SKIVIEW_A2B3=0 (bit-exact pre-A2B3 path).
 
         public const float A2B3_APEX_T_S = 0.17f, A2B3_APEX_HOLD_S = 0.08f, A2B3_APEX_RAMP_PRE_S = 0.30f, A2B3_APEX_RAMP_POST_S = 0.22f, A2B3_APEX_W_RATE = 10f;
-        public const float A2B3_LEAN_ADD_DEG = 2f, A2B3_LEAN_RATE_DPS = 200f, A2B3_TORSO_CAP_DEG = 80f;
-        public const float A2B3_FREE_OUT_M = 0.30f, A2B3_FREE_FWD_M = 0.12f, A2B3_FREE_UP_M = 0.45f, A2B3_FREE_T0 = -0.45f, A2B3_FREE_T1 = 0.12f, A2B3_FREE_FADE = 0.10f, A2B3_FREE_RATE_MPS = 2.5f;
-        public const float A2B3_ELB_DEG = 160f, A2B3_ELB_T0 = -0.40f, A2B3_ELB_T1 = 0.10f, A2B3_ELB_FADE = 0.08f, A2B3_ELB_RATE_MPS = 1.5f;
+        public const float A2B3_LEAN_ADD_DEG = 1.0f, A2B3_LEAN_RATE_DPS = 200f, A2B3_TORSO_CAP_DEG = 80f;
+        public const float A2B3_FREE_OUT_M = 0.30f, A2B3_FREE_FWD_M = 0.12f, A2B3_FREE_UP_M = 0.45f, A2B3_FREE_T0 = -0.45f, A2B3_FREE_T1 = 0.04f, A2B3_FREE_FADE = 0.06f, A2B3_FREE_RATE_MPS = 3.0f;
+        public const float A2B3_ELB_DEG = 179.4f, A2B3_ELB_T0 = -0.40f, A2B3_ELB_T1 = 0.10f, A2B3_ELB_FADE = 0.08f, A2B3_ELB_RATE_MPS = 1.5f;
         public const float A2B3_HIP_TGT_DEG = 168f, A2B3_HIP_GAIN = 3f /* x30 deg/s rate */, A2B3_HIP_MAX_DEG = 40f, A2B3_HIP_OUT_DPS = 60f, A2B3_PULL_LEAN_DEG = 12f, A2B3_PULL_LEAN_HIPS_DEG = 0f, A2B3_UNFOLD_SIGN = 1f;
 
         static float a2b3ApexT = A2B3_APEX_T_S, a2b3Hold = A2B3_APEX_HOLD_S, a2b3Pre = A2B3_APEX_RAMP_PRE_S, a2b3Post = A2B3_APEX_RAMP_POST_S, a2b3WRate = A2B3_APEX_W_RATE;
