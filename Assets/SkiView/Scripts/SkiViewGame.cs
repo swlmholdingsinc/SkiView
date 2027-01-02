@@ -1228,6 +1228,11 @@ namespace SkiView
             }
             SinkTrickBuoys();
             // A trick entry that is not in the air belongs on the water. A leftover lift left the skier standing in the sky.
+            if (mode == Mode.Trick && skier != null && trickAirY > 2.2f)
+            {
+                trickAirY = 0f;
+                trickAirV = 0f;
+            }
             if (mode == Mode.Trick && skier != null && !TrickAirborne && skier.position.y > 1.15f)
             {
                 Vector3 grounded = skier.position;
@@ -1330,21 +1335,27 @@ namespace SkiView
         void SinkChestDeepBindings()
         {
             if (!WaterPose || WaterDepth <= 0.28f || ski == null) return;
+            // Boot transforms move with the ski in the same frame. Renderer bounds can stay at the old surface height
+            // and keep driving the ski down to the lake bed.
             float top = float.NegativeInfinity;
-            var rs = ski.GetComponentsInChildren<Renderer>();
-            for (int i = 0; i < rs.Length; i++)
-            {
-                if (rs[i] == null || !rs[i].enabled || rs[i] is ParticleSystemRenderer) continue;
-                string n = rs[i].name;
-                // Tips may break the surface. Bindings and the deck under the boots stay wet.
-                if (n.IndexOf("Bind", System.StringComparison.OrdinalIgnoreCase) < 0
-                    && n.IndexOf("Boot", System.StringComparison.OrdinalIgnoreCase) < 0
-                    && n.IndexOf("Plate", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-                top = Mathf.Max(top, rs[i].bounds.max.y);
-            }
             if (rig != null && rig.frontBoot != null && rig.rearBoot != null)
-                top = Mathf.Max(top, Mathf.Max(rig.frontBoot.position.y, rig.rearBoot.position.y));
-            if (top > -0.04f) ski.position += Vector3.down * (top + 0.06f);
+                top = Mathf.Max(rig.frontBoot.position.y, rig.rearBoot.position.y);
+            if (float.IsNegativeInfinity(top))
+            {
+                var rs = ski.GetComponentsInChildren<Renderer>();
+                for (int i = 0; i < rs.Length; i++)
+                {
+                    if (rs[i] == null || !rs[i].enabled || rs[i] is ParticleSystemRenderer) continue;
+                    string n = rs[i].name;
+                    if (n.IndexOf("Bind", System.StringComparison.OrdinalIgnoreCase) < 0
+                        && n.IndexOf("Boot", System.StringComparison.OrdinalIgnoreCase) < 0
+                        && n.IndexOf("Plate", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    top = Mathf.Max(top, rs[i].bounds.max.y);
+                }
+            }
+            if (float.IsNegativeInfinity(top)) return;
+            if (top > -0.05f) ski.position += Vector3.down * (top + 0.08f);
+            else if (top < -0.22f) ski.position += Vector3.up * (-0.10f - top);
         }
 
         static float SkiBottomY(Transform skiT)

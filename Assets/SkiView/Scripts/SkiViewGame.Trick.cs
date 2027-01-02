@@ -507,6 +507,12 @@ namespace SkiView
                     }
                 }
             }
+            // A store hop peaks under 2 m. A stuck height near 6 m left the entry skier standing in the sky.
+            if (trickAirY > 2.2f || float.IsNaN(trickAirY) || float.IsInfinity(trickAirY))
+            {
+                trickAirY = 0f;
+                trickAirV = 0f;
+            }
 
 #if SKIVIEW_W3_CLINICS_COACH
             SkiViewClinicJT.TickTrick(dt, trickAirY);   // W3-13 0 B

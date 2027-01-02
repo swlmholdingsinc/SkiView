@@ -75,7 +75,7 @@ namespace SkiView
             float sy = td.size.y;
             if (sy < 0.01f) return;
             float cell = Mathf.Max(0.5f, td.size.x / Mathf.Max(1, res - 1));
-            int reach = Mathf.Clamp(Mathf.RoundToInt(22f / cell), 3, 28);
+            int reach = Mathf.Clamp(Mathf.RoundToInt(32f / cell), 4, 36);
             var dist = new int[res, res];
             for (int z = 0; z < res; z++)
             for (int x = 0; x < res; x++)
@@ -109,7 +109,7 @@ namespace SkiView
                 if (wy < 0.04f || wy > 4.8f || best <= 0 || best > reach) continue;
                 // Ramp from the waterline up to the lawn. The rider cameras still saw a dark lip after a partial drop.
                 float along = (best - 1) / (float)reach;
-                float want = Mathf.Lerp(0.03f, wy, along);
+                float want = Mathf.Lerp(0.02f, wy, along * along);
                 if (want >= wy - 0.01f) continue;
                 h[z, x] = Mathf.Clamp01((want - y0) / sy);
                 sloped++;
@@ -424,6 +424,12 @@ namespace SkiView
                     || name.IndexOf("Bank", System.StringComparison.OrdinalIgnoreCase) >= 0
                     || name.IndexOf("Wall", System.StringComparison.OrdinalIgnoreCase) >= 0
                     || name.IndexOf("Edging", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!shoreName && r.sharedMaterial != null)
+                {
+                    string mn = r.sharedMaterial.name;
+                    shoreName = mn.IndexOf("ShoreRock", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        || mn.IndexOf("seawall", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                }
                 if (!shoreName) continue;
                 if (b.size.y < 0.28f || b.min.y > 0.55f || b.max.y < 0.08f || b.max.y > 3.2f) continue;
                 // Riprap is a row of small rocks. Skipping anything under 4 m left that wall standing.
