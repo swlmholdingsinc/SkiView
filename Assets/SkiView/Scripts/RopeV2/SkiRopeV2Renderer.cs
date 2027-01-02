@@ -90,6 +90,13 @@ namespace SkiView
 
         void LateUpdate()
         {
+            SkiView.SkiViewGcTrace.Begin("SkiView.RopeV2");
+            LateUpdateRope();
+            SkiView.SkiViewGcTrace.End("SkiView.RopeV2");
+        }
+
+        void LateUpdateRope()
+        {
             if (game == null || mesh == null) { Release(); return; }
             game.RopeV2Read(ref live);
             if (!live.valid) { mr.enabled = false; Release(); return; }

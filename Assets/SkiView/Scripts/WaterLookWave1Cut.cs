@@ -480,6 +480,7 @@ namespace SkiView
         {
             var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
             var ps = go.AddComponent<ParticleSystem>();
+            SkiSpray.RegisterSpraySystem(ps);
             var main = ps.main;
             main.loop = true;
             main.playOnAwake = true;

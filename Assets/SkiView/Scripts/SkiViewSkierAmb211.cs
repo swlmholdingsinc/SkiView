@@ -16,6 +16,15 @@ namespace SkiView
         float k = DEFAULT_K; bool on = true;
         readonly System.Collections.Generic.List<Renderer> rs = new System.Collections.Generic.List<Renderer>();
         readonly System.Collections.Generic.List<LightProbeUsage> usage = new System.Collections.Generic.List<LightProbeUsage>();
+        readonly System.Collections.Generic.List<Renderer> scanBuf = new System.Collections.Generic.List<Renderer>(64);
+        Renderer[] layerRends211;
+        void TryAddAmb(Renderer r, Transform root)
+        {
+            if (r == null || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer) return;
+            int l = r.gameObject.layer;
+            if (!((root != null && r.transform.IsChildOf(root)) || l == 29 || l == 31) || rs.Contains(r)) return;
+            rs.Add(r); usage.Add(r.lightProbeUsage);
+        }
         readonly SphericalHarmonicsL2[] sh = new SphericalHarmonicsL2[1];
         MaterialPropertyBlock mpb; SkiViewGame game; int scanFrame = -100000, logged;
 
@@ -40,17 +49,31 @@ namespace SkiView
         void Scan()
         {
             var root = game != null ? game.skier : null;
-            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            if (root != null)
             {
-                if (r == null || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer) continue;
+                scanBuf.Clear();
+                root.GetComponentsInChildren(true, scanBuf);
+                for (int i = 0; i < scanBuf.Count; i++) TryAddAmb(scanBuf[i], root);
+            }
+            if (layerRends211 == null) layerRends211 = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            for (int i = 0; i < layerRends211.Length; i++)
+            {
+                var r = layerRends211[i];
+                if (r == null) continue;
                 int l = r.gameObject.layer;
-                if (!((root != null && r.transform.IsChildOf(root)) || l == 29 || l == 31) || rs.Contains(r)) continue;
-                rs.Add(r); usage.Add(r.lightProbeUsage);
+                if (l == 29 || l == 31) TryAddAmb(r, root);
             }
         }
 
         public static bool DiagLog = false;
         void LateUpdate()
+        {
+            SkiViewGcTrace.Begin("SkiView.SkierAmb");
+            LateUpdateAmb();
+            SkiViewGcTrace.End("SkiView.SkierAmb");
+        }
+
+        void LateUpdateAmb()
         {
             if (!on) return;
             if (game == null) { game = FindFirstObjectByType<SkiViewGame>(); if (game == null) return; }

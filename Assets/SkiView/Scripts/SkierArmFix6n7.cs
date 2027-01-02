@@ -19,7 +19,7 @@ namespace SkiView
     /// No renderer, material or draw is added (per-renderer mesh copies of Body/Gloves only; blendshapes on the body copy). Each switch logs its state.</summary>
     public static class SkierArmFix6n7
     {
-        static int sw = -1; static bool elbOn, clavOn, uaOn, deltSw, clavLog; static float elbT1 = 0.15f, clavAmp = 0.025f, clavLo = 95f, clavHi = 130f;
+        static int sw = -1; static bool elbOn, clavOn, uaOn, deltSw, clavLog; static float elbT1 = 0.15f, clavAmp = 0.025f, clavLo = 95f, clavHi = 130f, deltKCached = 0.5f;
         static readonly float[] UaKn = { 0.10f, 0.45f, 0.85f }; const float UA_T0 = 0.15f, UA_T1 = 0.55f;
         static string E(string k) { return System.Environment.GetEnvironmentVariable(k); }
         static float EnvF(string k, float d, float lo, float hi) { float v; return float.TryParse(E(k) ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? Mathf.Clamp(v, lo, hi) : d; }
@@ -32,7 +32,7 @@ namespace SkiView
             elbT1 = EnvF("SKIVIEW_SKIN6N7_ELBTIGHT_T1", 0.15f, 0.05f, 0.40f);
             clavAmp = EnvF("SKIVIEW_SKIN6N7_CLAVLIFT_AMP", 0.025f, 0f, 0.05f); clavLo = EnvF("SKIVIEW_SKIN6N7_CLAVLIFT_LO", 95f, 45f, 175f); clavHi = Mathf.Max(clavLo + 1f, EnvF("SKIVIEW_SKIN6N7_CLAVLIFT_HI", 130f, 46f, 180f));
             Debug.Log($"[SkiView] 6d2n7 arm switches ELBTIGHT={(elbOn ? 1 : 0)} T1={elbT1:0.00} CLAVLIFT={(clavOn ? 1 : 0)} amp={clavAmp:0.000}m raise={clavLo:0}..{clavHi:0}deg UASPLIT={(uaOn ? 1 : 0)} (knots .10/.45/.85 twist .15/.55) DELTSW={(deltSw ? 1 : 0)} (SKIVIEW_SKIN6N7_ELBTIGHT/_T1/_CLAVLIFT/_AMP/_LO/_HI/_UASPLIT=1/_DELTSW; =0 turns each off)");
-            string ad = E("SKIVIEW_SKIN6N6_ARMDELT"); float k = EnvF("SKIVIEW_SKIN6N6_ARMDELT_K", 0.5f, 0f, 1f);
+            string ad = E("SKIVIEW_SKIN6N6_ARMDELT"); float k = EnvF("SKIVIEW_SKIN6N6_ARMDELT_K", 0.5f, 0f, 1f); deltKCached = k;
             bool trip = ad == "0" || Mathf.Abs(k - 0.5f) > 1e-3f;
             string msg = $"[SkiView] 6d2n7 armdelt tripwire ARMDELT={(ad == "0" ? 0 : 1)} K={k:0.00} -> {(trip ? "TRIPPED (must be ARMDELT=1 K=0.50; offline f54 R armpit pen limit <= 32)" : "OK")} (offline f54 R armpit pen 31 <= 32 with ELBTIGHT/CLAVLIFT; 11 with UASPLIT; Justin target <= 20 after Nora's armhole notch; Colin's f54 plate is the runtime check)";
             if (trip) Debug.LogWarning(msg); else Debug.Log(msg);
@@ -62,7 +62,7 @@ namespace SkiView
             }
             if (deltSw && s.delt != null)   // overrides 6n6's full slerp (ARMDELT stays ON, K unchanged): swing-only
             {
-                float k = EnvF("SKIVIEW_SKIN6N6_ARMDELT_K", 0.5f, 0f, 1f);
+                float k = deltKCached;
                 s.delt.localPosition = s.arm.localPosition; s.delt.localRotation = s.armBindLocal * Quaternion.Slerp(Quaternion.identity, swing, k);
             }
             if (clavOn && r.neck != null && r.spine2 != null && s.fore != null)

@@ -392,34 +392,44 @@ namespace SkiView
             if (jumpMode != mh12Jump || (mh12Preset >= 0 && Mh12LivePreset != mh12Preset))   // rebuild path only (jump hides MH like OSPREY; a preset change re-gates + re-floors)
             { mh12Jump = jumpMode; mh12Preset = Mh12LivePreset; if (AthleteIdx >= 0) MhHeads12OnAthlete(AthleteIdx); }
             if (mh12Shown < 0) return;
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Heads.Catch");
             Mh12CatchUpdate();   // r2: EyeCatch on at the face cam / hero close chase
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Heads.Catch");
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Heads.Hide");
             for (int i = 0; i < mh12HideN; i++) { var r = mh12Hide[i]; if (r != null && r.enabled) r.enabled = false; }   // SetHair125 / the OSPREY restore re-enable them
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Heads.Hide");
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Heads.Pony");
             Mh12PonySwayTick();   // r12-ponysway: LINNET card ponytail (one spring, skier only, 0 B)
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Heads.Pony");
             if (mhShown211 != mh12Osprey) Mh12ApplyRootLods(true);                                                     // OSPREY restore rewrote the root sets (event, not polling)
             if (camMode != mh12Cam) { mh12Cam = camMode; mh12Forced = int.MinValue; }
             // Face cam: UpdateFaceCamera (Athletes.cs:320) does ForceLOD(Max(0, maximumLODLevel)) AFTER our previous hook site,
             // which would hide LOD0 on Phone-M (maxLOD 1) and Phone-L (maxLOD 2). This method must run after UpdateFaceCamera
             // and re-assert HeadForceLod (face = 0; close-chase = ChaseLod table). Unity's own ForceLOD is not engine-clamped
             // (see FORCELOD-MAXLOD-EVIDENCE.md); the clamp that would bite us is Diego's script line.
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode.Heads.Lod");
             int code = camMode == CamMode.FaceCloseUp ? SkiMhHeadCore.Cam_Face
                 : camMode == CamMode.CloseChase ? (HeroCloseChase6n() ? SkiMhHeadCore.Cam_CloseChaseHero : SkiMhHeadCore.Cam_CloseChase)
                 : SkiMhHeadCore.Cam_Other;
             int maxL = QualitySettings.maximumLODLevel;
             int f = SkiMhHeadCore.HeadForceLod(code, SkiR12Defaults.Platform, mh12Preset, mh12Floor, maxL, mh12DiagPin, mh12ChaseOver);
             int eff = SkiMhHeadCore.EffectiveForcedLod(f, maxL);
-            if (f == mh12Forced) return;
-            mh12Forced = f;
-            var lg = rig != null && rig.animator != null ? rig.animator.GetComponent<LODGroup>() : null;
-            if (lg != null) Mh12ApplyForcedLod(lg, f, maxL);
-            if (f >= 0)
+            if (f != mh12Forced)
             {
-                int plat = SkiR12Defaults.Platform, pre = mh12Preset;
-                string platN = plat >= 0 && plat < SkiMhHeadCore.PlatformName.Length ? SkiMhHeadCore.PlatformName[plat] : "?" + plat;
-                string preN = pre >= 0 && pre < SkiMhHeadCore.PresetName.Length ? SkiMhHeadCore.PresetName[pre] : "?" + pre;
-                string shot = code == SkiMhHeadCore.Cam_Face ? "face" : "chase";
-                string who = mh12Shown >= 0 ? SkiMhHeadCore.AthleteKey[mh12Shown] : "?";
-                Debug.Log("[SkiView] " + SkiMhHeadCore.ForceLodLogLine(who, shot, platN + "/" + preN, f, eff, maxL));
+                mh12Forced = f;
+                var lg = rig != null && rig.animator != null ? rig.animator.GetComponent<LODGroup>() : null;
+                if (lg != null) Mh12ApplyForcedLod(lg, f, maxL);
+                if (f >= 0)
+                {
+                    int plat = SkiR12Defaults.Platform, pre = mh12Preset;
+                    string platN = plat >= 0 && plat < SkiMhHeadCore.PlatformName.Length ? SkiMhHeadCore.PlatformName[plat] : "?" + plat;
+                    string preN = pre >= 0 && pre < SkiMhHeadCore.PresetName.Length ? SkiMhHeadCore.PresetName[pre] : "?" + pre;
+                    string shot = code == SkiMhHeadCore.Cam_Face ? "face" : "chase";
+                    string who = mh12Shown >= 0 ? SkiMhHeadCore.AthleteKey[mh12Shown] : "?";
+                    Debug.Log("[SkiView] " + SkiMhHeadCore.ForceLodLogLine(who, shot, platN + "/" + preN, f, eff, maxL));
+                }
             }
+            SkiViewGcTrace.End("SkiView.Cam.Mode.Heads.Lod");
         }
 
         /// <summary>Apply a forced LOD without writing QualitySettings. If the requested level is finer than maximumLODLevel,

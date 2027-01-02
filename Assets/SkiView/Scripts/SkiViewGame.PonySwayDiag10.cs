@@ -9,6 +9,9 @@ namespace SkiView
         public static bool Enabled = false;
         static readonly int ID = Shader.PropertyToID("_SkiPonySway");
         int n; float maxMm;
+        SkinnedMeshRenderer[] smrs;
+        readonly System.Collections.Generic.List<Material> matBuf = new System.Collections.Generic.List<Material>(8);
+        readonly System.Text.StringBuilder mats = new System.Text.StringBuilder(256);
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() { if (!Enabled) return; var go = new GameObject("SkiPonySwayDiag10"); go.hideFlags = HideFlags.HideAndDontSave; DontDestroyOnLoad(go); go.AddComponent<SkiPonySwayDiag10>(); }
         void LateUpdate()
@@ -16,15 +19,27 @@ namespace SkiView
             if (!Enabled) return;
             Vector4 v = Shader.GetGlobalVector(ID); float mm = new Vector3(v.x, v.y, v.z).magnitude * 1000f; if (mm > maxMm) maxMm = mm;
             if (++n % 30 != 0) return;
-            string mats = "";
-            foreach (var r in FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None))
+            if (smrs == null) smrs = FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None);
+            mats.Length = 0;
+            for (int ri = 0; ri < smrs.Length; ri++)
             {
-                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
-                foreach (var m in r.sharedMaterials)
+                var r = smrs[ri];
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                matBuf.Clear();
+                r.GetSharedMaterials(matBuf);
+                for (int mi = 0; mi < matBuf.Count; mi++)
+                {
+                    var m = matBuf[mi];
                     if (m != null && m.name.Contains("Hair_Cards") && m.HasProperty("_PonySway"))
-                        mats += " " + r.name + ":_PonySway=" + m.GetFloat("_PonySway").ToString("0") + ",_PonyWeightSrc=" + (m.HasProperty("_PonyWeightSrc") ? m.GetFloat("_PonyWeightSrc").ToString("0") : "na");
+                    {
+                        mats.Append(' ').Append(r.name).Append(":_PonySway=").Append(m.GetFloat("_PonySway").ToString("0")).Append(",_PonyWeightSrc=");
+                        if (m.HasProperty("_PonyWeightSrc")) mats.Append(m.GetFloat("_PonyWeightSrc").ToString("0")); else mats.Append("na");
+                    }
+                }
             }
+#if UNITY_EDITOR
             Debug.Log("[SkiView] ponydiag10 f=" + n + " disp_mm=" + mm.ToString("0.000") + " max_mm=" + maxMm.ToString("0.000") + mats);
+#endif
         }
     }
 }

@@ -12,6 +12,8 @@ namespace SkiView
     {
         Motion6eState m6e; bool m6eRelSet; float m6eRelBase, m6eRel; Transform m6eClavL, m6eClavR; bool m6eClavInit;
         readonly Vector3[] m6eUps = new Vector3[Motion6eState.NSEG], m6eFws = new Vector3[Motion6eState.NSEG];
+        readonly Transform[] m6eSb = new Transform[Motion6eState.NSEG];
+        readonly Quaternion[] m6eQs = new Quaternion[Motion6eState.NSEG];
         static string m6eLogPath; static bool m6eLogInit;
         public float Motion6eReleaseW => m6eRel;
 
@@ -40,8 +42,8 @@ namespace SkiView
             if (!hips || !spine || !spine2 || !neck || !head || !lUL || !lLL || !lF || !rUL || !rLL || !rF || !lUA || !lLA || !lH || !rUA || !rLA || !rH) return;
             if (m6e == null) m6e = new Motion6eState();
             var st = m6e; bool snap = snapAll || !st.seg[0].init;
-            Transform[] sb = { hips, spine, spine2, head };
-            for (int k = 0; k < Motion6eState.NSEG; k++) { m6eUps[k] = sb[k].rotation * Vector3.up; m6eFws[k] = sb[k].rotation * Vector3.forward; }
+            m6eSb[0] = hips; m6eSb[1] = spine; m6eSb[2] = spine2; m6eSb[3] = head;
+            for (int k = 0; k < Motion6eState.NSEG; k++) { m6eUps[k] = m6eSb[k].rotation * Vector3.up; m6eFws[k] = m6eSb[k].rotation * Vector3.forward; }
             float kF0 = Motion6e.KneeAng(lUL, lLL, lF), kR0 = Motion6e.KneeAng(rUL, rLL, rF);   // LeftFootForward: left = FRONT
             st.Update(m6eUps, m6eFws, pullFloorW6c, apexW211, ballTau, lateral01, kF0, kR0, dt, on, snap);
             float m = Motion6e.Smooth01(st.master);   // eased fade: C1 at both ends of the master ramp
@@ -55,17 +57,16 @@ namespace SkiView
             // J1 kinetic chain: each segment's +Y follows its own base with a 2nd-order lag (heading frame = the segment's own yaw), root -> head
             if (Motion6e.J1)
             {
-                var qs = new Quaternion[Motion6eState.NSEG];
                 for (int k = 0; k < Motion6eState.NSEG; k++)
                 {
                     Vector3 u = st.Hq[k] * st.seg[k].x;
-                    qs[k] = Motion6e.ClampRot(Motion6e.ClampRot(Motion6e.FromTo(m6eUps[k], u), Motion6eState.MAX[k]), Motion6eState.MAX[k] * m);
+                    m6eQs[k] = Motion6e.ClampRot(Motion6e.ClampRot(Motion6e.FromTo(m6eUps[k], u), Motion6eState.MAX[k]), Motion6eState.MAX[k] * m);
                 }
-                Quaternion relH = qs[Motion6eState.HEAD] * Quaternion.Inverse(qs[Motion6eState.THORAX]);
+                Quaternion relH = m6eQs[Motion6eState.HEAD] * Quaternion.Inverse(m6eQs[Motion6eState.THORAX]);
                 Quaternion rn = Motion6e.ClampRot(relH, Motion6e.QAngle(relH) * Motion6e.J1_NECK_SHARE);
-                hips.rotation = qs[Motion6eState.PELVIS] * hips.rotation;
-                spine.rotation = (qs[Motion6eState.LUMBAR] * Quaternion.Inverse(qs[Motion6eState.PELVIS])) * spine.rotation;
-                spine2.rotation = (qs[Motion6eState.THORAX] * Quaternion.Inverse(qs[Motion6eState.LUMBAR])) * spine2.rotation;
+                hips.rotation = m6eQs[Motion6eState.PELVIS] * hips.rotation;
+                spine.rotation = (m6eQs[Motion6eState.LUMBAR] * Quaternion.Inverse(m6eQs[Motion6eState.PELVIS])) * spine.rotation;
+                spine2.rotation = (m6eQs[Motion6eState.THORAX] * Quaternion.Inverse(m6eQs[Motion6eState.LUMBAR])) * spine2.rotation;
                 neck.rotation = rn * neck.rotation; head.rotation = (relH * Quaternion.Inverse(rn)) * head.rotation; legs = true;
             }
             // J2 power triangle (1/2): hip flex under rope load + counter-rotation (shoulders to the boat, pelvis 40% the other way)

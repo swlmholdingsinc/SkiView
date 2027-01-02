@@ -14,7 +14,9 @@ namespace SkiView
         [System.NonSerialized] List<SkinnedMeshRenderer>[] mh12CTwin; [System.NonSerialized] List<KeyValuePair<Renderer, int[]>>[] mh12CSrc; [System.NonSerialized] Material[] mh12CBase;
         [System.NonSerialized] Material mh12COn, mh12CHole;
         static readonly string[] Mh12AllPasses = { "UniversalForward", "UniversalForwardOnly", "SRPDefaultUnlit", "DepthOnly", "DepthNormals", "DepthNormalsOnly", "ShadowCaster", "MotionVectors", "UniversalGBuffer", "Meta", "Universal2D" };
-        static bool Mh12CatchOn { get { return System.Environment.GetEnvironmentVariable("SKIVIEW_MHCATCH") != "0"; } }
+        static int mh12CatchOff = -1;
+        static bool Mh12CatchOn { get { if (mh12CatchOff < 0) mh12CatchOff = System.Environment.GetEnvironmentVariable("SKIVIEW_MHCATCH") == "0" ? 1 : 0; return mh12CatchOff == 0; } }
+        static float mh12CatchI = float.NaN, mh12CatchSide = float.NaN, mh12CatchUp = float.NaN;
 
         /// <summary>Rebuild-time (from Mh12Show, once per athlete): cornea-only twin of the LOD0 head renderer.</summary>
         void Mh12CorneaSplit(int a)
@@ -56,6 +58,9 @@ namespace SkiView
         }
 
         static float Mh12CatchF(string env, float def) { float v; return float.TryParse(System.Environment.GetEnvironmentVariable(env) ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) && v >= -60f && v <= 8f ? v : def; }
+        static float Mh12CatchCachedI() { if (float.IsNaN(mh12CatchI)) mh12CatchI = Mh12CatchF("SKIVIEW_MHCATCH_I", SkiMhLook12.CatchI); return mh12CatchI; }
+        static float Mh12CatchCachedSide() { if (float.IsNaN(mh12CatchSide)) mh12CatchSide = Mh12CatchF("SKIVIEW_MHCATCH_SIDE", SkiMhLook12.CatchSideDeg); return mh12CatchSide; }
+        static float Mh12CatchCachedUp() { if (float.IsNaN(mh12CatchUp)) mh12CatchUp = Mh12CatchF("SKIVIEW_MHCATCH_UP", SkiMhLook3.R35On ? SkiMhLook3.CatchUpDeg35 : SkiMhLook12.CatchUpDeg); return mh12CatchUp; }
 
         /// <summary>PER FRAME from UpdateMhHeads12 (after the shown check). Changes state only on a transition; aims the light at the camera each frame while on (one rotation write).</summary>
         void Mh12CatchUpdate()
@@ -68,7 +73,7 @@ namespace SkiView
                 go.transform.SetParent(transform, false);
                 mh12Catch = go.AddComponent<Light>();
                 mh12Catch.type = LightType.Directional; mh12Catch.shadows = LightShadows.None;
-                mh12Catch.color = new Color(1f, 0.97f, 0.93f); mh12Catch.intensity = Mathf.Clamp(Mh12CatchF("SKIVIEW_MHCATCH_I", SkiMhLook12.CatchI), 0f, 8f);
+                mh12Catch.color = new Color(1f, 0.97f, 0.93f); mh12Catch.intensity = Mathf.Clamp(Mh12CatchCachedI(), 0f, 8f);
                 mh12Catch.renderingLayerMask = 1 << SkiMhLook12.CatchBit;
                 var ad = go.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
                 if (ad == null) ad = go.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
@@ -80,7 +85,7 @@ namespace SkiView
             if (on && mh12Catch != null && cam != null)
             {
                 var ct = cam.transform;
-                var d = Quaternion.AngleAxis(Mh12CatchF("SKIVIEW_MHCATCH_SIDE", SkiMhLook12.CatchSideDeg), ct.up) * Quaternion.AngleAxis(Mh12CatchF("SKIVIEW_MHCATCH_UP", SkiMhLook3.R35On ? SkiMhLook3.CatchUpDeg35 : SkiMhLook12.CatchUpDeg), ct.right) * ct.forward;
+                var d = Quaternion.AngleAxis(Mh12CatchCachedSide(), ct.up) * Quaternion.AngleAxis(Mh12CatchCachedUp(), ct.right) * ct.forward;
                 mh12Catch.transform.rotation = Quaternion.LookRotation(d, ct.up);
             }
         }

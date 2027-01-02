@@ -17,11 +17,81 @@ namespace SkiView.UI
 
         // T25: speed units (mph default, km/h option) and the desktop key-hint strip toggle; both persist
         public const string UNITS_PREF = "sv.units.kmh", HINTS_PREF = "sv.hints";
-        public static bool Kmh => PlayerPrefs.GetInt(UNITS_PREF, 0) == 1;
-        public static bool Hints => PlayerPrefs.GetInt(HINTS_PREF, 1) == 1;
-        public static string SpeedKmh(float kmh) => Kmh ? $"{Mathf.RoundToInt(kmh)} km/h" : $"{Mathf.RoundToInt(kmh / 1.609344f)} mph";
-        public static string SpeedMph(float mph) => Kmh ? $"{Mathf.RoundToInt(mph * 1.609344f)} km/h" : $"{Mathf.RoundToInt(mph)} mph";
-        static string RopeOff(int i) => SkierSim.ROPE_LABEL[Mathf.Clamp(i, 0, SkierSim.ROPE_LABEL.Length - 1)].Replace(" OFF", " off");
+        static int kmhCached = -1, hintsCached = -1;
+        public static bool Kmh { get { if (kmhCached < 0) kmhCached = PlayerPrefs.GetInt(UNITS_PREF, 0) == 1 ? 1 : 0; return kmhCached == 1; } }
+        public static bool Hints { get { if (hintsCached < 0) hintsCached = PlayerPrefs.GetInt(HINTS_PREF, 1) == 1 ? 1 : 0; return hintsCached == 1; } }
+        public static void InvalidateHudPrefs() { kmhCached = -1; hintsCached = -1; }
+        static int spdKmhKey = int.MinValue, spdMphKey = int.MinValue; static bool spdKmhFlag, spdMphFlag; static string spdKmhStr = "", spdMphStr = "";
+        public static string SpeedKmh(float kmh)
+        {
+            bool k = Kmh; int shown = k ? Mathf.RoundToInt(kmh) : Mathf.RoundToInt(kmh / 1.609344f);
+            if (spdKmhStr.Length > 0 && shown == spdKmhKey && k == spdKmhFlag) return spdKmhStr;
+            spdKmhKey = shown; spdKmhFlag = k;
+            spdKmhStr = shown + (k ? " km/h" : " mph");
+            return spdKmhStr;
+        }
+        public static string SpeedMph(float mph)
+        {
+            bool k = Kmh; int shown = k ? Mathf.RoundToInt(mph * 1.609344f) : Mathf.RoundToInt(mph);
+            if (spdMphStr.Length > 0 && shown == spdMphKey && k == spdMphFlag) return spdMphStr;
+            spdMphKey = shown; spdMphFlag = k;
+            spdMphStr = shown + (k ? " km/h" : " mph");
+            return spdMphStr;
+        }
+        static string[] ropeOffCache;
+        static string RopeOff(int i)
+        {
+            i = Mathf.Clamp(i, 0, SkierSim.ROPE_LABEL.Length - 1);
+            if (ropeOffCache == null || ropeOffCache.Length != SkierSim.ROPE_LABEL.Length) ropeOffCache = new string[SkierSim.ROPE_LABEL.Length];
+            return ropeOffCache[i] ?? (ropeOffCache[i] = SkierSim.ROPE_LABEL[i].Replace(" OFF", " off"));
+        }
+        static void SetLabel(Label l, string s) { if (l != null && !ReferenceEquals(l.text, s) && l.text != s) l.text = s; }
+        string lastBannerSrc, lastBannerUp;
+        string trickRopeStr = "", trickPassStr = "", rampStr = "", jumpPassStr = "", passStr = "", pipStr = "", prizeRopeStr = "";
+        float trickRopeKey = float.NaN, rampKey = float.NaN, pipKey = float.NaN, jumpBestKey = float.NaN, jumpDistKey = float.NaN;
+        int trickPassKey = int.MinValue, trickScoreKey = int.MinValue, trickPhaseKey = int.MinValue, trickClockKey = int.MinValue;
+        int passKey = int.MinValue, jumpPassKey = int.MinValue, prizeRopeKey = int.MinValue; bool jumpBestKmh, jumpDistKmh, jumpResultsKey;
+        static readonly string[] ladderStr = { "LADDER -1/7", "LADDER 0/7", "LADDER 1/7", "LADDER 2/7", "LADDER 3/7", "LADDER 4/7", "LADDER 5/7", "LADDER 6/7", "LADDER 7/7" };
+        string TrickRopeText(float m) { if (trickRopeStr.Length == 0 || m != trickRopeKey) { trickRopeKey = m; trickRopeStr = m.ToString("0.0") + " m"; } return trickRopeStr; }
+        string RampText(float h) { if (rampStr.Length == 0 || h != rampKey) { rampKey = h; rampStr = h.ToString("0.00") + " m ramp"; } return rampStr; }
+        string PassText(int n) { if (passStr.Length == 0 || n != passKey) { passKey = n; passStr = "Pass " + n; } return passStr; }
+        string LadderText(int n) { int i = Mathf.Clamp(n + 1, 0, ladderStr.Length - 1); return ladderStr[i]; }
+        string PipText(float b) { if (pipStr.Length == 0 || b != pipKey) { pipKey = b; pipStr = "Buoys " + SkierSim.Fmt(b) + " / 6"; } return pipStr; }
+        string PrizeRopeText(int i) { if (prizeRopeStr.Length == 0 || i != prizeRopeKey) { prizeRopeKey = i; prizeRopeStr = RopeOff(i) + " · WIN A SKI"; } return prizeRopeStr; }
+        string TrickPassText()
+        {
+            int phase = (int)game.tphase, pass = game.trickPass, score = game.TrickScore, clock = Mathf.RoundToInt(game.TrickClock * 100f);
+            if (trickPassStr.Length > 0 && phase == trickPhaseKey && pass == trickPassKey && score == trickScoreKey && clock == trickClockKey) return trickPassStr;
+            trickPhaseKey = phase; trickPassKey = pass; trickScoreKey = score; trickClockKey = clock;
+            trickPassStr = game.tphase == SkiViewGame.TPhase.Active || game.tphase == SkiViewGame.TPhase.Armed
+                ? "P" + pass + "/2 · " + (clock / 100f).ToString("0.00") + " · " + score
+                : game.tphase == SkiViewGame.TPhase.Results ? "TOTAL " + score
+                : "PASS " + Mathf.Max(1, pass) + "/2";
+            return trickPassStr;
+        }
+        string JumpPassText()
+        {
+            bool kmh = Kmh;
+            if (game.JumpResultsOpen)
+            {
+                if (jumpPassStr.Length > 0 && jumpResultsKey && game.JumpBest == jumpBestKey && kmh == jumpBestKmh) return jumpPassStr;
+                jumpResultsKey = true; jumpBestKey = game.JumpBest; jumpBestKmh = kmh;
+                jumpPassStr = kmh ? "BEST " + game.JumpBest.ToString("0.0") + " m" : "BEST " + Mathf.FloorToInt(game.JumpBest / 0.3048f + 0.5f) + " ft";
+                return jumpPassStr;
+            }
+            if (game.JumpDistance > 0f)
+            {
+                if (jumpPassStr.Length > 0 && !jumpResultsKey && game.JumpDistance == jumpDistKey && kmh == jumpDistKmh) return jumpPassStr;
+                jumpResultsKey = false; jumpDistKey = game.JumpDistance; jumpDistKmh = kmh;
+                jumpPassStr = kmh ? game.JumpDistance.ToString("0.0") + " m" : (game.JumpDistance * 3.28084f).ToString("0") + " ft";
+                return jumpPassStr;
+            }
+            int jp = Mathf.Min(SkiViewGame.JUMP_PASSES, game.JumpPassCount + 1);
+            if (jumpPassStr.Length > 0 && !jumpResultsKey && jumpDistKey < 0f && jp == jumpPassKey) return jumpPassStr;
+            jumpResultsKey = false; jumpDistKey = -1f; jumpPassKey = jp;
+            jumpPassStr = "Jump " + jp + "/" + SkiViewGame.JUMP_PASSES;
+            return jumpPassStr;
+        }
         VisualElement keyStrip; Label pipCount, rsDetails;
         public const string JUMPBAR_PREF = "sv.jumpbar";
         public static bool JumpBar => PlayerPrefs.GetInt(JUMPBAR_PREF, 1) == 1;   // T26: on by default
@@ -600,37 +670,28 @@ namespace SkiView.UI
 #if SKIVIEW_HUD_V2
             if (hudV2) { TickHudV2(sim, jump, trick); return; }
 #endif
-            bugRopeLab.text = jump ? "RAMP" : "ROPE";
+            SetLabel(bugRopeLab, jump ? "RAMP" : "ROPE");
             if (keysJump != null) foreach (var e in keysJump) e.style.display = jump ? DisplayStyle.Flex : DisplayStyle.None;
             if (trick)
             {
-                bugRope.text = $"{game.trickRopeM:0.0} m";
-                bugSpeed.text = SpeedKmh(game.trickBoatKmh);
-                bugPass.text = game.tphase == SkiViewGame.TPhase.Active || game.tphase == SkiViewGame.TPhase.Armed
-                    ? $"P{game.trickPass}/2 · {game.TrickClock:0.00} · {game.TrickScore}"
-                    : game.tphase == SkiViewGame.TPhase.Results ? $"TOTAL {game.TrickScore}"
-                    : $"PASS {Mathf.Max(1, game.trickPass)}/2";
+                SetLabel(bugRope, TrickRopeText(game.trickRopeM));
+                SetLabel(bugSpeed, SpeedKmh(game.trickBoatKmh));
+                SetLabel(bugPass, TrickPassText());
             }
             else
             {
-                bugRope.text = jump ? $"{game.rampHeight:0.00} m ramp" : (sim != null ? RopeOff(sim.ropeIndex) : "");
-                bugSpeed.text = jump ? SpeedKmh(game.jumpBoatKmh) : SpeedMph(game != null ? game.RunMph : 34f);
-                bugPass.text = jump
-                    ? (game.JumpResultsOpen
-                        ? (Kmh ? $"BEST {game.JumpBest:0.0} m" : $"BEST {Mathf.FloorToInt(game.JumpBest / 0.3048f + 0.5f)} ft")
-                        : (game.JumpDistance > 0f
-                            ? (Kmh ? game.JumpDistance.ToString("0.0") + " m" : (game.JumpDistance * 3.28084f).ToString("0") + " ft")
-                            : $"Jump {Mathf.Min(SkiViewGame.JUMP_PASSES, game.JumpPassCount + 1)}/{SkiViewGame.JUMP_PASSES}"))
-                    : "Pass " + Mathf.Max(1, game.passes + (game.mode == SkiViewGame.Mode.Pass ? 1 : 0));
+                SetLabel(bugRope, jump ? RampText(game.rampHeight) : (sim != null ? RopeOff(sim.ropeIndex) : ""));
+                SetLabel(bugSpeed, jump ? SpeedKmh(game.jumpBoatKmh) : SpeedMph(game != null ? game.RunMph : 34f));
+                SetLabel(bugPass, jump ? JumpPassText() : PassText(Mathf.Max(1, game.passes + (game.mode == SkiViewGame.Mode.Pass ? 1 : 0))));
             }
             if (game.ChallengeActive && !jump && !trick && sim != null)
             {
 #if SKIVIEW_PRIZE
-                bugRope.text = SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? RopeOff(sim.ropeIndex) + " · WIN A SKI" : RopeOff(sim.ropeIndex);
+                SetLabel(bugRope, SkiView.Accounts.SvAccountsConfig.PrizeEnabled ? PrizeRopeText(sim.ropeIndex) : RopeOff(sim.ropeIndex));
 #else
-                bugRope.text = RopeOff(sim.ropeIndex);
+                SetLabel(bugRope, RopeOff(sim.ropeIndex));
 #endif
-                bugPass.text = sim.ropeIndex == 8 ? "BEAT 3 @ 43 OFF" : $"LADDER {sim.ropeIndex - 1}/7";
+                SetLabel(bugPass, sim.ropeIndex == 8 ? "BEAT 3 @ 43 OFF" : LadderText(sim.ropeIndex - 1));
             }
             if (keyStrip != null) keyStrip.style.display = (Hints && !trick) ? DisplayStyle.Flex : DisplayStyle.None;
             TickTrickDeck(trick);
@@ -645,11 +706,17 @@ namespace SkiView.UI
                     var e = pipEls[i + 1]; float got = sim.passBuoys - i;
                     e.EnableInClassList("sv-pip--done", got >= 1f); e.EnableInClassList("sv-pip--half", got > 0f && got < 1f); e.EnableInClassList("sv-pip--next", got <= 0f && sim.nextBuoy == i && sim.gatesCleared);
                 }
-                pipCount.text = $"Buoys {SkierSim.Fmt(sim.passBuoys)} / 6";
+                SetLabel(pipCount, PipText(sim.passBuoys));
             }
-            string c = game.bannerT > 0f && !string.IsNullOrEmpty(game.banner) ? game.banner.ToUpperInvariant() : game.HudCall;
-            callText.text = c; call.style.display = string.IsNullOrEmpty(c) ? DisplayStyle.None : DisplayStyle.Flex;
-            coach.text = game.CoachOn ? game.CoachLine : ""; coach.style.display = game.CoachOn ? DisplayStyle.Flex : DisplayStyle.None;
+            string c;
+            if (game.bannerT > 0f && !string.IsNullOrEmpty(game.banner))
+            {
+                if (!ReferenceEquals(lastBannerSrc, game.banner)) { lastBannerSrc = game.banner; lastBannerUp = game.banner.ToUpperInvariant(); }
+                c = lastBannerUp;
+            }
+            else c = game.HudCall;
+            SetLabel(callText, c); call.style.display = string.IsNullOrEmpty(c) ? DisplayStyle.None : DisplayStyle.Flex;
+            SetLabel(coach, game.CoachOn ? game.CoachLine : ""); coach.style.display = game.CoachOn ? DisplayStyle.Flex : DisplayStyle.None;
             skipPill.style.display = game.InTurnaround ? DisplayStyle.Flex : DisplayStyle.None;
             tutSkip.style.display = tutStep >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (steerL != null) { bool show = game.mode == SkiViewGame.Mode.Pass || game.mode == SkiViewGame.Mode.Turn; steerL.style.display = steerR.style.display = show ? DisplayStyle.Flex : DisplayStyle.None; }
