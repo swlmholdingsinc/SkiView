@@ -56,10 +56,11 @@ namespace SkiView
             Vector3 eye0 = mid + Vector3.up * SIDECAM211_HEIGHT_M;
             // pick the side with open water (terrain / trees / docks would block the view); keep the lens, pull in only if blocked (>= 20 m)
             float best = -1f, side = 1f;
-            foreach (float sgn in new[] { 1f, -1f })
+            for (int si = 0; si < 2; si++)
             {
+                float sgn = si == 0 ? 1f : -1f;
                 float free = sideCamDist211;
-                if (Physics.Raycast(eye0, rt * sgn, out RaycastHit hit, sideCamDist211 + 2f, ~((1 << PlanarReflection.SKIER_BODY_LAYER) | (1 << PlanarReflection.FP_LAYER)), QueryTriggerInteraction.Ignore))
+                if (RaycastClosest(eye0, rt * sgn, out RaycastHit hit, sideCamDist211 + 2f, ~((1 << PlanarReflection.SKIER_BODY_LAYER) | (1 << PlanarReflection.FP_LAYER))))
                     free = Mathf.Max(SIDECAM211_MIN_DIST_M, hit.distance - 2f);
                 if (free > best + 0.01f) { best = free; side = sgn; }
             }

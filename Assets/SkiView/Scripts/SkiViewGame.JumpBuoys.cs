@@ -7,7 +7,17 @@ namespace SkiView
     public partial class SkiViewGame
     {
         public const string TOURN_JUMP_PREF = "sv.jumpbuoys.tournament";
-        public static bool TournamentJumpBuoys => SkiViewArgs.Get("tjb") != null ? SkiViewArgs.On("tjb") : PlayerPrefs.GetInt(TOURN_JUMP_PREF, 0) == 1;   // b9.1e: tjb=1|0 debug override
+        static int tournJumpCached = -1;
+        public static bool TournamentJumpBuoys
+        {
+            get
+            {
+                if (tournJumpCached < 0)
+                    tournJumpCached = SkiViewArgs.Get("tjb") != null ? (SkiViewArgs.On("tjb") ? 1 : 0) : (PlayerPrefs.GetInt(TOURN_JUMP_PREF, 0) == 1 ? 1 : 0);   // b9.1e: tjb=1|0 debug override
+                return tournJumpCached == 1;
+            }
+        }
+        public static void InvalidateTournamentJumpBuoys() { tournJumpCached = -1; }
         static readonly (string id, float x, float z, char c, bool tournamentOnly)[] JUMP_BUOYS =
         {
             ("15PG", 2.03f, -12.14f, 'G', true),

@@ -17,8 +17,10 @@ namespace SkiView.UI
 
         // T25: speed units (mph default, km/h option) and the desktop key-hint strip toggle; both persist
         public const string UNITS_PREF = "sv.units.kmh", HINTS_PREF = "sv.hints";
-        public static bool Kmh => PlayerPrefs.GetInt(UNITS_PREF, 0) == 1;
-        public static bool Hints => PlayerPrefs.GetInt(HINTS_PREF, 1) == 1;
+        static int kmhCached = -1, hintsCached = -1;
+        public static bool Kmh { get { if (kmhCached < 0) kmhCached = PlayerPrefs.GetInt(UNITS_PREF, 0) == 1 ? 1 : 0; return kmhCached == 1; } }
+        public static bool Hints { get { if (hintsCached < 0) hintsCached = PlayerPrefs.GetInt(HINTS_PREF, 1) == 1 ? 1 : 0; return hintsCached == 1; } }
+        public static void InvalidateHudPrefs() { kmhCached = -1; hintsCached = -1; }
         static int spdKmhKey = int.MinValue, spdMphKey = int.MinValue; static bool spdKmhFlag, spdMphFlag; static string spdKmhStr = "", spdMphStr = "";
         public static string SpeedKmh(float kmh)
         {

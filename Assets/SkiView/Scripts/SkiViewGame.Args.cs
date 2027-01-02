@@ -51,7 +51,8 @@ namespace SkiView
         bool turnaroundSetUp => !turnaround || (path.Progress(boatS) > -250f && path.Progress(boatS) < 0f);   // b9.1: towed turn -> SET UP on the run-in
         public bool InTurnaround => turnaround && (mode == Mode.Sink || mode == Mode.DeepStart || mode == Mode.Turn);
         public bool CutOn => cutOn; public bool Popped => popped;
-        public static bool HudHidden => SkiViewArgs.Get("hud") == "0";
+        static int hudHiddenCached = -1;
+        public static bool HudHidden { get { if (hudHiddenCached < 0) hudHiddenCached = SkiViewArgs.Get("hud") == "0" ? 1 : 0; return hudHiddenCached == 1; } }
         bool argsApplied;
         void ApplyArgs()
         {

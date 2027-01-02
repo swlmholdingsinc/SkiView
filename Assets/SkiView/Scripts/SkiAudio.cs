@@ -28,6 +28,7 @@ namespace SkiView
         float birdAt = -1f; float ambSwapAt = -1f; bool ambOnA = true;
         readonly List<AudioSource> pool3 = new List<AudioSource>(), poolSpray = new List<AudioSource>(), pool2 = new List<AudioSource>();
         float rpm01, rpmVel, lastSpeed, loadBump, skierLoad, offThrottle, camBoat, camSkier, camAmb, duckBoat, duckSkier, duckAmb, duckMusic;
+        Camera audioCam; int musicArg = -1; string sfxArg; bool sfxArgRead;
         float duckUntil, duckRelease = 1.2f, dBoat, dSkier, dAmb, dMusic;
         float sprayPrev, sprayEnv, roosterEnv, ropeLoadEnv, ropeLoadPrev; bool ropeWasSlack;
         int ui = 0; float plowT = -1f, sinkPlungeAt = -1f, washAt = -1f, throttleUpT = -1f;
@@ -233,6 +234,20 @@ namespace SkiView
         // ---------- per frame ----------
         void LateUpdate()
         {
+            SkiViewGcTrace.Begin("SkiView.Audio");
+            LateUpdateAudio();
+            SkiViewGcTrace.End("SkiView.Audio");
+        }
+
+        Camera AudioCam()
+        {
+            if (game != null && game.cam != null) return game.cam;
+            if (audioCam == null) audioCam = Camera.main;
+            return audioCam;
+        }
+
+        void LateUpdateAudio()
+        {
             if (game == null || bank == null) return;
             if (!started)
             {
@@ -278,7 +293,8 @@ namespace SkiView
                 if (title.volume > 0f && !title.isPlaying) title.Play(); else if (title.volume <= 0f && title.isPlaying && !titleOpen) title.Pause();
             }
             else titleOpen = false;
-            bool want = (!titleOpen && (SkiView.UI.SkiViewUI.Instance?.MenuOpen ?? false)) || SkiViewArgs.On("music");
+            if (musicArg < 0) musicArg = SkiViewArgs.On("music") ? 1 : 0;
+            bool want = (!titleOpen && (SkiView.UI.SkiViewUI.Instance?.MenuOpen ?? false)) || musicArg == 1;
             float target = want ? Db(-5.3f + GMusic) : 0f;
             music.volume = Mathf.MoveTowards(music.volume, target, Time.unscaledDeltaTime / (want ? 1.0f : 0.8f) * Mathf.Max(Db(-5.3f + GMusic), 0.05f));
             if (music.volume > 0f && !music.isPlaying) music.Play(); else if (music.volume <= 0f && music.isPlaying && !want) music.Pause();
@@ -295,7 +311,7 @@ namespace SkiView
             if (game == null || !BIRDS.TryGetValue(game.lakeId, out var ids)) return;
             if (birdAt < 0f) { birdAt = Time.time + Random.Range(20f, 60f); return; }
             if (Time.time < birdAt) return; birdAt = Time.time + Random.Range(45f, 120f);
-            var cam = Camera.main; if (cam == null) return;
+            var cam = AudioCam(); if (cam == null) return;
             float a = Random.Range(0f, Mathf.PI * 2f); Vector3 at = cam.transform.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Random.Range(90f, 180f); at.y = 6f;
             string id = ids[Random.Range(0, ids.Length)]; var s = Play(id, at, BIRD_DB[id], GAmb, 1f, 0.03f);
             if (s != null) { s.minDistance = 20f; s.maxDistance = 400f; }
@@ -303,7 +319,8 @@ namespace SkiView
         bool sfxDone; float sfxNext;
         void SfxArg()
         {   // ?sfx=<bank id>[&repeat=<s>]: audition one bank sound (2D, its Target level) for level checks
-            string id = SkiViewArgs.Get("sfx"); if (id == null || (sfxDone && SkiViewArgs.F("repeat", 0f) <= 0f) || Time.time < sfxNext) return;
+            if (!sfxArgRead) { sfxArgRead = true; sfxArg = SkiViewArgs.Get("sfx"); }
+            string id = sfxArg; if (id == null || (sfxDone && SkiViewArgs.F("repeat", 0f) <= 0f) || Time.time < sfxNext) return;
             var e = bank.Get(id); if (e == null) { sfxDone = true; return; }
             Play(id, null, Mathf.Min(0f, -20f - e.lufs), 0f); sfxDone = true; sfxNext = Time.time + Mathf.Max(0.5f, SkiViewArgs.F("repeat", 0f));
         }
@@ -320,9 +337,10 @@ namespace SkiView
         void PassBy()
         {   // §1: BoatPassClose - the jump shore camera cuts in, the boat roars past it (baked Doppler; peak ~22 s into the clip)
             if (game == null) return; bool on = game.JumpCamOn;
-            if (on && !jcPrev && Time.time > passbyCool && Camera.main != null)
+            var passCam = AudioCam();
+            if (on && !jcPrev && Time.time > passbyCool && passCam != null)
             {
-                var cam = Camera.main.transform.position; var bp = game.BoatPos; float d = Vector3.Distance(cam, bp), v = Mathf.Max(game.BoatSpeed, 5f);
+                var cam = passCam.transform.position; var bp = game.BoatPos; float d = Vector3.Distance(cam, bp), v = Mathf.Max(game.BoatSpeed, 5f);
                 var s = Play("boat_passby_fast", cam + (bp - cam).normalized * 10f, -0.3f, GBoat, 1f, 0f, Mathf.Max(0f, 22f - d / v), 30f);   // pass 8/9: Src -6.1 -> -0.3 (pass-9 file, CPA loudness matched)
                 if (s != null) { s.minDistance = 10f; s.maxDistance = 250f; s.dopplerLevel = 0f; }
                 passbyCool = Time.time + 30f;
@@ -330,7 +348,8 @@ namespace SkiView
             jcPrev = on;
             // pass 8: BoatPassDistant when the title screen opens (fixed, distant camera)
             bool tOpen = SkiView.UI.SkiViewUI.Instance?.TitleOpen ?? false;
-            if (tOpen && !titlePrev && Camera.main != null) { var cam = Camera.main.transform.position; var bp = game.BoatPos; BoatPassDistant(bp, Vector3.Distance(cam, bp) / Mathf.Max(game.BoatSpeed, 5f)); }
+            var titleCam = AudioCam();
+            if (tOpen && !titlePrev && titleCam != null) { var cam = titleCam.transform.position; var bp = game.BoatPos; BoatPassDistant(bp, Vector3.Distance(cam, bp) / Mathf.Max(game.BoatSpeed, 5f)); }
             titlePrev = tOpen;
         }
         /// <summary>Pass 8 (§1 BoatPassDistant): distant boat passby, Src -6.1 (pass 9 file), baked Doppler (closest approach ~20 s into the clip).
@@ -395,7 +414,8 @@ namespace SkiView
             }
             else { cruise.volume = Db(-4f + Lerp(MPH, CRU_V, m) + loadDb + GBoat); cruise.pitch = Lerp(MPH, CRU_P, m) + bend; }
             // 6d2n: filtered open-water distant V8 layer crossfades in when camera is far from the boat (>28 m -> 75 m)
-            float camDist = Camera.main != null ? Vector3.Distance(Camera.main.transform.position, bp) : 0f;
+            var engCam = AudioCam();
+            float camDist = engCam != null ? Vector3.Distance(engCam.transform.position, bp) : 0f;
             float dist01 = !onboard && m > 8f ? Mathf.InverseLerp(28f, 75f, camDist) : 0f;
             DriveLoop(engineDist, SkiFeatureFlags.A6Loops && dist01 > 0.02f ? Db(Mathf.Lerp(-24f, -6f, dist01) + GBoat) : 0f, rpm / NAT_MID + bend);
             // Wake & hull stay strictly on hull speed (speed01 / mph), decoupled from engine rpm01
@@ -487,7 +507,7 @@ namespace SkiView
             if (plowT > 0f && Time.time >= plowT) { plowT = -1f; plowSrc = PlaySpray("skier_plow_rush", sp, -2.4f, GSkier, 1f, 0.03f); }
             if (plowSrc != null && plowSrc.isPlaying) { plowSrc.transform.position = sp; if (game.mode != SkiViewGame.Mode.DeepStart) plowSrc.volume = Mathf.Max(0f, plowSrc.volume - dt / 0.3f); }
             if (sinkPlungeAt > 0f && Time.time >= sinkPlungeAt) { sinkPlungeAt = -1f; PlaySpray("skier_splash_fall", sp, -10.6f, GSkier, 0.9f, 0.02f); }
-            if (washAt > 0f && Time.time >= washAt) { washAt = -1f; if (game.camMode != SkiViewGame.CamMode.FirstPerson) Play("boat_wake_shore_wash", Camera.main != null ? Camera.main.transform.position + Camera.main.transform.right * 30f : sp, -8.4f, GBoat, 1f, 0.04f, 0f, 25f); }
+            if (washAt > 0f && Time.time >= washAt) { washAt = -1f; var washCam = AudioCam(); if (game.camMode != SkiViewGame.CamMode.FirstPerson) Play("boat_wake_shore_wash", washCam != null ? washCam.transform.position + washCam.transform.right * 30f : sp, -8.4f, GBoat, 1f, 0.04f, 0f, 25f); }
         }
 
         void Events(Vector3 sp, Vector3 bp)

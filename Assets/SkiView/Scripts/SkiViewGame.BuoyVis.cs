@@ -10,7 +10,7 @@ namespace SkiView
     /// positions), and every course ball is its own renderer outside any LOD group and never occlusion-culled, so far balls don't vanish.</summary>
     public partial class SkiViewGame
     {
-        class Vis { public Transform t; public Vector3 basePos, baseScale; public float wl; public bool big; public int turnIdx = -1; public float bobT; }
+        class Vis { public Transform t; public MeshRenderer mr; public Vector3 basePos, baseScale; public float wl; public bool big; public int turnIdx = -1; public float bobT; }
         List<Vis> buoyVis; bool buoyVisTried; float buoyVisScale = -1f; LakeDetail lakeDetail; bool slalomHidden; GameObject slalomCourse; Material buoyOrange; Material buoyOrangeFar;
         public static bool BuoyVisOff; public static float BuoyScreenH = -1f;   // capture hooks (BuoyScreenH no longer used for sizing)
         // Script SetColor stores these values directly. The linear decode of sRGB orange rendered as red, not tournament orange.
@@ -84,7 +84,7 @@ namespace SkiView
                 var r = go.AddComponent<MeshRenderer>(); r.allowOcclusionWhenDynamic = false;
                 r.sharedMaterial = (turn || gate) ? orange : guide ? guideM : preM;
                 int tIdx = -1; if (turn && t.name.Length == 5 && t.name[4] >= '1' && t.name[4] <= '6') tIdx = t.name[4] - '1';
-                buoyVis.Add(new Vis { t = go.transform, basePos = t.position, baseScale = Vector3.one * d0, big = turn || gate, wl = t.position.y + d0 * 0.5f - (turn ? 0.09f : 0.115f), turnIdx = tIdx });
+                buoyVis.Add(new Vis { t = go.transform, mr = r, basePos = t.position, baseScale = Vector3.one * d0, big = turn || gate, wl = t.position.y + d0 * 0.5f - (turn ? 0.09f : 0.115f), turnIdx = tIdx });
             }
             // Ensure Guide / PreGate / Gate visual buoy pairs clear the boat hull (>= 1.52 m half-width from course centerline).
             const float MIN_HULL_CLEAR_HALF = 1.52f;
@@ -119,15 +119,15 @@ namespace SkiView
 
         void RepaintCourseBuoys(Material orange)
         {
-            if (orange == null) return;
+            if (orange == null || buoyVis == null) return;
             PaintTournamentOrange(orange);
-            var course = GameObject.Find("SlalomCourse");
-            if (course == null) return;
-            foreach (var mr in course.GetComponentsInChildren<MeshRenderer>(true))
+            for (int i = 0; i < buoyVis.Count; i++)
             {
-                if (mr == null || !mr.name.EndsWith("_vis")) continue;
-                bool turn = mr.name.StartsWith("Turn"), gate = mr.name.StartsWith("Gate");
-                if (!turn && !gate) continue;
+                var v = buoyVis[i];
+                if (v == null || !v.big) continue;
+                var mr = v.mr != null ? v.mr : (v.t != null ? v.t.GetComponent<MeshRenderer>() : null);
+                if (mr == null) continue;
+                v.mr = mr;
                 mr.SetPropertyBlock(null);
                 mr.sharedMaterial = orange;
             }
@@ -198,7 +198,7 @@ namespace SkiView
             {
                 var v = buoyVis[i];
                 if (v == null || !v.big || v.t == null) continue;
-                var mr = v.t.GetComponent<MeshRenderer>();
+                var mr = v.mr != null ? v.mr : (v.mr = v.t.GetComponent<MeshRenderer>());
                 if (mr == null) continue;
                 float dist = Vector3.Distance(cp, v.t.position);
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.5f, 14f, dist));

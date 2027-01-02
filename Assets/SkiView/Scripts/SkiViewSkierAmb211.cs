@@ -68,6 +68,13 @@ namespace SkiView
         public static bool DiagLog = false;
         void LateUpdate()
         {
+            SkiViewGcTrace.Begin("SkiView.SkierAmb");
+            LateUpdateAmb();
+            SkiViewGcTrace.End("SkiView.SkierAmb");
+        }
+
+        void LateUpdateAmb()
+        {
             if (!on) return;
             if (game == null) { game = FindFirstObjectByType<SkiViewGame>(); if (game == null) return; }
             if (Time.frameCount - scanFrame >= 300) { scanFrame = Time.frameCount; Scan(); }   // late spawns / athlete swap

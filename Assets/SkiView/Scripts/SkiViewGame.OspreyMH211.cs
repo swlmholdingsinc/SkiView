@@ -195,12 +195,14 @@ namespace SkiView
             Debug.Log($"[SkiView] 6d2i ospreymh: spawned head+hair under {mhRoot211.name}; root-LODGroup sets: LOD0 {l0.Count} r / {tri0} tris (face-cam + close chase only, ForceLOD 0), LOD1 {l1.Count} r / {tri1} tris, LOD2 {l2.Count} r / {tri2} tris; skin base={(alb != null)} normal={(nrm != null)} mask={(mask != null)} capMat={(mCapH != null ? mCapH.name : "-")} cardsMat={(mCardsH != null ? mCardsH.name : "-")}");
         }
 
+        [System.NonSerialized] LOD[] mhAppliedLods211;
         void MhApplyRootLods211(LODGroup lg)
         {
             if (lg == null || mhL211 == null) return;
+            if (mhAppliedLods211 != null && lg.lodCount == mhAppliedLods211.Length) { lg.SetLODs(mhAppliedLods211); return; }   // re-assert without GetLODs (allocates)
             var lods = lg.GetLODs(); if (lods == null || lods.Length < 3) return;
             bool has = System.Array.IndexOf(lods[0].renderers, mhL211[0].Length > 0 ? mhL211[0][0] : null) >= 0 && System.Math.Abs(lods[1].screenRelativeTransitionHeight - MH_ROOT_LOD_H[1]) < 1e-4f;
-            if (has) return;
+            if (has) { mhAppliedLods211 = lods; return; }
             if (rootLodH211 == null) rootLodH211 = new[] { lods[0].screenRelativeTransitionHeight, lods[1].screenRelativeTransitionHeight, lods[2].screenRelativeTransitionHeight };
             var nl = new LOD[3];
             for (int k = 0; k < 3; k++)
@@ -210,6 +212,7 @@ namespace SkiView
                 L.AddRange(mhL211[k]);
                 nl[k] = new LOD(MH_ROOT_LOD_H[k], L.ToArray());
             }
+            mhAppliedLods211 = nl;
             lg.fadeMode = LODFadeMode.None; lg.SetLODs(nl); lg.RecalculateBounds(); Lod2ShadowsOff6n7("ospreymh apply");
             Debug.Log($"[SkiView] 6d2i root LODGroup (OSPREY MH): LOD0 {nl[0].renderers.Length} r @0.99, LOD1 {nl[1].renderers.Length} r @0.30, LOD2 {nl[2].renderers.Length} r @0.01 (was {rootLodH211[0]:0.00}/{rootLodH211[1]:0.00}/{rootLodH211[2]:0.00})");
         }
@@ -220,6 +223,7 @@ namespace SkiView
             var lods = lg.GetLODs(); if (lods == null || lods.Length < 3) return;
             var nl = new LOD[3];
             for (int k = 0; k < 3; k++) { var L = new List<Renderer>(lods[k].renderers); for (int j = 0; j < 3; j++) foreach (var r in mhL211[j]) L.Remove(r); nl[k] = new LOD(rootLodH211[k], L.ToArray()); }
+            mhAppliedLods211 = null;
             lg.SetLODs(nl); lg.RecalculateBounds(); Lod2ShadowsOff6n7("ospreymh restore");
         }
 
@@ -293,8 +297,12 @@ namespace SkiView
 
         // ======================= 6d2n (Diego, Nov 27 2026; Justin 6d2m macro brief + Holly 6d2n asks) =======================
         // Every look change below is opt-in per material (shader toggles default 0); code fixes have SKIVIEW_*6N=0 off switches.
+        static int a2cEnvOff6n = -1, skinStateEnvOff6n7 = -1, bodyEnvOff6n = -1;
         static bool Env6nOff(string n) => System.Environment.GetEnvironmentVariable(n) == "0";
         static bool Env6nOn(string n) => System.Environment.GetEnvironmentVariable(n) == "1";
+        static bool A2CEnvOff6n { get { if (a2cEnvOff6n < 0) a2cEnvOff6n = Env6nOff("SKIVIEW_A2C6N") ? 1 : 0; return a2cEnvOff6n == 1; } }
+        static bool SkinStateEnvOff6n7 { get { if (skinStateEnvOff6n7 < 0) skinStateEnvOff6n7 = Env6nOff("SKIVIEW_SKIN6N7_SKINSTATE") ? 1 : 0; return skinStateEnvOff6n7 == 1; } }
+        static bool BodyEnvOff6n { get { if (bodyEnvOff6n < 0) bodyEnvOff6n = Env6nOff("SKIVIEW_OSPREYBODY6N") ? 1 : 0; return bodyEnvOff6n == 1; } }
         [System.NonSerialized] readonly List<Material> mHairA2C6n = new List<Material>();
         [System.NonSerialized] int a2cScreen6n = -1;
         // Safety net on top of Colin 05 (desktop A2C 1 + aa 4 dump RT): A2C stays on only while the SCREEN path really has MSAA (allowMSAA x URP msaa),
@@ -314,7 +322,7 @@ namespace SkiView
         {
             if (mHairA2C6n.Count == 0) return;
             bool desktop = !Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer;   // Colin 05 / Holly 2.3: phones + WebGL stay cutout
-            int on = desktop && !Env6nOff("SKIVIEW_A2C6N") && EffMsaa6n(cam) > 1 ? 1 : 0;
+            int on = desktop && !A2CEnvOff6n && EffMsaa6n(cam) > 1 ? 1 : 0;
             if (on == a2cScreen6n) return; a2cScreen6n = on; SetA2C6n(on == 1);
             if (SkiViewGame.DiagLog) Debug.Log($"[SkiView] 6d2n a2c screen={(on == 1 ? "ON" : "OFF")} effMSAA={EffMsaa6n(cam)} mats={mHairA2C6n.Count} (lash/brow + hair cards; SKIVIEW_A2C6N)");
         }
@@ -497,7 +505,8 @@ namespace SkiView
         //   no wet= key -> Skin6nWetBase (0.60, or SKIVIEW_SKIN6N_WET). In 6d2n this getter ignored wet= entirely, so the "skin6n wet=0.60" log line
         //   read the same on all three A/B runs (SkinUnify6d2n only scaled 0.60 by 1 / 0 / 0.30 afterwards).
         public static float Skin6nWet => SkinUnify6d2n.N6Wet();
-        public static float Skin6nWetBase { get { float v; return float.TryParse(System.Environment.GetEnvironmentVariable("SKIVIEW_SKIN6N_WET") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) && v >= 0f && v <= 1f ? v : 0.60f; } }   // Karthik GO 12:44 PM CT: unified head+body baseline 0.60 when SKIVIEW_SKIN6N=1; SKIVIEW_SKIN6N_WET overrides (fixed-sun wet A/B)
+        static float skin6nWetBaseCached = float.NaN;
+        public static float Skin6nWetBase { get { if (!float.IsNaN(skin6nWetBaseCached)) return skin6nWetBaseCached; float v; skin6nWetBaseCached = float.TryParse(System.Environment.GetEnvironmentVariable("SKIVIEW_SKIN6N_WET") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) && v >= 0f && v <= 1f ? v : 0.60f; return skin6nWetBaseCached; } }   // Karthik GO 12:44 PM CT: unified head+body baseline 0.60 when SKIVIEW_SKIN6N=1; SKIVIEW_SKIN6N_WET overrides (fixed-sun wet A/B)
         // 6d2n6 A2 (Justin 6d2n5 verdict A2, Colin NOTE-A2 9:17 PM): body MaskMS R (wet mask) is ~1.0 everywhere (face 0.58) and A (smoothness) 0.71 (face 0.40),
         //   so at the default age 2 / wet 0.60 the arms get 1.7x the face film through the 0.06 coat (Colin: upper arm hi200 112, max 202.7) and dry rough1 0.37 vs face 0.56.
         //   Body: _N6S6=1 -> base smoothness <= 0.38 (face-equivalent), wetness x lerp(1, 0.10, age/6), coat smoothness 0.93 (t0) -> 0.75 (faded), _N6WetSelScale 0.60.
@@ -512,7 +521,7 @@ namespace SkiView
         [System.NonSerialized] string skinState6n7 = null;
         void SkinState6n7Log()
         {
-            if (body6n7Mats.Count == 0 || Env6nOff("SKIVIEW_SKIN6N7_SKINSTATE")) return;
+            if (body6n7Mats.Count == 0 || SkinStateEnvOff6n7) return;
             var m = body6n7Mats[0]; if (m == null) { body6n7Mats.RemoveAt(0); return; }
             float sm = m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : -1f, cap = m.GetFloat("_N6S6SmoothMax"), dry = Mathf.Min(sm, cap);
             float wet = m.HasProperty("_Wetness") ? m.GetFloat("_Wetness") : 0f, age = SkinUnify6d2n.N6WetAge(), fadeS = Mathf.Max(0.1f, m.GetFloat("_N6S6FadeS"));
@@ -754,18 +763,23 @@ namespace SkiView
         [System.NonSerialized] readonly Dictionary<Material, Texture[]> body6nOrig = new Dictionary<Material, Texture[]>();
         static readonly string[] Body6nProps = { "_BaseMap", "_BumpMap", "_MetallicGlossMap" };
         [System.NonSerialized] Texture2D[] body6nTex; [System.NonSerialized] bool body6nLoaded, body6nLogged;
+        [System.NonSerialized] SkinnedMeshRenderer[] body6nSmr; [System.NonSerialized] Material[] body6nMats; [System.NonSerialized] int body6nMatN, body6nSmrN;
+        [System.NonSerialized] readonly System.Collections.Generic.List<SkinnedMeshRenderer> body6nScan = new System.Collections.Generic.List<SkinnedMeshRenderer>(16);
+        [System.NonSerialized] readonly System.Collections.Generic.List<Material> body6nMatBuf = new System.Collections.Generic.List<Material>(4);
+        static readonly string[] Body6nOffProps = { "_N6SSS", "_N6Cavity", "_N6Wet", "_N6Detail", "_N6Droplets", "_N6WetLook", "_N6WetView", "_N6DropNrm", "_N6S6" };
+        static Shader body6nSkinSh;
         void Body6n(bool show)
         {
-            if (rig == null || Env6nOff("SKIVIEW_OSPREYBODY6N")) return;
+            if (rig == null || BodyEnvOff6n) return;
             if (!show)
             {
                 foreach (var kv in body6nOrig)
                 {
                     var m = kv.Key; if (m == null) continue;
                     for (int k = 0; k < Body6nProps.Length; k++) if (m.HasProperty(Body6nProps[k])) m.SetTexture(Body6nProps[k], kv.Value[k]);
-                    foreach (var t in new[] { "_N6SSS", "_N6Cavity", "_N6Wet", "_N6Detail", "_N6Droplets", "_N6WetLook", "_N6WetView", "_N6DropNrm", "_N6S6" }) if (m.HasProperty(t)) m.SetFloat(t, 0f);
+                    for (int t = 0; t < Body6nOffProps.Length; t++) if (m.HasProperty(Body6nOffProps[t])) m.SetFloat(Body6nOffProps[t], 0f);
                 }
-                body6nOrig.Clear(); return;
+                body6nOrig.Clear(); body6nSmr = null; body6nMats = null; body6nMatN = 0; body6nSmrN = 0; return;
             }
             if (!body6nLoaded)
             {
@@ -774,20 +788,71 @@ namespace SkiView
                 if (body6nTex[0] == null || body6nTex[1] == null || body6nTex[2] == null) { Debug.LogWarning($"[SkiView] 6d2n ospreybody6n: OSPREY6d2n body maps missing (base={body6nTex[0] != null} normal={body6nTex[1] != null} mask={body6nTex[2] != null}) -> body keeps SkinV3"); body6nTex = null; }
             }
             if (body6nTex == null) return;
+            if (body6nSmr != null && Body6nMatsDrifted()) { body6nSmr = null; body6nOrig.Clear(); }
+            if (body6nSmr == null) CacheBody6n();
             int n = 0;
-            foreach (var smr in rig.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            for (int i = 0; i < body6nMatN; i++)
             {
-                if (!smr.name.Contains("Body_LOD")) continue;
-                foreach (var m in smr.sharedMaterials)
-                {
-                    if (m == null || m.shader == null || m.shader.name != "SkiView/HumanSkin") continue;
-                    if (!body6nOrig.ContainsKey(m)) { var o = new Texture[Body6nProps.Length]; for (int k = 0; k < o.Length; k++) o[k] = m.HasProperty(Body6nProps[k]) ? m.GetTexture(Body6nProps[k]) : null; body6nOrig[m] = o; }
-                    else if (m.GetTexture("_BaseMap") == body6nTex[0]) { n++; continue; }   // already bound (idempotent re-apply)
-                    for (int k = 0; k < Body6nProps.Length; k++) if (m.HasProperty(Body6nProps[k])) m.SetTexture(Body6nProps[k], body6nTex[k]);
-                    Skin6nOptIn(m, false); n++;
-                }
+                var m = body6nMats[i];
+                if (m == null) continue;
+                if (!body6nOrig.ContainsKey(m)) { var o = new Texture[Body6nProps.Length]; for (int k = 0; k < o.Length; k++) o[k] = m.HasProperty(Body6nProps[k]) ? m.GetTexture(Body6nProps[k]) : null; body6nOrig[m] = o; }
+                else if (m.GetTexture("_BaseMap") == body6nTex[0]) { n++; continue; }   // already bound (idempotent re-apply)
+                for (int k = 0; k < Body6nProps.Length; k++) if (m.HasProperty(Body6nProps[k])) m.SetTexture(Body6nProps[k], body6nTex[k]);
+                Skin6nOptIn(m, false); n++;
             }
             if (!body6nLogged) { body6nLogged = true; Debug.Log($"[SkiView] 6d2n ospreybody6n ON mats={n} (OSPREY-only *_OSPREY6d2n_2k; shared SkinV3 untouched; restored on hide; SKIVIEW_OSPREYBODY6N)"); }
+        }
+
+        bool Body6nMatsDrifted()
+        {
+            int slot = 0;
+            for (int i = 0; i < body6nSmrN; i++)
+            {
+                var smr = body6nSmr[i]; if (smr == null) return true;
+                body6nMatBuf.Clear(); smr.GetSharedMaterials(body6nMatBuf);
+                for (int k = 0; k < body6nMatBuf.Count; k++)
+                {
+                    var m = body6nMatBuf[k]; if (m == null || m.shader == null) continue;
+                    if (body6nSkinSh != null ? m.shader != body6nSkinSh : m.shader.name != "SkiView/HumanSkin") continue;
+                    if (slot >= body6nMatN || body6nMats[slot] != m) return true;
+                    slot++;
+                }
+            }
+            return slot != body6nMatN;
+        }
+
+        void CacheBody6n()
+        {
+            if (body6nSkinSh == null) body6nSkinSh = Shader.Find("SkiView/HumanSkin");
+            body6nScan.Clear();
+            rig.GetComponentsInChildren(true, body6nScan);
+            int mats = 0;
+            for (int i = 0; i < body6nScan.Count; i++)
+            {
+                var smr = body6nScan[i];
+                if (smr == null || smr.name.IndexOf("Body_LOD", System.StringComparison.Ordinal) < 0) continue;
+                body6nMatBuf.Clear(); smr.GetSharedMaterials(body6nMatBuf);
+                mats += body6nMatBuf.Count;
+            }
+            body6nSmr = new SkinnedMeshRenderer[body6nScan.Count];
+            body6nMats = new Material[mats];
+            body6nMatN = 0;
+            int sn = 0;
+            for (int i = 0; i < body6nScan.Count; i++)
+            {
+                var smr = body6nScan[i];
+                if (smr == null || smr.name.IndexOf("Body_LOD", System.StringComparison.Ordinal) < 0) continue;
+                body6nSmr[sn++] = smr;
+                body6nMatBuf.Clear(); smr.GetSharedMaterials(body6nMatBuf);
+                for (int k = 0; k < body6nMatBuf.Count; k++)
+                {
+                    var m = body6nMatBuf[k];
+                    if (m == null || m.shader == null) continue;
+                    if (body6nSkinSh != null ? m.shader != body6nSkinSh : m.shader.name != "SkiView/HumanSkin") continue;
+                    body6nMats[body6nMatN++] = m;
+                }
+            }
+            body6nSmrN = sn;
         }
 
         // HAIR6N (Holly 6d2n 3.3/3.4): OSPREY cap moves from URP Lit to AnisoHair (copy of the cards material + cap atlas), cards read vertex

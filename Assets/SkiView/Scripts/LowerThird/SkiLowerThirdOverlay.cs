@@ -53,6 +53,13 @@ namespace SkiView.LowerThird
 
         void LateUpdate()
         {
+            SkiView.SkiViewGcTrace.Begin("SkiView.LowerThird");
+            LateUpdateLower();
+            SkiView.SkiViewGcTrace.End("SkiView.LowerThird");
+        }
+
+        void LateUpdateLower()
+        {
             if (game == null && !Seek()) return;
             if ((layer == null || layer.panel == null) && --attachT <= 0) { attachT = 30; Attach(); }
             if (layer == null) return;

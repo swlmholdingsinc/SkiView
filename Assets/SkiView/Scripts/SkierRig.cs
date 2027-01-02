@@ -15,6 +15,7 @@ namespace SkiView
     {
         public Animator animator;
         public AnimationClip idle, pull, edge, fallen;
+        AnimationClip pullStanceClip; bool pullIsStance;
         public AnimationClip leanL, leanR;   // Christopher Oct 23: SlalomStance_LeanLeft/_LeanRight, blended on the turn side
         public AnimationClip start, fall, standUp;     // pass 11 (Mixamo batch 3): deep-water start load-up, fall, get-up (one-shots)
         // FALLS-211 typed intros (optional). Null = Mixamo `fall` (clip 5). Clip ids: fall_otf_tipdig / fall_edge_back / fall_handle_pop
@@ -1029,7 +1030,8 @@ namespace SkiView
             else if (action != RiderAction.Fall)
             {
                 target[0] = 1f - 0.3f * load; target[1] = 0.3f * load;
-                if (pull != null && pull.name.Contains("SlalomStance")) { target[0] = 0.15f * (1f - load); target[1] = 1f - target[0]; }
+                if (pull != pullStanceClip) { pullStanceClip = pull; pullIsStance = pull != null && pull.name.Contains("SlalomStance"); }
+                if (pullIsStance) { target[0] = 0.15f * (1f - load); target[1] = 1f - target[0]; }
                 if (!dropLeans && leanL != null && leanR != null && root0 != null)
                 {
                     // Lean clip follows the ski edge, and only once the eased lean has caught that edge.

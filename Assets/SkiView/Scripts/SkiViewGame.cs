@@ -294,13 +294,17 @@ namespace SkiView
             // Lock to the display; re-asserted because SetQualityLevel (SkiViewResolution, settings menu) resets it.
             if (QualitySettings.vSyncCount != 1) { QualitySettings.vSyncCount = 1; Application.targetFrameRate = -1; }
 #endif
+            SkiViewGcTrace.Begin("SkiView.ReadInputAndStep");
             ReadInputAndStep(Time.deltaTime);
+            SkiViewGcTrace.End("SkiView.ReadInputAndStep");
             // P1a render interpolation (Fix Your Timestep): present the state blended between the previous and current
             // 60 Hz sim steps by the leftover accumulator fraction. Skier root, boat, rope, handle and cameras all derive from
             // these fields inside ApplyVisuals, so they stay mutually consistent. The rig/lean smoothers get a presentation time
             // that advances every render frame, so they no longer hold on 0-step frames (DT0-HOLD) and jump on step frames.
+            SkiViewGcTrace.Begin("SkiView.ApplyVisuals");
             if (RenderInterp && interpReady) { PresentBegin(); try { ApplyVisuals(false); } finally { PresentEnd(); } }
             else ApplyVisuals(false);
+            SkiViewGcTrace.End("SkiView.ApplyVisuals");
 #if UNITY_EDITOR || SKIVIEW_PERFLOG
             SkiViewPerfLog.Tick(this);
 #endif
@@ -832,7 +836,9 @@ namespace SkiView
 
         public void ApplyVisuals(bool snapCamera)
         {
+            SkiViewGcTrace.Begin("SkiView.BuoyVis");
             TickGateDebug(); TickBuoyVis();
+            SkiViewGcTrace.End("SkiView.BuoyVis");
             snapCamera |= snapCamNext; snapCamNext = false;
             if (path == null || boat == null) return;
             // boat: slight bow-up trim, banked into turns
@@ -1069,7 +1075,9 @@ namespace SkiView
                     rig.ballTau = Mathf.Abs(tP) < Mathf.Abs(tN) ? tP : tN;
                 }
                 else rig.ballTau = float.NaN;
+                SkiViewGcTrace.Begin("SkiView.RigDrive");
                 rig.Drive(load, mode == Mode.Jump ? Mathf.Abs(headRate) / 1.5f : Mathf.Abs(M2Om) / 2.45f, mode == Mode.Fallen, vdt, pyl, reachT, act, mode == Mode.Sink ? 0f : actionT, WaterDepth, poseBuoy, poseReach, poseLat, poseIn);
+                SkiViewGcTrace.End("SkiView.RigDrive");
                 if (mode == Mode.Fallen && actionT >= 1.90f) SettleVestFloat();
                 if (mode == Mode.Fallen) FloatFallenSki();
                 if (mode != Mode.Fallen && skiFloatDir.sqrMagnitude > 1e-6f)
@@ -1215,7 +1223,9 @@ namespace SkiView
                 ApplyToeRope125(pyl);
             }
 
+            SkiViewGcTrace.Begin("SkiView.WaterFx");
             WaterFx();
+            SkiViewGcTrace.End("SkiView.WaterFx");
             if (mode == Mode.Fallen) FloatFallenSki();
             // water shader globals
             Shader.SetGlobalFloat(ID_Time, presenting ? iCurSimTime : simTime);   // P1a: wake/splash stamps are raw sim time
@@ -1231,7 +1241,7 @@ namespace SkiView
             Shader.SetGlobalFloat(ID_WakeAmp, trickMode ? WakeAmpToday : WakeAmpToday * WakeAmpSkiScale);
             PublishSkierWaterCover();
 
-            if (cam != null && cameraFollow) { UpdateCamera(snapCamera); FirstPersonRig(); }
+            if (cam != null && cameraFollow) { SkiViewGcTrace.Begin("SkiView.UpdateCamera"); UpdateCamera(snapCamera); FirstPersonRig(); SkiViewGcTrace.End("SkiView.UpdateCamera"); }
             // COLIN-OCC210: spray view corridor from the player camera to the skier (high chase / close chase, slalom pass only)
             if (spray != null)
             {
@@ -1706,7 +1716,7 @@ namespace SkiView
             {
                 Vector3 toOpen = open - p;
                 float dist = toOpen.magnitude;
-                if (dist > 0.4f && Physics.SphereCast(p, 0.35f, toOpen / dist, out RaycastHit hit, Mathf.Min(dist, 8f), ~0, QueryTriggerInteraction.Ignore))
+                if (dist > 0.4f && SphereCastClosest(p, 0.35f, toOpen / dist, out RaycastHit hit, Mathf.Min(dist, 8f), ~0))
                 {
                     string hn = CamHitName(hit.collider);
                     if (hit.collider != null && hit.collider.transform != skier && !hn.Contains("Water") && !hn.Contains("Buoy") && GroundY(hit.point) > -0.2f)
@@ -1751,6 +1761,32 @@ namespace SkiView
                 if (p.y > ground + 0.4f && p.y < top) return true;
             }
             return false;
+        }
+
+        readonly RaycastHit[] camCastHits = new RaycastHit[16];
+        bool RaycastClosest(Vector3 origin, Vector3 dir, out RaycastHit hit, float dist, int mask)
+        {
+            hit = default;
+            int n = Physics.RaycastNonAlloc(origin, dir, camCastHits, dist, mask, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue; bool any = false;
+            for (int i = 0; i < n; i++)
+            {
+                if (camCastHits[i].distance >= best) continue;
+                best = camCastHits[i].distance; hit = camCastHits[i]; any = true;
+            }
+            return any;
+        }
+        bool SphereCastClosest(Vector3 origin, float radius, Vector3 dir, out RaycastHit hit, float dist, int mask)
+        {
+            hit = default;
+            int n = Physics.SphereCastNonAlloc(origin, radius, dir, camCastHits, dist, mask, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue; bool any = false;
+            for (int i = 0; i < n; i++)
+            {
+                if (camCastHits[i].distance >= best) continue;
+                best = camCastHits[i].distance; hit = camCastHits[i]; any = true;
+            }
+            return any;
         }
 
         string CamHitName(Collider c)
@@ -2030,7 +2066,7 @@ namespace SkiView
             rope.SetPosition(0, pyl);
             rope.SetPosition(1, rig.ToeLoopAnchorWorld125);
         }
-    
+
         void SimLog125(Vector3 pyl)
         {
             if (!simLogOnRead125) { simLogOnRead125 = true; simLogOn125 = SkiViewArgs.On("simlog"); }

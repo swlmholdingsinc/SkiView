@@ -244,7 +244,7 @@ namespace SkiView
             origin.y = Mathf.Max(origin.y, wy + 1.2f);
             Vector3 delta = want - origin;
             float dist = delta.magnitude;
-            if (dist > 0.5f && Physics.Raycast(origin, delta / dist, out RaycastHit hit, dist - 0.15f, ~((1 << PlanarReflection.SKIER_BODY_LAYER) | (1 << PlanarReflection.FP_LAYER) | (1 << PlanarReflection.NO_REFLECT_LAYER)), QueryTriggerInteraction.Ignore))
+            if (dist > 0.5f && RaycastClosest(origin, delta / dist, out RaycastHit hit, dist - 0.15f, ~((1 << PlanarReflection.SKIER_BODY_LAYER) | (1 << PlanarReflection.FP_LAYER) | (1 << PlanarReflection.NO_REFLECT_LAYER))))
             {
                 want = hit.point - (delta / dist) * 0.6f;
                 want.y = Mathf.Clamp(want.y, wy + PostCamYMin, wy + PostCamYMax);

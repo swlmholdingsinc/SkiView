@@ -57,6 +57,13 @@ namespace SkiView.Callouts
 
         void LateUpdate()
         {
+            SkiView.SkiViewGcTrace.Begin("SkiView.Callouts");
+            LateUpdateCallouts();
+            SkiView.SkiViewGcTrace.End("SkiView.Callouts");
+        }
+
+        void LateUpdateCallouts()
+        {
             if (game == null && !Seek()) return;
             if ((layer == null || layer.panel == null) && --attachT <= 0) { attachT = 30; Attach(); }
             if (--prefT <= 0) { prefT = 30; kmh = SkiViewUI.Kmh; }

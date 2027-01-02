@@ -87,31 +87,52 @@ namespace SkiView
         }
 
         public static bool DiagLog = false;
+        SkiViewGame game;
+        Transform boundRoot;
+        readonly System.Collections.Generic.List<Renderer> rendBuf = new System.Collections.Generic.List<Renderer>(64);
+        readonly System.Collections.Generic.List<Material> matBuf = new System.Collections.Generic.List<Material>(8);
+        Renderer[] skinRends = System.Array.Empty<Renderer>();
+        Material[] skinMats = System.Array.Empty<Material>();
+        bool[] skinHead = System.Array.Empty<bool>();
+        bool[] skinBody = System.Array.Empty<bool>();
+        int[] skinRendIds = System.Array.Empty<int>();
+        int[] skinMatIds = System.Array.Empty<int>();
+        int skinN, skinRendN;
+        static Shader humanSkinSh;
+
         void LateUpdate()
         {
-            var g = FindFirstObjectByType<SkiViewGame>();
-            if (g == null) return;
-            var root = g.skier;
+            SkiViewGcTrace.Begin("SkiView.SkinUnify");
+            TickSkin();
+            SkiViewGcTrace.End("SkiView.SkinUnify");
+        }
+
+        void TickSkin()
+        {
+            if (game == null) game = GetComponent<SkiViewGame>();
+            if (game == null) return;
+            var root = game.skier;
             if (root == null) return;
+            rendBuf.Clear();
+            root.GetComponentsInChildren(true, rendBuf);
+            if (root != boundRoot || HierarchyChanged()) BindSkin(root);
+            else RefreshSwappedMats();
             int nHead = 0, nBody = 0, nOther = 0, nProbe = 0;
             float headW = -1f, bodyW = -1f, otherW = -1f;   // 6d2n-r2 (from Colin d59674e7): log the _Wetness actually written
-            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            for (int i = 0; i < skinRendN; i++)
             {
-                if (r == null || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer) continue;
+                var r = skinRends[i];
+                if (r == null) continue;
                 if (ProbeOn && r.reflectionProbeUsage == ReflectionProbeUsage.Off)
                 { r.reflectionProbeUsage = ReflectionProbeUsage.Simple; nProbe++; }
-                var ms = r.sharedMaterials; if (ms == null) continue;
-                for (int i = 0; i < ms.Length; i++)
+            }
+            for (int i = 0; i < skinN; i++)
+            {
+                var m = skinMats[i]; if (m == null) continue;
+                bool head = skinHead[i], body = skinBody[i];
+                ApplyOne(m, head, body);
+                if (!LoggedOnce)
                 {
-                    var m = ms[i]; if (m == null || m.shader == null) continue;
-                    if (m.shader.name != "SkiView/HumanSkin") continue;
-                    // 6d2n Diego reconcile: SV_Head is NOT the OSPREY head. Matching it here wrote _TransMaskG 1 + head params onto SV_Head (shared
-                    //   by the roster), against "SV_Head unchanged". It now takes the wet-A/B-only branch below.
-                    bool head = m.name.IndexOf("OSPREY_Skin", System.StringComparison.OrdinalIgnoreCase) >= 0;
-                    bool body = m.name.StartsWith("INTERNAL_ONLY_mat_skierBase_Skin_v5")
-                             || m.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0
-                             || (!head && r.name.IndexOf("Body_LOD", System.StringComparison.OrdinalIgnoreCase) >= 0);
-                    ApplyOne(m, head, body);
                     float applied = m.HasProperty("_Wetness") ? m.GetFloat("_Wetness") : -1f;
                     if (head) { nHead++; headW = applied; } else if (body) { nBody++; bodyW = applied; } else { nOther++; otherW = applied; }
                 }
@@ -123,6 +144,79 @@ namespace SkiView
                           $"_Wetness head={(headW < 0f ? "-" : headW.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))} body={(bodyW < 0f ? "-" : bodyW.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))} other={(otherW < 0f ? "-" : otherW.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))}. " +
                           "Head maps stay T_OSPREY_Skin_*; body maps stay T_SkiView_V3skier_Skin_* until Holly's unified 2K set. Neck seam is albedo, not shader.");
             }
+        }
+
+        bool HierarchyChanged()
+        {
+            int n = 0;
+            for (int i = 0; i < rendBuf.Count; i++)
+            {
+                var r = rendBuf[i];
+                if (r == null || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer) continue;
+                if (n >= skinRendN || skinRendIds[n] != r.GetInstanceID()) return true;
+                n++;
+            }
+            return n != skinRendN;
+        }
+
+        void BindSkin(Transform root)
+        {
+            boundRoot = root;
+            if (humanSkinSh == null) humanSkinSh = Shader.Find("SkiView/HumanSkin");
+            int rn = 0, mn = 0;
+            for (int i = 0; i < rendBuf.Count; i++)
+            {
+                var r = rendBuf[i];
+                if (r == null || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer) continue;
+                rn++;
+                matBuf.Clear(); r.GetSharedMaterials(matBuf);
+                mn += matBuf.Count;
+            }
+            if (skinRends.Length < rn) { skinRends = new Renderer[rn]; skinRendIds = new int[rn]; }
+            if (skinMats.Length < mn) { skinMats = new Material[mn]; skinHead = new bool[mn]; skinBody = new bool[mn]; skinMatIds = new int[mn]; }
+            skinRendN = 0; skinN = 0;
+            for (int i = 0; i < rendBuf.Count; i++)
+            {
+                var r = rendBuf[i];
+                if (r == null || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer) continue;
+                skinRends[skinRendN] = r; skinRendIds[skinRendN] = r.GetInstanceID(); skinRendN++;
+                matBuf.Clear(); r.GetSharedMaterials(matBuf);
+                string rnName = null;
+                for (int k = 0; k < matBuf.Count; k++)
+                {
+                    var m = matBuf[k]; if (m == null || m.shader == null) continue;
+                    if (humanSkinSh != null ? m.shader != humanSkinSh : m.shader.name != "SkiView/HumanSkin") continue;
+                    // 6d2n Diego reconcile: SV_Head is NOT the OSPREY head. Matching it here wrote _TransMaskG 1 + head params onto SV_Head (shared
+                    //   by the roster), against "SV_Head unchanged". It now takes the wet-A/B-only branch below.
+                    string mnName = m.name;
+                    bool head = mnName.IndexOf("OSPREY_Skin", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (rnName == null) rnName = r.name;
+                    bool body = mnName.StartsWith("INTERNAL_ONLY_mat_skierBase_Skin_v5")
+                             || mnName.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0
+                             || (!head && rnName.IndexOf("Body_LOD", System.StringComparison.OrdinalIgnoreCase) >= 0);
+                    skinMats[skinN] = m; skinHead[skinN] = head; skinBody[skinN] = body; skinMatIds[skinN] = m.GetInstanceID(); skinN++;
+                }
+            }
+        }
+
+        void RefreshSwappedMats()
+        {
+            int slot = 0;
+            for (int i = 0; i < skinRendN; i++)
+            {
+                var r = skinRends[i]; if (r == null) continue;
+                matBuf.Clear(); r.GetSharedMaterials(matBuf);
+                for (int k = 0; k < matBuf.Count; k++)
+                {
+                    var m = matBuf[k]; if (m == null) continue;
+                    if (slot < skinN && skinMats[slot] == m) { slot++; continue; }
+                    if (m.shader == null) continue;
+                    if (humanSkinSh != null ? m.shader != humanSkinSh : m.shader.name != "SkiView/HumanSkin") continue;
+                    if (slot < skinN && skinMatIds[slot] == m.GetInstanceID()) { skinMats[slot] = m; slot++; continue; }
+                    BindSkin(boundRoot); return;
+                }
+            }
+            if (slot != skinN) BindSkin(boundRoot);
         }
 
         // 6d2n Diego reconcile: authored rest wetness of "other" HumanSkin materials, read ONCE. Re-reading GetFloat("_Wetness") each LateUpdate

@@ -214,11 +214,11 @@ namespace SkiView.UI
                 int cur = SkiViewGame.DefaultCamera >= 0 ? CycleIndex((SkiViewGame.CamMode)SkiViewGame.DefaultCamera) : 0;
                 Seg(Row("DEFAULT CAMERA", "EVERY RUN STARTS IN THIS VIEW; CAM CHANGES IT FOR THE CURRENT RUN ONLY"), ViewNames,
                     cur, k => SkiViewGame.SaveCameraSettings((int)FromCycle(k), SkiViewGame.ReducedMotion));
-                Seg(Row("SPEED UNITS", "HUD, PAUSE, RESULTS AND THE JUMP DISTANCE"), new[] { "MPH", "KM/H" }, SkiViewUI.Kmh ? 1 : 0, k => { PlayerPrefs.SetInt(UNITS_PREF, k); PlayerPrefs.Save(); });   // T25
+                Seg(Row("SPEED UNITS", "HUD, PAUSE, RESULTS AND THE JUMP DISTANCE"), new[] { "MPH", "KM/H" }, SkiViewUI.Kmh ? 1 : 0, k => { PlayerPrefs.SetInt(UNITS_PREF, k); PlayerPrefs.Save(); InvalidateHudPrefs(); });   // T25
                 Seg(Row("HAPTICS", "TACTILE PULSES ON WAKE CROSSINGS, ROPE SNAP, BUOYS AND LANDINGS"), new[] { "OFF", "ON" }, SkiHaptics.Enabled ? 1 : 0, k => SkiHaptics.SetEnabled(k == 1));
                 Seg(Row("JUMP TIMING BAR", "CUT AND POP WINDOWS ON A JUMP RUN"), new[] { "OFF", "ON" }, JumpBar ? 1 : 0, k => { PlayerPrefs.SetInt(JUMPBAR_PREF, k); PlayerPrefs.Save(); });   // T26
-                Seg(Row("TOURNAMENT JUMP BUOYS", "ALL 13 JUMP-COURSE BUOYS (OFF: TIMING PAIRS + 180 M MARKER)"), new[] { "OFF", "ON" }, SkiViewGame.TournamentJumpBuoys ? 1 : 0, k => { PlayerPrefs.SetInt(SkiViewGame.TOURN_JUMP_PREF, k); PlayerPrefs.Save(); });
-                if (!Application.isMobilePlatform) Seg(Row("KEY HINTS", "THE KEY STRIP ALONG THE BOTTOM OF THE SCREEN (DESKTOP)"), new[] { "OFF", "ON" }, Hints ? 1 : 0, k => { PlayerPrefs.SetInt(HINTS_PREF, k); PlayerPrefs.Save(); });
+                Seg(Row("TOURNAMENT JUMP BUOYS", "ALL 13 JUMP-COURSE BUOYS (OFF: TIMING PAIRS + 180 M MARKER)"), new[] { "OFF", "ON" }, SkiViewGame.TournamentJumpBuoys ? 1 : 0, k => { PlayerPrefs.SetInt(SkiViewGame.TOURN_JUMP_PREF, k); PlayerPrefs.Save(); SkiViewGame.InvalidateTournamentJumpBuoys(); });
+                if (!Application.isMobilePlatform) Seg(Row("KEY HINTS", "THE KEY STRIP ALONG THE BOTTOM OF THE SCREEN (DESKTOP)"), new[] { "OFF", "ON" }, Hints ? 1 : 0, k => { PlayerPrefs.SetInt(HINTS_PREF, k); PlayerPrefs.Save(); InvalidateHudPrefs(); });
                 var b = Row("CAMERA (NEXT VIEW)", null); var keys = El("sv-seg", b);
                 foreach (var k in new[] { "C", "RB", "CAM BUTTON" }) Lb(k, "sv-key", keys);
                 var st = Row("STEER", null); var k2 = El("sv-seg", st); Key(k2, "A"); Key(k2, "D"); Key(k2, null, "arrow-left"); Key(k2, null, "arrow-right"); Lb("HOLD LEFT / RIGHT HALF", "sv-key", k2);
@@ -292,7 +292,9 @@ namespace SkiView.UI
                 if (MenuOpen) NavBack(); else OpenPause();
             }   // Esc / Android back
             if (Input.GetKeyDown(KeyCode.Tab) && tutStep >= 0) EndTutorial();
+            SkiView.SkiViewGcTrace.Begin("SkiView.Hud");
             Tick19();
+            SkiView.SkiViewGcTrace.End("SkiView.Hud");
             if (!MenuOpen && Input.GetKeyDown(KeyCode.JoystickButton5)) CamPressed();
         }
     }

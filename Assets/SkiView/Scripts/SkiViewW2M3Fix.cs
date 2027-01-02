@@ -16,6 +16,22 @@ namespace SkiView
         SkiViewGame game; float next; bool boatLogged; int seatLogged;
         readonly System.Collections.Generic.List<Renderer> rendBuf = new System.Collections.Generic.List<Renderer>(64);
         readonly System.Collections.Generic.List<Material> matBuf = new System.Collections.Generic.List<Material>(8);
+        Renderer[] nameRends = System.Array.Empty<Renderer>();
+        string[] rendNames = System.Array.Empty<string>();
+        int[] rendIds = System.Array.Empty<int>();
+        int nameN;
+        readonly System.Collections.Generic.Dictionary<int, string> matNames = new System.Collections.Generic.Dictionary<int, string>();
+        string RendName(Renderer r, int i)
+        {
+            if (i < nameN && nameRends[i] == r) return rendNames[i];
+            return r.name;
+        }
+        string MatName(Material m)
+        {
+            int id = m.GetInstanceID();
+            if (matNames.TryGetValue(id, out var n)) return n;
+            n = m.name; matNames[id] = n; return n;
+        }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
@@ -43,17 +59,28 @@ namespace SkiView
             if (game == null) game = FindFirstObjectByType<SkiViewGame>(); if (game == null || game.skier == null) return;
             rendBuf.Clear();
             game.skier.GetComponentsInChildren(false, rendBuf);
+            bool same = rendBuf.Count == nameN;
+            if (same) for (int i = 0; i < nameN; i++) if (nameRends[i] != rendBuf[i]) { same = false; break; }
+            if (!same)
+            {
+                if (nameRends.Length < rendBuf.Count) { nameRends = new Renderer[rendBuf.Count]; rendNames = new string[rendBuf.Count]; rendIds = new int[rendBuf.Count]; }
+                nameN = rendBuf.Count;
+                for (int i = 0; i < nameN; i++) { nameRends[i] = rendBuf[i]; rendIds[i] = rendBuf[i] != null ? rendBuf[i].GetInstanceID() : 0; rendNames[i] = rendBuf[i] != null ? rendBuf[i].name : ""; }
+            }
             for (int ri = 0; ri < rendBuf.Count; ri++)
             {
                 var r = rendBuf[ri];
                 if (r == null) continue;
-                if (r.name.StartsWith("SeeleyCrest_")) { var s = r.bounds.size; if (Mathf.Max(s.x, Mathf.Max(s.y, s.z)) > 1f) { var t = r.transform; float k = 0.23f / Mathf.Max(s.x, Mathf.Max(s.y, s.z)); t.localScale *= k; if (DiagLog) Debug.Log("[SkiView] w2m3fix crest decal " + t.parent.name + "/" + t.name + " was " + s.ToString("0.00") + " m -> x" + k.ToString("0.0000", IC)); } continue; }
+                string rName = RendName(r, ri);
+                if (rName.StartsWith("SeeleyCrest_")) { var s = r.bounds.size; if (Mathf.Max(s.x, Mathf.Max(s.y, s.z)) > 1f) { var t = r.transform; float k = 0.23f / Mathf.Max(s.x, Mathf.Max(s.y, s.z)); t.localScale *= k; if (DiagLog) Debug.Log("[SkiView] w2m3fix crest decal " + t.parent.name + "/" + t.name + " was " + s.ToString("0.00") + " m -> x" + k.ToString("0.0000", IC)); } continue; }
                 if (!(r is MeshRenderer)) continue;
                 matBuf.Clear(); r.GetSharedMaterials(matBuf); bool ch = false;
                 for (int i = 0; i < matBuf.Count; i++)
                 {
-                    var m = matBuf[i]; if (m == null || !m.name.Contains("M_W2_") || m.name.EndsWith("_w2m3") || m.name.Contains("_coat")) continue;
-                    string key = m.name.Contains("Hull") ? (m.name.Contains("Slalom") ? "Slalom" : m.name.Contains("Jump") ? "Jump" : m.name.Contains("Trick") ? "Trick" : null) : "Hardware";
+                    var m = matBuf[i]; if (m == null) continue;
+                    string mn = MatName(m);
+                    if (!mn.Contains("M_W2_") || mn.EndsWith("_w2m3") || mn.Contains("_coat")) continue;
+                    string key = mn.Contains("Hull") ? (mn.Contains("Slalom") ? "Slalom" : mn.Contains("Jump") ? "Jump" : mn.Contains("Trick") ? "Trick" : null) : "Hardware";
                     if (key == null) continue; matBuf[i] = Make(m, key); ch = true;
                 }
                 if (ch) r.SetSharedMaterials(matBuf);
