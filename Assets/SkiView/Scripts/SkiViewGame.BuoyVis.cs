@@ -115,6 +115,7 @@ namespace SkiView
             }
             foreach (var mr in course.GetComponentsInChildren<MeshRenderer>(true)) if (!mr.name.EndsWith("_vis")) mr.enabled = false;
             RepaintCourseBuoys(orange);
+            PrewarmTrickAndJumpGear();
         }
 
         void RepaintCourseBuoys(Material orange)
