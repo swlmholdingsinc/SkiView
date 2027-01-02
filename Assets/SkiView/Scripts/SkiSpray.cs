@@ -305,9 +305,15 @@ namespace SkiView
 
         static float SunLookK125(float el) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SunLookLoEl125, SunLookHiEl125, el));
 
+        static Light sunLookLightCached;
+        static readonly int ID_Tint = Shader.PropertyToID("_Tint");
+        static readonly int ID_Scatter = Shader.PropertyToID("_Scatter");
+        static readonly int ID_AlphaMul = Shader.PropertyToID("_AlphaMul");
+        static readonly int ID_Sun = Shader.PropertyToID("_Sun");
         static Light SunLookLight125()
         {
-            if (RenderSettings.sun != null && RenderSettings.sun.enabled) return RenderSettings.sun;
+            if (sunLookLightCached != null && sunLookLightCached.enabled) return sunLookLightCached;
+            if (RenderSettings.sun != null && RenderSettings.sun.enabled) { sunLookLightCached = RenderSettings.sun; return sunLookLightCached; }
             Light best = null; float bestLum = -1f;
             foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
             {
@@ -315,6 +321,7 @@ namespace SkiView
                 float lum = l.intensity * (0.2126f * l.color.r + 0.7152f * l.color.g + 0.0722f * l.color.b);
                 if (lum > bestLum) { bestLum = lum; best = l; }
             }
+            sunLookLightCached = best;
             return best;
         }
 
@@ -438,11 +445,11 @@ namespace SkiView
                     Mathf.Clamp(e.tint.g * Ladj.g / lg, 0.35f, 2.2f),
                     Mathf.Clamp(e.tint.b * Ladj.b / lb, 0.35f, 2.2f),
                     e.tint.a);
-                e.mat.SetColor("_Tint", tint);
-                e.mat.SetFloat("_Scatter", e.scatter * scMul);
+                e.mat.SetColor(ID_Tint, tint);
+                e.mat.SetFloat(ID_Scatter, e.scatter * scMul);
                 // mist is the haze source (large puffs, _Scatter 3.5, _AlphaMul 0.35); sheets/drops keep authored alpha
-                e.mat.SetFloat("_AlphaMul", e.alpha * (e.isMist ? mistA : 1f));
-                if (e.mat.HasProperty("_Sun")) e.mat.SetFloat("_Sun", e.sun);
+                e.mat.SetFloat(ID_AlphaMul, e.alpha * (e.isMist ? mistA : 1f));
+                if (e.mat.HasProperty(ID_Sun)) e.mat.SetFloat(ID_Sun, e.sun);
             }
             for (int i = 0; i < sunLookColList.Count; i++)
             {

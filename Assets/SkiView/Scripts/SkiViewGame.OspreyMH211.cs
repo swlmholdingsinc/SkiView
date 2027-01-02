@@ -300,6 +300,12 @@ namespace SkiView
         static int a2cEnvOff6n = -1, skinStateEnvOff6n7 = -1, bodyEnvOff6n = -1;
         static bool Env6nOff(string n) => System.Environment.GetEnvironmentVariable(n) == "0";
         static bool Env6nOn(string n) => System.Environment.GetEnvironmentVariable(n) == "1";
+        static int heroLod6nOff = -1;
+        static bool HeroLod6nOff { get { if (heroLod6nOff < 0) heroLod6nOff = Env6nOff("SKIVIEW_HEROLOD6N") ? 1 : 0; return heroLod6nOff == 1; } }
+        static int eyeCatch6n3Off = -1;
+        static bool EyeCatch6n3Off { get { if (eyeCatch6n3Off < 0) eyeCatch6n3Off = Env6nOff("SKIVIEW_EYECATCH6N3") ? 1 : 0; return eyeCatch6n3Off == 1; } }
+        static float eyeCatchUp6n3 = float.NaN, eyeCatchSide6n3 = float.NaN, eyeCatchAim6n3 = float.NaN, eyeCatchI6n3 = float.NaN;
+        static int eyeCatchS5Catch = -1;
         static bool A2CEnvOff6n { get { if (a2cEnvOff6n < 0) a2cEnvOff6n = Env6nOff("SKIVIEW_A2C6N") ? 1 : 0; return a2cEnvOff6n == 1; } }
         static bool SkinStateEnvOff6n7 { get { if (skinStateEnvOff6n7 < 0) skinStateEnvOff6n7 = Env6nOff("SKIVIEW_SKIN6N7_SKINSTATE") ? 1 : 0; return skinStateEnvOff6n7 == 1; } }
         static bool BodyEnvOff6n { get { if (bodyEnvOff6n < 0) bodyEnvOff6n = Env6nOff("SKIVIEW_OSPREYBODY6N") ? 1 : 0; return bodyEnvOff6n == 1; } }
@@ -316,7 +322,7 @@ namespace SkiView
         }
         void SetA2C6n(bool on)
         {
-            foreach (var m in mHairA2C6n) if (m != null && m.HasProperty("_AlphaToMask")) m.SetFloat("_AlphaToMask", on ? 1f : 0f);
+            foreach (var m in mHairA2C6n) if (m != null && m.HasProperty(ID_AlphaToMask)) m.SetFloat(ID_AlphaToMask, on ? 1f : 0f);
         }
         void LashA2CScreen6n()
         {
@@ -342,7 +348,7 @@ namespace SkiView
         //   whole head SMR instead (A/B only: sclera/lash lift expected).
         public const float CORNEA6N3_SMOOTH = 0.76f;
         const int EYECATCH6N3_BIT = 6;
-        static bool EyeCatch6n3On => !Env6nOff("SKIVIEW_EYECATCH6N3");
+        static bool EyeCatch6n3On => !EyeCatch6n3Off;
         static float Env6n3F(string n, float def, float lo, float hi) { float v; return float.TryParse(System.Environment.GetEnvironmentVariable(n) ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) && v >= lo && v <= hi ? v : def; }
         [System.NonSerialized] Light eyeCatch6n3; [System.NonSerialized] int eyeCatchState6n3 = -1; [System.NonSerialized] bool eyeCatchHooked6n3;
         [System.NonSerialized] readonly List<SkinnedMeshRenderer> corneaTwin6n3 = new List<SkinnedMeshRenderer>();
@@ -452,7 +458,7 @@ namespace SkiView
             var ct = c.transform;
             // 6d2n5 CATCH: side = base -10 + SKIVIEW_SKIN6N5_CATCH_AIM (+5) -> -5. Negative side turns d toward camera-left, i.e. the light comes FROM camera-right;
             //   +aim moves the source toward camera-left, onto the axis the far (skier-left) cornea faces. Set _CATCH_AIM=-5 for the opposite.
-            var d = Quaternion.AngleAxis(Catch6n5Side, ct.up) * Quaternion.AngleAxis(Env6n3F("SKIVIEW_EYECATCH6N3_UP", 20f, -60f, 60f), ct.right) * ct.forward;
+            var d = Quaternion.AngleAxis(Catch6n5Side, ct.up) * Quaternion.AngleAxis(Catch6n5Up, ct.right) * ct.forward;
             eyeCatch6n3.transform.rotation = Quaternion.LookRotation(d, ct.up);   // light travels along d: from just above / beside the camera onto the face
         }
 
@@ -462,8 +468,10 @@ namespace SkiView
         const float HERO6N_DIST = 4.0f; [System.NonSerialized] float heroDist6n = -1f;
         bool HeroCloseChase6n()
         {
-            if (Env6nOff("SKIVIEW_HEROLOD6N")) return true;
-            var c = cam != null ? cam : Camera.main; var h = rig != null && rig.animator != null ? rig.animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (HeroLod6nOff) return true;
+            var c = cam != null ? cam : Camera.main;
+            var h = RigBone(HumanBodyBones.Head);
+            if (h == null && rig != null && rig.animator != null) h = rig.animator.GetBoneTransform(HumanBodyBones.Head);
             if (c == null || h == null) return true;
             heroDist6n = Vector3.Distance(c.transform.position, h.position);
             return heroDist6n <= HERO6N_DIST;
@@ -474,11 +482,13 @@ namespace SkiView
         // ======================= 6d2n5 (Diego, Nov 27 2026; Justin 6d2n4 verdict 9c7593c6). Master SKIVIEW_SKIN6N5=0 -> exact 6d2n4 runtime. Each sub-switch =0 off, logged. =======================
         static bool Skin6n5On => !Env6nOff("SKIVIEW_SKIN6N5");
         static bool S5(string sub) => Skin6n5On && !Env6nOff("SKIVIEW_SKIN6N5_" + sub);
+        static bool S5Catch { get { if (eyeCatchS5Catch < 0) eyeCatchS5Catch = S5("CATCH") ? 1 : 0; return eyeCatchS5Catch == 1; } }
         static int Skin6n5Debug { get { var v = (System.Environment.GetEnvironmentVariable("SKIVIEW_SKIN6N5_DEBUG") ?? "").Trim().ToLowerInvariant(); return !Skin6n5On ? 0 : (v == "sheen" || v == "1") ? 1 : (v == "normal" || v == "2") ? 2 : (v == "nmap" || v == "3") ? 3 : 0; } }
         static string Skin6n5DebugName => Skin6n5Debug == 1 ? "sheen" : Skin6n5Debug == 2 ? "normal" : Skin6n5Debug == 3 ? "nmap" : "off";
-        static float Catch6n5I => S5("CATCH") ? Env6n3F("SKIVIEW_SKIN6N5_CATCH_I", 0.70f, 0f, 4f) : Env6n3F("SKIVIEW_EYECATCH6N3_I", 0.7f, 0f, 4f);
-        static float Catch6n5Aim => S5("CATCH") ? Env6n3F("SKIVIEW_SKIN6N5_CATCH_AIM", 5f, -30f, 30f) : 0f;   // + = light SOURCE moves toward camera-left
-        static float Catch6n5Side => Env6n3F("SKIVIEW_EYECATCH6N3_SIDE", -10f, -60f, 60f) + Catch6n5Aim;
+        static float Catch6n5I { get { if (float.IsNaN(eyeCatchI6n3)) eyeCatchI6n3 = S5Catch ? Env6n3F("SKIVIEW_SKIN6N5_CATCH_I", 0.70f, 0f, 4f) : Env6n3F("SKIVIEW_EYECATCH6N3_I", 0.7f, 0f, 4f); return eyeCatchI6n3; } }
+        static float Catch6n5Aim { get { if (float.IsNaN(eyeCatchAim6n3)) eyeCatchAim6n3 = S5Catch ? Env6n3F("SKIVIEW_SKIN6N5_CATCH_AIM", 5f, -30f, 30f) : 0f; return eyeCatchAim6n3; } }   // + = light SOURCE moves toward camera-left
+        static float Catch6n5Side { get { if (float.IsNaN(eyeCatchSide6n3)) eyeCatchSide6n3 = Env6n3F("SKIVIEW_EYECATCH6N3_SIDE", -10f, -60f, 60f) + Catch6n5Aim; return eyeCatchSide6n3; } }
+        static float Catch6n5Up { get { if (float.IsNaN(eyeCatchUp6n3)) eyeCatchUp6n3 = Env6n3F("SKIVIEW_EYECATCH6N3_UP", 20f, -60f, 60f); return eyeCatchUp6n3; } }
         static string Skin6n5SwitchTxt => $"SKIN6N5={(Skin6n5On ? 1 : 0)} S5_SHEEN={(S5("SHEEN") ? 1 : 0)} S5_DROP={(S5("DROP") ? 1 : 0)} S5_DEBUG={Skin6n5DebugName} S5_BROW={(S5("BROW") ? 1 : 0)} S5_VEST={(S5("VEST") ? 1 : 0)} S5_CATCH={(S5("CATCH") ? 1 : 0)} catchAim={Catch6n5Aim:0.0} catchI={Catch6n5I:0.00}";
         static void Vest6n5Sampling()
         {
@@ -523,16 +533,18 @@ namespace SkiView
         {
             if (body6n7Mats.Count == 0 || SkinStateEnvOff6n7) return;
             var m = body6n7Mats[0]; if (m == null) { body6n7Mats.RemoveAt(0); return; }
-            float sm = m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : -1f, cap = m.GetFloat("_N6S6SmoothMax"), dry = Mathf.Min(sm, cap);
-            float wet = m.HasProperty("_Wetness") ? m.GetFloat("_Wetness") : 0f, age = SkinUnify6d2n.N6WetAge(), fadeS = Mathf.Max(0.1f, m.GetFloat("_N6S6FadeS"));
-            float a01 = m.GetFloat("_N6S6") > 0.5f ? Mathf.Clamp01(age / fadeS) : 0f, fac = Mathf.Lerp(1f, m.GetFloat("_N6S6WetTail"), a01), eff = wet * fac;
-            string phase = wet <= 0.001f ? "dry" : a01 <= 0.001f ? "wet-fresh" : a01 < 0.999f ? "wet-fading" : "wet-tail";
-            string band = dry < 0.35f ? "LOW" : dry > 0.45f ? "HIGH" : "OK";
-            int key = (phase == "dry" ? 0 : phase == "wet-fresh" ? 1 : phase == "wet-fading" ? 2 : 3)
-                    ^ (Mathf.RoundToInt(dry * 100f) << 3) ^ (Mathf.RoundToInt(wet * 100f) << 12)
-                    ^ (Mathf.RoundToInt(fac * 10f) << 21) ^ (Mathf.RoundToInt(m.GetFloat("_N6S6")) << 26);
+            float sm = m.HasProperty(ID_Smoothness) ? m.GetFloat(ID_Smoothness) : -1f, cap = m.GetFloat(ID_N6S6SmoothMax), dry = Mathf.Min(sm, cap);
+            float wet = m.HasProperty(ID_Wetness) ? m.GetFloat(ID_Wetness) : 0f, age = SkinUnify6d2n.N6WetAge(), fadeS = Mathf.Max(0.1f, m.GetFloat(ID_N6S6FadeS));
+            float n6 = m.GetFloat(ID_N6S6);
+            float a01 = n6 > 0.5f ? Mathf.Clamp01(age / fadeS) : 0f, fac = Mathf.Lerp(1f, m.GetFloat(ID_N6S6WetTail), a01), eff = wet * fac;
+            int phaseK = wet <= 0.001f ? 0 : a01 <= 0.001f ? 1 : a01 < 0.999f ? 2 : 3;
+            int key = phaseK ^ (Mathf.RoundToInt(dry * 100f) << 3) ^ (Mathf.RoundToInt(wet * 100f) << 12)
+                    ^ (Mathf.RoundToInt(fac * 10f) << 21) ^ (Mathf.RoundToInt(n6) << 26);
             if (key == skinState6n7) return; bool first = skinState6n7 == int.MinValue; skinState6n7 = key;
-            Debug.Log($"[SkiView] 6d2n7 skinstate {(first ? "startup" : "change")} mat={m.name} N6S6={m.GetFloat("_N6S6"):0} dryArmSmooth<=min(_Smoothness {sm:0.00}, smoothMax {cap:0.00})={dry:0.00} target 0.35-0.45 {band} | wet phase={phase} _Wetness={wet:0.00} wetKey={SkinUnify6d2n.WetKey} age={age:0.0}s fadeS={fadeS:0.0} fade={a01:0.00} factor={fac:0.00} effWet={eff:0.00} coat={Mathf.Lerp(m.GetFloat("_N6S6CoatT0"), m.GetFloat("_N6S6CoatSoft"), a01):0.00} (SKIVIEW_SKIN6N7_SKINSTATE=0 off)");
+            if (!DiagLog) return;
+            string phase = phaseK == 0 ? "dry" : phaseK == 1 ? "wet-fresh" : phaseK == 2 ? "wet-fading" : "wet-tail";
+            string band = dry < 0.35f ? "LOW" : dry > 0.45f ? "HIGH" : "OK";
+            Debug.Log($"[SkiView] 6d2n7 skinstate {(first ? "startup" : "change")} mat={m.name} N6S6={n6:0} dryArmSmooth<=min(_Smoothness {sm:0.00}, smoothMax {cap:0.00})={dry:0.00} target 0.35-0.45 {band} | wet phase={phase} _Wetness={wet:0.00} wetKey={SkinUnify6d2n.WetKey} age={age:0.0}s fadeS={fadeS:0.0} fade={a01:0.00} factor={fac:0.00} effWet={eff:0.00} coat={Mathf.Lerp(m.GetFloat(ID_N6S6CoatT0), m.GetFloat(ID_N6S6CoatSoft), a01):0.00} (SKIVIEW_SKIN6N7_SKINSTATE=0 off)");
         }
 
         // 6d2n7 QUITFIX candidate (Mateo qa60 quitcrash bisect: 0xC0000005 in D3D12Core on quit at the WIDE cam only, since 6d2n3; close cam exits clean; arm switches irrelevant).
@@ -764,11 +776,22 @@ namespace SkiView
         //   overwritten). With SKIVIEW_SKIN6N=1 the body also opts into the same _N6 terms as the head. Off: SKIVIEW_OSPREYBODY6N=0.
         [System.NonSerialized] readonly Dictionary<Material, Texture[]> body6nOrig = new Dictionary<Material, Texture[]>();
         static readonly string[] Body6nProps = { "_BaseMap", "_BumpMap", "_MetallicGlossMap" };
+        static readonly int[] Body6nPropIds = { Shader.PropertyToID("_BaseMap"), Shader.PropertyToID("_BumpMap"), Shader.PropertyToID("_MetallicGlossMap") };
+        static readonly int ID_Smoothness = Shader.PropertyToID("_Smoothness");
+        static readonly int ID_Wetness = Shader.PropertyToID("_Wetness");
+        static readonly int ID_N6S6 = Shader.PropertyToID("_N6S6");
+        static readonly int ID_N6S6SmoothMax = Shader.PropertyToID("_N6S6SmoothMax");
+        static readonly int ID_N6S6FadeS = Shader.PropertyToID("_N6S6FadeS");
+        static readonly int ID_N6S6WetTail = Shader.PropertyToID("_N6S6WetTail");
+        static readonly int ID_N6S6CoatT0 = Shader.PropertyToID("_N6S6CoatT0");
+        static readonly int ID_N6S6CoatSoft = Shader.PropertyToID("_N6S6CoatSoft");
+        static readonly int ID_AlphaToMask = Shader.PropertyToID("_AlphaToMask");
         [System.NonSerialized] Texture2D[] body6nTex; [System.NonSerialized] bool body6nLoaded, body6nLogged;
         [System.NonSerialized] SkinnedMeshRenderer[] body6nSmr; [System.NonSerialized] Material[] body6nMats; [System.NonSerialized] int body6nMatN, body6nSmrN;
         [System.NonSerialized] readonly System.Collections.Generic.List<SkinnedMeshRenderer> body6nScan = new System.Collections.Generic.List<SkinnedMeshRenderer>(16);
         [System.NonSerialized] readonly System.Collections.Generic.List<Material> body6nMatBuf = new System.Collections.Generic.List<Material>(4);
         static readonly string[] Body6nOffProps = { "_N6SSS", "_N6Cavity", "_N6Wet", "_N6Detail", "_N6Droplets", "_N6WetLook", "_N6WetView", "_N6DropNrm", "_N6S6" };
+        static readonly int[] Body6nOffPropIds = { Shader.PropertyToID("_N6SSS"), Shader.PropertyToID("_N6Cavity"), Shader.PropertyToID("_N6Wet"), Shader.PropertyToID("_N6Detail"), Shader.PropertyToID("_N6Droplets"), Shader.PropertyToID("_N6WetLook"), Shader.PropertyToID("_N6WetView"), Shader.PropertyToID("_N6DropNrm"), Shader.PropertyToID("_N6S6") };
         static Shader body6nSkinSh;
         void Body6n(bool show)
         {
@@ -778,8 +801,8 @@ namespace SkiView
                 foreach (var kv in body6nOrig)
                 {
                     var m = kv.Key; if (m == null) continue;
-                    for (int k = 0; k < Body6nProps.Length; k++) if (m.HasProperty(Body6nProps[k])) m.SetTexture(Body6nProps[k], kv.Value[k]);
-                    for (int t = 0; t < Body6nOffProps.Length; t++) if (m.HasProperty(Body6nOffProps[t])) m.SetFloat(Body6nOffProps[t], 0f);
+                    for (int k = 0; k < Body6nPropIds.Length; k++) if (m.HasProperty(Body6nPropIds[k])) m.SetTexture(Body6nPropIds[k], kv.Value[k]);
+                    for (int t = 0; t < Body6nOffPropIds.Length; t++) if (m.HasProperty(Body6nOffPropIds[t])) m.SetFloat(Body6nOffPropIds[t], 0f);
                 }
                 body6nOrig.Clear(); body6nSmr = null; body6nMats = null; body6nMatN = 0; body6nSmrN = 0; return;
             }
@@ -797,9 +820,9 @@ namespace SkiView
             {
                 var m = body6nMats[i];
                 if (m == null) continue;
-                if (!body6nOrig.ContainsKey(m)) { var o = new Texture[Body6nProps.Length]; for (int k = 0; k < o.Length; k++) o[k] = m.HasProperty(Body6nProps[k]) ? m.GetTexture(Body6nProps[k]) : null; body6nOrig[m] = o; }
-                else if (m.GetTexture("_BaseMap") == body6nTex[0]) { n++; continue; }   // already bound (idempotent re-apply)
-                for (int k = 0; k < Body6nProps.Length; k++) if (m.HasProperty(Body6nProps[k])) m.SetTexture(Body6nProps[k], body6nTex[k]);
+                if (!body6nOrig.ContainsKey(m)) { var o = new Texture[Body6nPropIds.Length]; for (int k = 0; k < o.Length; k++) o[k] = m.HasProperty(Body6nPropIds[k]) ? m.GetTexture(Body6nPropIds[k]) : null; body6nOrig[m] = o; }
+                else if (m.GetTexture(Body6nPropIds[0]) == body6nTex[0]) { n++; continue; }   // already bound (idempotent re-apply)
+                for (int k = 0; k < Body6nPropIds.Length; k++) if (m.HasProperty(Body6nPropIds[k])) m.SetTexture(Body6nPropIds[k], body6nTex[k]);
                 Skin6nOptIn(m, false); n++;
             }
             if (!body6nLogged) { body6nLogged = true; Debug.Log($"[SkiView] 6d2n ospreybody6n ON mats={n} (OSPREY-only *_OSPREY6d2n_2k; shared SkinV3 untouched; restored on hide; SKIVIEW_OSPREYBODY6N)"); }
@@ -919,6 +942,7 @@ namespace SkiView
 
         void BudgetLog211()
         {
+            if (!DiagLog) return;
             if (rig == null || rig.animator == null) return;
             if (camMode != budgetCam211) { budgetCam211 = camMode; budgetNext211 = Time.unscaledTime + 1.0f; }
             if (budgetNext211 < 0f || Time.unscaledTime < budgetNext211) return;

@@ -48,8 +48,8 @@ namespace SkiView
         }
         public Transform boat, skier, skierBody, ski, handle;
         [System.NonSerialized] Renderer[] handleRenderers; [System.NonSerialized] Transform handleRendererOwner;
-        readonly System.Collections.Generic.List<Renderer> skiRendBuf = new System.Collections.Generic.List<Renderer>(64);
-        readonly System.Collections.Generic.List<Transform> skiXformBuf = new System.Collections.Generic.List<Transform>(64);
+        readonly System.Collections.Generic.List<Renderer> skiRendBuf = new System.Collections.Generic.List<Renderer>(256);
+        readonly System.Collections.Generic.List<Transform> skiXformBuf = new System.Collections.Generic.List<Transform>(256);
         readonly System.Collections.Generic.List<SkinnedMeshRenderer> skierSkinBuf = new System.Collections.Generic.List<SkinnedMeshRenderer>(32);
         Renderer[] skiRends; string[] skiRendNames; Transform skiRendOwner;
         Transform[] skiXforms; string[] skiXformNames; Transform skiXformOwner;
@@ -1531,6 +1531,12 @@ namespace SkiView
         void EnsureSkiRendCacheFor(Transform skiT)
         {
             if (skiT == null) { skiRends = System.Array.Empty<Renderer>(); skiRendNames = System.Array.Empty<string>(); skiRendOwner = null; return; }
+            if (skiRendOwner == skiT && skiRends != null)
+            {
+                bool live = true;
+                for (int i = 0; i < skiRends.Length; i++) if (skiRends[i] == null) { live = false; break; }
+                if (live) return;
+            }
             skiRendBuf.Clear();
             skiT.GetComponentsInChildren(true, skiRendBuf);
             bool same = skiRendOwner == skiT && skiRends != null && skiRends.Length == skiRendBuf.Count;
@@ -1545,6 +1551,12 @@ namespace SkiView
         void EnsureSkiXformCache()
         {
             if (ski == null) { skiXforms = System.Array.Empty<Transform>(); skiXformNames = System.Array.Empty<string>(); skiXformOwner = null; return; }
+            if (skiXformOwner == ski && skiXforms != null)
+            {
+                bool live = true;
+                for (int i = 0; i < skiXforms.Length; i++) if (skiXforms[i] == null) { live = false; break; }
+                if (live) return;
+            }
             skiXformBuf.Clear();
             ski.GetComponentsInChildren(true, skiXformBuf);
             bool same = skiXformOwner == ski && skiXforms != null && skiXforms.Length == skiXformBuf.Count;
