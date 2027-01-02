@@ -25,6 +25,7 @@ namespace SkiView
         public Vector3[] rampWaterline;
         float rampFoamAcc;
         bool rampBaseSet; Vector3 rampBasePos; Quaternion rampBaseRot;
+        bool rampFxClamped; Transform rampFxClampRoot;
         public float RampRatio => rampHeight / Mathf.Max(0.1f, rampLenOut);
 
         // jump-control-20261110 v2: two visual/physics mismatches on the jump ramp.
@@ -110,9 +111,52 @@ namespace SkiView
             jumpRamp.localScale = new Vector3(rampRootScaleBase.x, s, rampRootScaleBase.z);   // the JumpRamp root is baked at y scale 1
         }
 
+        void CapRampSprayFx()
+        {
+            if (jumpRamp == null) return;
+            if (rampFxClamped && rampFxClampRoot == jumpRamp) return;
+            rampFxClamped = true;
+            rampFxClampRoot = jumpRamp;
+            SkiSpray.NotifySprayFxChanged();
+            void Cap(ParticleSystem ps, int maxP)
+            {
+                if (ps == null) return;
+                var m = ps.main;
+                if (m.maxParticles > maxP) m.maxParticles = maxP;
+                var ss = m.startSize;
+                if (ss.mode == ParticleSystemCurveMode.TwoConstants)
+                {
+                    ss.constantMin = Mathf.Min(ss.constantMin, SkiSpray.SpraySizeCap);
+                    ss.constantMax = Mathf.Min(ss.constantMax, SkiSpray.SpraySizeCap);
+                    m.startSize = ss;
+                }
+                else if (ss.mode == ParticleSystemCurveMode.Constant && ss.constant > SkiSpray.SpraySizeCap)
+                {
+                    ss.constant = SkiSpray.SpraySizeCap;
+                    m.startSize = ss;
+                }
+                var r = ps.GetComponent<ParticleSystemRenderer>();
+                if (r != null && r.maxParticleSize > SkiSpray.SpraySizeCap) r.maxParticleSize = SkiSpray.SpraySizeCap;
+            }
+            if (rampFx != null) for (int i = 0; i < rampFx.Length; i++) Cap(rampFx[i], 180);
+            Cap(rampFoam, 120);
+            // Bench-spawned ramps may not wire rampFx/rampFoam; cap every particle child once.
+            var kids = jumpRamp.GetComponentsInChildren<ParticleSystem>(true);
+            for (int i = 0; i < kids.Length; i++)
+            {
+                var ps = kids[i];
+                if (ps == null) continue;
+                string nm = ps.name;
+                int maxP = nm.IndexOf("WaterlineFoam", System.StringComparison.OrdinalIgnoreCase) >= 0 ? 120
+                    : nm.IndexOf("WaterFilm", System.StringComparison.OrdinalIgnoreCase) >= 0 ? 180 : 80;
+                Cap(ps, maxP);
+            }
+        }
+
         void RampWaterFx(float bdt)
         {
             if (jumpRamp == null) return;
+            CapRampSprayFx();
             // pass 14: the ramp rides on its floats - a slow, small heave and pitch from the lake (anchored, so only cm)
             if (!rampBaseSet) { rampBasePos = jumpRamp.position; rampBaseRot = jumpRamp.rotation; rampBaseSet = true; }
             float heave = 0.010f * Mathf.Sin(simTime * 1.9f) + 0.005f * Mathf.Sin(simTime * 3.1f + 1.2f);
@@ -151,6 +195,9 @@ namespace SkiView
                     if (rampFoam != null) rampFoam.Simulate(h, false, false, false);
                 }
             }
+            // WaterFx / RampWaterFx run after SkiSpray.Drive and before PerfLog.Tick. Clamp here so ramp Emit
+            // cannot push spray or system counts back over the caps before the logger samples.
+            SkiSpray.ClampSprayFxNow();
         }
     }
 }
