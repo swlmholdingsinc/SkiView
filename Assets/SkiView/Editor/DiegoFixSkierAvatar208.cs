@@ -29,17 +29,14 @@ public static class DiegoFixSkierAvatar208
             "Assets/SkiView/Skier/MHSkier/SkiView_Body_MHSkier.fbx",
             "Assets/SkiView/Skier/MHSkier/SkiView_Head_Cole_MH.fbx"
         })
-        {
             foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(path))
                 if (obj is Avatar av && av.isValid && av.isHuman) return av;
-        }
         return null;
     }
 
     public static void Run()
     {
         var av = LoadMHAvatar();
-        Debug.Log($"[DiegoFixAvatar] Loaded MH Avatar={(av ? av.name : "NULL")} valid={(av && av.isValid)} human={(av && av.isHuman)}");
         var bodyFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/SkiView/Skier/MHSkier/SkiView_Body_MHSkier.fbx");
         var headFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/SkiView/Skier/MHSkier/SkiView_Head_Cole_MH.fbx");
         var hairFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/SkiView/Skier/MHSkier/SkiView_Hair_Cole_MH.fbx");
@@ -48,39 +45,64 @@ public static class DiegoFixSkierAvatar208
         var mHead = AssetDatabase.LoadAssetAtPath<Material>("Assets/SkiView/Skier/MHSkier/Materials/M_Cole_Head.mat");
         var mEyes = AssetDatabase.LoadAssetAtPath<Material>("Assets/SkiView/Skier/MHSkier/Materials/M_Cole_Eyes.mat");
         var mHair = AssetDatabase.LoadAssetAtPath<Material>("Assets/SkiView/Skier/MHSkier/Materials/M_Cole_Hair_WetCards.mat");
+        Debug.Log($"[DiegoFixAvatar] MH Avatar={(av ? av.name : "NULL")}");
 
+        int fixedCount = 0;
         foreach (var sp in All13)
         {
             var scene = EditorSceneManager.OpenScene(sp, OpenSceneMode.Single);
             bool dirty = false;
-            var skierGo = GameObject.Find("Skier");
-            Animator anim = null;
+
+            var rig = UnityEngine.Object.FindFirstObjectByType<SkiView.SkierRig>(FindObjectsInactive.Include);
             GameObject rider = null;
-            if (skierGo != null)
+            Animator anim = null;
+            Transform parent = null;
+            Vector3 lpos = Vector3.zero, lscl = Vector3.one;
+            Quaternion lrot = Quaternion.identity;
+            RuntimeAnimatorController ctrl = null;
+
+            if (rig != null && rig.animator != null)
             {
-                // Find any child with Animator or named Rider* / *Skier*
-                for (int i = skierGo.transform.childCount - 1; i >= 0; i--)
+                anim = rig.animator;
+                rider = anim.gameObject;
+                parent = rider.transform.parent;
+                lpos = rider.transform.localPosition;
+                lrot = rider.transform.localRotation;
+                lscl = rider.transform.localScale;
+                ctrl = anim.runtimeAnimatorController;
+            }
+            else
+            {
+                foreach (var a in UnityEngine.Object.FindObjectsByType<Animator>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 {
-                    var ch = skierGo.transform.GetChild(i);
-                    if (ch.name == "Rider_MHSkier") { rider = ch.gameObject; anim = ch.GetComponent<Animator>(); }
-                    else if (ch.name.StartsWith("Rider_") || ch.name.Contains("SV_Skier") || ch.name.Contains("SkierV5"))
+                    if (a.name.Contains("Rider") || a.name.Contains("Skier"))
                     {
-                        UnityEngine.Object.DestroyImmediate(ch.gameObject);
-                        dirty = true;
+                        anim = a; rider = a.gameObject; parent = rider.transform.parent;
+                        lpos = rider.transform.localPosition; lrot = rider.transform.localRotation; lscl = rider.transform.localScale;
+                        ctrl = a.runtimeAnimatorController;
+                        break;
                     }
                 }
             }
-            if (rider == null && skierGo != null)
+
+            string reason = "OK";
+            if (rider == null)
             {
+                reason = "NO_RIDER_FOUND";
+            }
+            else if (rider.name != "Rider_MHSkier")
+            {
+                reason = $"SWAPPED({rider.name}->Rider_MHSkier)";
                 var inst = (GameObject)PrefabUtility.InstantiatePrefab(bodyFbx);
                 PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
                 inst.name = "Rider_MHSkier";
-                inst.transform.SetParent(skierGo.transform, false);
-                inst.transform.localPosition = Vector3.zero;
-                inst.transform.localRotation = Quaternion.identity;
-                inst.transform.localScale = Vector3.one;
-                rider = inst;
-                anim = inst.GetComponent<Animator>() ?? inst.AddComponent<Animator>();
+                inst.transform.SetParent(parent, false);
+                inst.transform.localPosition = lpos;
+                inst.transform.localRotation = lrot;
+                inst.transform.localScale = lscl;
+                var newAnim = inst.GetComponent<Animator>() ?? inst.AddComponent<Animator>();
+                newAnim.avatar = av;
+                if (ctrl != null) newAnim.runtimeAnimatorController = ctrl;
                 var boneMap = new Dictionary<string, Transform>(StringComparer.OrdinalIgnoreCase);
                 foreach (var t in inst.GetComponentsInChildren<Transform>(true))
                     if (!boneMap.ContainsKey(t.name)) boneMap[t.name] = t;
@@ -113,21 +135,23 @@ public static class DiegoFixSkierAvatar208
                 var lg = inst.GetComponent<LODGroup>() ?? inst.AddComponent<LODGroup>();
                 lg.SetLODs(new[] { new LOD(0.35f, lod0.ToArray()), new LOD(0.12f, lod1.Count > 0 ? lod1.ToArray() : lod0.ToArray()), new LOD(0.01f, lod2.Count > 0 ? lod2.ToArray() : lod0.ToArray()) });
                 lg.RecalculateBounds();
-                dirty = true;
+                if (rig != null) rig.animator = newAnim;
+                UnityEngine.Object.DestroyImmediate(rider);
+                dirty = true; fixedCount++;
             }
-            if (rider != null)
+            else if (anim.avatar == null || !anim.avatar.isValid || !anim.avatar.isHuman)
             {
-                if (anim == null) { anim = rider.AddComponent<Animator>(); dirty = true; }
-                if (anim.avatar == null || !anim.avatar.isHuman) { anim.avatar = av; dirty = true; }
-                // Also ensure SkierRig component on Skier points to this animator if needed
-                Debug.Log($"[DiegoFixAvatar] {Path.GetFileName(sp)}: rider={rider.name} avatar={(anim.avatar ? anim.avatar.name : "NULL")} dirty={dirty}");
+                reason = $"AVATAR_SET({(anim.avatar ? anim.avatar.name : "NULL")}->{av.name})";
+                anim.avatar = av;
+                dirty = true; fixedCount++;
             }
-            else
-            {
-                Debug.LogError($"[DiegoFixAvatar] {Path.GetFileName(sp)}: Skier GO not found!");
-            }
+
+            Debug.Log($"[DiegoFixAvatar] {Path.GetFileName(sp),-35} {reason}");
             if (dirty) { EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); }
         }
+        Debug.Log($"[DiegoFixAvatar] COMPLETE fixed={fixedCount}");
+        // Also ensure boat mats on tallpine/gulfwind/marrowind
+        DiegoSceneTools208.ReapplyMHSkierAndFixBoatAll13();
         EditorApplication.Exit(0);
     }
 }

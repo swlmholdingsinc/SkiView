@@ -116,7 +116,22 @@ namespace SkiView
         public const bool LeftFootForward = true;   // #125 GRIP RULING: lead foot = LEFT (Solve: fb = frontBoot -> aF = AnkleTarget(fb) -> TwoBone(lUL, lLL, lF, aF, ..); not configurable)
         public float ReleaseR { get; private set; }
 
-        Transform B(HumanBodyBones b) => animator.GetBoneTransform(b);
+        Transform B(HumanBodyBones b)
+        {
+            if (animator == null) return null;
+            if (animator.avatar != null && animator.avatar.isValid && animator.avatar.isHuman)
+                return animator.GetBoneTransform(b);
+            return FindBoneFallback(animator.transform, b);
+        }
+        static Transform FindBoneFallback(Transform root, HumanBodyBones b)
+        {
+            if (root == null) return null;
+            string n = b.ToString();
+            string mx = "mixamorig:" + n;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == mx || t.name == n || t.name.EndsWith(":" + n)) return t;
+            return null;
+        }
         bool bootsFixed125;
         public float pivotLegFrac = 0.97f, pivotHip = 155f, twistLimitDeg = 180f;   /* pre25p: limit 40 left the lump and pulled the left hand 8 cm off the handle; measure only */ public float PivotW { get; private set; } public float TwistL { get; private set; } public float TwistR { get; private set; } Quaternion clipLUA, clipRUA, clipLLA, clipRLA;
         float ceilL125, ceilR125;   // P1a ceiling guard state
