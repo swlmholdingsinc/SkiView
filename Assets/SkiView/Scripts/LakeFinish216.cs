@@ -291,27 +291,26 @@ namespace SkiView
             foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
                 if (r == null) continue;
-                var mats = r.materials;
+                var mats = r.sharedMaterials;
                 bool changed = false;
                 for (int i = 0; i < mats.Length; i++)
                 {
-                    var m = mats[i];
-                    if (m == null) continue;
-                    string n = m.name;
+                    var baseMat = SrpVariantMaterialCache.ResolveBase(mats[i]);
+                    if (baseMat == null) continue;
+                    string n = baseMat.name;
                     bool rock = n.IndexOf("ShoreRock", System.StringComparison.OrdinalIgnoreCase) >= 0
                         || n.IndexOf("seawall", System.StringComparison.OrdinalIgnoreCase) >= 0;
                     bool mud = n.IndexOf("ShoreMud", System.StringComparison.OrdinalIgnoreCase) >= 0;
                     if (!rock && !mud) continue;
-                    if (m.HasProperty("_BaseColor"))
+                    Color lawn = rock ? new Color(0.30f, 0.40f, 0.20f) : new Color(0.34f, 0.40f, 0.22f);
+                    var vm = SrpVariantMaterialCache.GetOrCreate(baseMat, rock ? "lf216_bank_rock" : "lf216_bank_mud", m =>
                     {
-                        Color c = m.GetColor("_BaseColor");
-                        Color lawn = rock ? new Color(0.30f, 0.40f, 0.20f) : new Color(0.34f, 0.40f, 0.22f);
-                        m.SetColor("_BaseColor", Color.Lerp(c, lawn, 0.72f));
-                    }
-                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.06f);
-                    changed = true;
+                        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.Lerp(m.GetColor("_BaseColor"), lawn, 0.72f));
+                        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.06f);
+                    });
+                    if (!ReferenceEquals(mats[i], vm)) { mats[i] = vm; changed = true; }
                 }
-                if (changed) r.materials = mats;
+                if (changed) r.sharedMaterials = mats;
             }
         }
 
@@ -381,14 +380,19 @@ namespace SkiView
             }
             if (rend != null)
             {
-                var mats = rend.materials;
+                var mats = rend.sharedMaterials;
+                bool changed = false;
                 for (int i = 0; i < mats.Length; i++)
                 {
-                    if (mats[i] == null || !mats[i].HasProperty("_BaseColor")) continue;
-                    Color c = mats[i].GetColor("_BaseColor");
-                    mats[i].SetColor("_BaseColor", Color.Lerp(c, new Color(0.28f, 0.38f, 0.18f), 0.55f));
+                    var baseMat = SrpVariantMaterialCache.ResolveBase(mats[i]);
+                    if (baseMat == null || !baseMat.HasProperty("_BaseColor")) continue;
+                    var vm = SrpVariantMaterialCache.GetOrCreate(baseMat, "lf216_shore_lip", m =>
+                    {
+                        m.SetColor("_BaseColor", Color.Lerp(m.GetColor("_BaseColor"), new Color(0.28f, 0.38f, 0.18f), 0.55f));
+                    });
+                    if (!ReferenceEquals(mats[i], vm)) { mats[i] = vm; changed = true; }
                 }
-                rend.materials = mats;
+                if (changed) rend.sharedMaterials = mats;
             }
             var mc = go.GetComponent<MeshCollider>();
             if (mc != null) mc.sharedMesh = mesh;
@@ -531,20 +535,23 @@ namespace SkiView
             if (finish == null) return;
             var rend = finish.GetComponent<Renderer>();
             if (rend == null) return;
-            var mats = rend.materials;
+            var mats = rend.sharedMaterials;
             bool changed = false;
             for (int i = 0; i < mats.Length; i++)
             {
-                var m = mats[i];
-                if (m == null) continue;
-                string n = m.name;
+                var baseMat = SrpVariantMaterialCache.ResolveBase(mats[i]);
+                if (baseMat == null) continue;
+                string n = baseMat.name;
                 if (n.IndexOf("ShoreRock", System.StringComparison.OrdinalIgnoreCase) < 0
                     && n.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.27f, 0.36f, 0.16f, 1f));
-                if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(0.27f, 0.36f, 0.16f, 1f));
-                changed = true;
+                var vm = SrpVariantMaterialCache.GetOrCreate(baseMat, "lf216_shorerock_bank", m =>
+                {
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.27f, 0.36f, 0.16f, 1f));
+                    if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(0.27f, 0.36f, 0.16f, 1f));
+                });
+                if (!ReferenceEquals(mats[i], vm)) { mats[i] = vm; changed = true; }
             }
-            if (changed) rend.materials = mats;
+            if (changed) rend.sharedMaterials = mats;
         }
 
         /// <summary>A shoreline strip that is still a vertical rock face reads as a retaining wall. Hide those faces so the lawn meets the water.</summary>
