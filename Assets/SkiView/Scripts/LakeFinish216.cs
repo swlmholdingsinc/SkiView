@@ -701,8 +701,14 @@ namespace SkiView
                     Color tint = Color.HSVToRGB(hue, 0.28f + 0.08f * (k % 3), 0.86f + 0.04f * (k % 4));
                     if (k > 0)
                     {
-                        root.localScale = Vector3.Scale(root.localScale, new Vector3(1f + 0.06f * (k % 3), 1f + 0.04f * ((k + 1) % 3), 1f + 0.05f * ((k + 2) % 3)));
-                        root.localRotation *= Quaternion.Euler(0f, (k % 2 == 0 ? 1f : -1f) * (5f + 3f * (k % 4)), 0f);
+                        bool anyStaticBatch = false;
+                        foreach (var sr in root.GetComponentsInChildren<Renderer>(true))
+                            if (sr != null && sr.isPartOfStaticBatch) { anyStaticBatch = true; break; }
+                        if (!anyStaticBatch)
+                        {
+                            root.localScale = Vector3.Scale(root.localScale, new Vector3(1f + 0.06f * (k % 3), 1f + 0.04f * ((k + 1) % 3), 1f + 0.05f * ((k + 2) % 3)));
+                            root.localRotation *= Quaternion.Euler(0f, (k % 2 == 0 ? 1f : -1f) * (5f + 3f * (k % 4)), 0f);
+                        }
                     }
                     int bucket = k % 6;
                     float bhue = ((bucket * 37 + 11) % 100) / 100f;
