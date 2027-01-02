@@ -21,9 +21,7 @@ public static class SkiViewBuild
         int idx = txt.LastIndexOf("</dict>", StringComparison.Ordinal);
         if (idx >= 0)
         {
-            txt = txt.Insert(idx, "  <key>UIFileSharingEnabled</key>
-  <true/>
-");
+            txt = txt.Insert(idx, "  <key>UIFileSharingEnabled</key>" + Environment.NewLine + "  <true/>" + Environment.NewLine);
             File.WriteAllText(plistPath, txt);
             Debug.Log("[SkiView] iOS Info.plist: set UIFileSharingEnabled=true");
         }
