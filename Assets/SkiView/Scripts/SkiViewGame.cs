@@ -1102,7 +1102,9 @@ namespace SkiView
                     Vector3 su = sprayUpSet206 ? sprayUp206 : skier.up; sprayUpSet206 = false;   // POSE-206: spray/wall keep the uncompressed roll
                     Vector3 leanH = su - Vector3.Dot(su, Vector3.up) * Vector3.up;
                     Vector3 away = leanH.sqrMagnitude > 1e-4f ? -leanH.normalized : -skier.right;
-                    float edge = Mathf.Clamp01(Vector3.Angle(su, Vector3.up) / 55f); SprayEdge = edge;
+                    float edge = Mathf.Clamp01(Vector3.Angle(su, Vector3.up) / 55f);
+                    if (rig != null) edge = Mathf.Max(edge, Mathf.Clamp01(Mathf.Abs(rig.SkiEdgeRollDeg) / 55f));
+                    SprayEdge = edge;
                     spray.turnBoost = rig != null ? 1f + 1.6f * rig.TurnW : 1f;
                     spray.passLook125 = mode == Mode.Pass && !jumpMode && !trickMode;   // COLIN-TW1: sheet apex cap for the slalom pass only
                     spray.Drive(skierVel.magnitude, edge, Mathf.Clamp01(Mathf.Abs(sim.omega) / 1.6f), away, face, sdt, mode != Mode.Fallen && !WaterPose && WaterDepth < 0.4f && (!trickMode || !TrickAirborne));
