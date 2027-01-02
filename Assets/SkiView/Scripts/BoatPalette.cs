@@ -25,8 +25,8 @@ namespace SkiView
                     var baseMat = SrpVariantMaterialCache.ResolveBase(mats[i]);
                     if (baseMat == null) continue;
                     string n = baseMat.name;
-                    Color? c = n.StartsWith("M_Gelcoat_Deck") ? deck : (n.StartsWith("M_Gelcoat_Band") || n.StartsWith("M_Driver_SWLM")) ? band
-                             : n.StartsWith("M_Gelcoat_Accent") ? accent : n.StartsWith("M_Livery") ? livery : (Color?)null;
+                    if (n.IndexOf("CockpitHW", System.StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Atlas", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    Color? c = n.StartsWith("M_Gelcoat_Deck") ? deck : (Color?)null;
                     if (c == null) continue;
                     bool isAccent = n.StartsWith("M_Gelcoat_Accent");
                     Color col = c.Value;
