@@ -472,6 +472,8 @@ public static partial class SkiViewCapture
     public static void JumpShots()
     {
         Directory.CreateDirectory(OutDir);
+        // LakeShotsAll leaves the last venue open. Jump stills belong on the home ramp, not Caldera Cove's canyon wall.
+        EditorSceneManager.OpenScene(SkiViewBuilder.SCENE);
         var game = UnityEngine.Object.FindFirstObjectByType<SkiViewGame>(); var cam = Camera.main;
         if (game == null || game.jumpRamp == null) { Debug.LogWarning("[SkiView] no ramp"); return; }
         bool ap0 = game.autopilot; game.autopilot = false;

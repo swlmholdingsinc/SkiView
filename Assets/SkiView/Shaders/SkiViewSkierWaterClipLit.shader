@@ -29,10 +29,13 @@ Shader "SkiView/SkierWaterClipLit"
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
-            float4 _BaseMap_ST, _BaseColor;
-            float _BumpScale, _Smoothness;
+            // Cover and clip are globals. Loose uniforms were treated as material defaults of 0, so the sit drew on top of the lake.
             float4 _SVSkierCover;
             float _SVWaterClipY;
+            CBUFFER_START(UnityPerMaterial)
+            float4 _BaseMap_ST, _BaseColor;
+            float _BumpScale, _Smoothness;
+            CBUFFER_END
 
             struct A { float4 posOS:POSITION; float3 nOS:NORMAL; float4 tOS:TANGENT; float2 uv:TEXCOORD0; };
             struct V { float4 cs:SV_POSITION; float3 ws:TEXCOORD0; float3 n:TEXCOORD1; float4 t:TEXCOORD2; float2 uv:TEXCOORD3; float fog:TEXCOORD4; };

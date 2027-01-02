@@ -74,7 +74,7 @@ namespace SkiView
             float sy = td.size.y;
             if (sy < 0.01f) return;
             float cell = Mathf.Max(0.5f, td.size.x / Mathf.Max(1, res - 1));
-            int reach = Mathf.Clamp(Mathf.RoundToInt(16f / cell), 2, 18);
+            int reach = Mathf.Clamp(Mathf.RoundToInt(22f / cell), 3, 28);
             var dist = new int[res, res];
             for (int z = 0; z < res; z++)
             for (int x = 0; x < res; x++)
@@ -106,8 +106,9 @@ namespace SkiView
                 float wy = y0 + h[z, x] * sy;
                 int best = dist[z, x];
                 if (wy < 0.04f || wy > 4.8f || best <= 0 || best > reach) continue;
-                float t = 1f - (best - 1) / (float)reach;
-                float want = Mathf.Lerp(wy, 0.06f, 0.55f + 0.40f * t);
+                // Ramp from the waterline up to the lawn. The rider cameras still saw a dark lip after a partial drop.
+                float along = (best - 1) / (float)reach;
+                float want = Mathf.Lerp(0.03f, wy, along);
                 if (want >= wy - 0.01f) continue;
                 h[z, x] = Mathf.Clamp01((want - y0) / sy);
                 sloped++;
@@ -276,10 +277,18 @@ namespace SkiView
         {
             var go = GameObject.Find("ShorelineEdging");
             if (go == null) return;
+            if (GameObject.Find("ShorelineEdgingFinish") != null) { HideBatchedShore(go); return; }
             var mf = go.GetComponent<MeshFilter>();
-            if (mf == null || mf.sharedMesh == null) return;
-            var mesh = Object.Instantiate(mf.sharedMesh);
-            mesh.name = mf.sharedMesh.name + " (finish216)";
+            Mesh source = mf != null ? mf.sharedMesh : null;
+            if (source == null || source.vertexCount == 0)
+            {
+                // A static batch can strip the source mesh. Rebuild the slope from the batched draw if it is still the wall.
+                var batched = go.GetComponent<MeshRenderer>();
+                if (batched != null) source = batched.GetComponent<MeshFilter>() != null ? batched.GetComponent<MeshFilter>().sharedMesh : null;
+            }
+            if (source == null || source.vertexCount == 0) { HideBatchedShore(go); return; }
+            var mesh = Object.Instantiate(source);
+            mesh.name = source.name + " (finish216)";
             mesh.hideFlags = HideFlags.HideAndDontSave;
             var verts = mesh.vertices;
             var tf = go.transform;
@@ -293,18 +302,20 @@ namespace SkiView
                 // Work in world metres. Dropping height alone leaves a vertical face. Pull the high lip inland so the bank slopes.
                 Vector3 w = tf.TransformPoint(verts[i]);
                 if (w.y < -0.55f || w.y > 5.2f) continue;
-                if (w.y > 0.08f)
+                Vector3 inland = w - lakeCenter;
+                inland.y = 0f;
+                if (w.y > 0.02f && inland.sqrMagnitude > 1f)
                 {
-                    Vector3 inland = w - lakeCenter;
-                    inland.y = 0f;
-                    if (inland.sqrMagnitude > 1f)
-                        w += inland.normalized * Mathf.Min(2.2f, (w.y - 0.08f) * 1.35f);
+                    // Pull the raised lip inland and drop it to the waterline. A partial drop left a dark wall in the rider cameras.
+                    float rise = Mathf.Max(0f, w.y - 0.02f);
+                    w += inland.normalized * Mathf.Min(3.2f, 0.55f + rise * 1.8f);
+                    w.y = Mathf.Lerp(w.y, 0.04f, 0.94f);
                 }
-                w.y = w.y > 0.02f ? Mathf.Lerp(w.y, 0.05f, 0.97f) : Mathf.Lerp(w.y, -0.04f, 0.45f);
+                else if (w.y <= 0.02f) w.y = Mathf.Lerp(w.y, -0.06f, 0.35f);
                 verts[i] = tf.InverseTransformPoint(w);
                 n++;
             }
-            if (n == 0) return;
+            if (n == 0) { HideBatchedShore(go); return; }
             mesh.vertices = verts;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
@@ -322,7 +333,7 @@ namespace SkiView
                 copy.sharedMaterials = rend.sharedMaterials;
                 copy.shadowCastingMode = rend.shadowCastingMode;
                 copy.receiveShadows = rend.receiveShadows;
-                rend.enabled = false;
+                HideBatchedShore(go);
                 rend = copy;
             }
             if (rend != null)
@@ -338,7 +349,39 @@ namespace SkiView
             }
             var mc = go.GetComponent<MeshCollider>();
             if (mc != null) mc.sharedMesh = mesh;
+            var finish = GameObject.Find("ShorelineEdgingFinish");
+            if (finish != null)
+            {
+                var fr = finish.GetComponent<Renderer>();
+                if (fr != null && fr.bounds.size.y > 0.55f)
+                {
+                    fr.enabled = false;
+                    Debug.Log($"[SkiView] lake finish shore: hid finish strip still {fr.bounds.size.y:0.00} m tall");
+                }
+            }
             Debug.Log($"[SkiView] lake finish shore: eased {n} lip vertices");
+        }
+
+        /// <summary>Static batching can keep drawing the baked shore wall after its renderer is disabled.</summary>
+        static void HideBatchedShore(GameObject go)
+        {
+            if (go == null) return;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                if (r != null) r.enabled = false;
+            var mf = go.GetComponent<MeshFilter>();
+            if (mf != null) mf.sharedMesh = null;
+            go.SetActive(false);
+            foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (r == null || !r.enabled) continue;
+                if (r.gameObject.name == "ShorelineEdgingFinish") continue;
+                var filter = r.GetComponent<MeshFilter>();
+                string meshName = filter != null && filter.sharedMesh != null ? filter.sharedMesh.name : "";
+                bool shore = r.name.IndexOf("ShorelineEdging", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || meshName.IndexOf("shoreline", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!shore) continue;
+                r.enabled = false;
+            }
         }
 
         static void HideRetainingWalls()

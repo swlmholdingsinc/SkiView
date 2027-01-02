@@ -654,9 +654,9 @@ namespace SkiView
                     impactPos = flat + fallFace * 0.9f;
                     splash[0] = new Vector4(impactPos.x, impactPos.z, simTime, 1f); splash[2] = Vector4.zero;
                     // the crash: a sheet thrown up and forward, and droplets everywhere
-                    EmitBurst(crashSheet, impactPos, 260, fallFace * 2.2f, 2.4f, 2.0f, 4.5f, 1f, fxRnd);
-                    EmitBurst(crashDrops, impactPos, 420, fallFace * 2.8f, 4.0f, 2.5f, 6.5f, 1f, fxRnd);
-                    EmitBurst(crashMist, impactPos + Vector3.up * 0.4f, 45, fallFace * 1.4f, 2.6f, 0.6f, 2.2f, 1f, fxRnd);
+                    EmitBurst(crashSheet, impactPos, 80, fallFace * 1.3f, 1.3f, 1.1f, 2.2f, 1f, fxRnd);
+                    EmitBurst(crashDrops, impactPos, 120, fallFace * 1.6f, 2.0f, 1.2f, 2.8f, 1f, fxRnd);
+                    EmitBurst(crashMist, impactPos + Vector3.up * 0.4f, 24, fallFace * 0.9f, 1.5f, 0.45f, 1.5f, 1f, fxRnd);
                 }
                 // Typed ski pop (F3 early / F1 after vault / F4 at body impact / Generic at fallImpactT)
                 if (skiFloatDir.sqrMagnitude < 1e-6f && actionT >= fallSkiDetachT)
@@ -1066,6 +1066,7 @@ namespace SkiView
                 if (mode == Mode.Fallen && actionT < 1.90f && skier != null && rig.HeadY < 0.16f)
                     skier.position += Vector3.up * (0.16f - rig.HeadY);
                 if (WaterPose && WaterDepth > 0.45f) SettleDeepSit();
+                if (WaterPose) KeepSkiOnWaterDuringStart();
                 RefreshSkierSkin();
                 if (mode == Mode.Pass && skier != null && rig != null && rig.animator != null)
                 {
@@ -1239,6 +1240,8 @@ namespace SkiView
             if (fwd.sqrMagnitude < 0.2f) fwd = Flat(skier.forward);
             if (fwd.sqrMagnitude < 0.2f) fwd = Flat(boatFwd);
             float tip = settleTurn ? 6f : Mathf.Lerp(10f, 32f, Mathf.Clamp01(dd));
+            // A 32 deg tip on a chest-deep sit lifts the front binding, and the boot, out of the lake.
+            if (WaterPose && dd > 0.45f) tip = Mathf.Lerp(tip, 8f, Mathf.InverseLerp(0.45f, 0.90f, dd));
 
             Transform lf = null, rf = null;
             if (rig != null && rig.animator != null)
@@ -1247,13 +1250,15 @@ namespace SkiView
                 rf = rig.animator.GetBoneTransform(HumanBodyBones.RightFoot);
             }
 
+            // Feet are planted on the ski. If the ski was left behind, those feet sit on the stranded ski
+            // and reading the boots would pin the ski there. The sit stays under the skier root.
             Vector3 boots = skier.position;
-            if (lf != null && rf != null) boots = (lf.position + rf.position) * 0.5f;
             Vector3 p = ski.position;
             p.x = boots.x;
             p.z = boots.z;
             ski.SetPositionAndRotation(p, Quaternion.LookRotation(fwd) * Quaternion.Euler(-tip, 0f, 0f));
             SeatSkiOnWater(ski);
+            SinkChestDeepBindings();
             // Stance IK stands the pelvis back up over the ski. Lower the hips only, so the ski stays on the water,
             // then bend the knees until the boots are back in the bindings. A chest-deep sit keeps the head clear.
             if (WaterPose && rig != null && rig.animator != null)
@@ -1279,6 +1284,8 @@ namespace SkiView
                     hips.position += Vector3.up * (0.40f - head.position.y);
                 rig.PlantFeetOnSki();
                 SeatSkiOnWater(ski);
+                SinkChestDeepBindings();
+                rig.PlantFeetOnSki();
                 // Boots ride the ski. If the ankles are still above the bindings, plant again after the ski is seated.
                 if (lf != null && rf != null && rig.frontBoot != null && rig.rearBoot != null)
                 {
@@ -1292,15 +1299,12 @@ namespace SkiView
                 if (chest != null && chest.position.y > wantChestSafe(dd) + 0.05f)
                 {
                     skier.position += Vector3.down * (chest.position.y - wantChestSafe(dd));
-                    if (lf != null && rf != null)
-                    {
-                        Vector3 b2 = (lf.position + rf.position) * 0.5f;
-                        Vector3 sp = ski.position; sp.x = b2.x; sp.z = b2.z; ski.position = sp;
-                    }
+                    // Keep the ski under the root. Following raised feet walked the ski off the body.
+                    Vector3 sp = ski.position; sp.x = skier.position.x; sp.z = skier.position.z; ski.position = sp;
                     SeatSkiOnWater(ski);
+                    SinkChestDeepBindings();
                     rig.PlantFeetOnSki();
                     if (head != null && head.position.y < 0.38f) skier.position += Vector3.up * (0.38f - head.position.y);
-                    SeatSkiOnWater(ski);
                 }
                 if (lf != null && rf != null)
                 {
@@ -1312,6 +1316,14 @@ namespace SkiView
         }
 
         static float wantChestSafe(float dd) => Mathf.Lerp(0.48f, 0.04f, Mathf.Clamp01(dd));
+
+        /// <summary>Keep both bindings under the surface while the skier is chest-deep. Seating the tail on the water leaves the boots in the air.</summary>
+        void SinkChestDeepBindings()
+        {
+            if (!WaterPose || WaterDepth <= 0.55f || ski == null || rig == null || rig.frontBoot == null || rig.rearBoot == null) return;
+            float bootY = (rig.frontBoot.position.y + rig.rearBoot.position.y) * 0.5f;
+            if (bootY > -0.03f) ski.position += Vector3.down * (bootY + 0.05f);
+        }
 
         static float SkiBottomY(Transform skiT)
         {
