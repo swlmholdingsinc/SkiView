@@ -12,6 +12,10 @@ using SkiView;
 ///   Unity.exe -batchmode -projectPath ... -executeMethod SkiViewBenchRunner.Run -skiviewBench
 /// Zero visible Editor windows (never calls EditorWindow.GetWindow); renders the bench camera to an
 /// offscreen 2868x1320 RenderTexture so MainWindowHandle stays 0 and IsWindowVisible stays false.
+/// Jump route for lakes whose bake left jumpRamp unset (cedarbend, villaserena, saguaro) is applied at
+/// runtime by SkiViewPerfLog.EnsureBenchJumpRoute so BeginJumpRound can enter Mode.Jump on all 13 lakes.
+/// Editor batchmode cannot supply GPU / render-thread FrameTimingManager samples; the perf log writes
+/// gpu_ms/cpu_render_ms = -1 with gpu_src=unavailable_batchmode and keeps cpu_main_ms as the proxy.
 /// </summary>
 [InitializeOnLoad]
 public static class SkiViewBenchRunner
@@ -70,6 +74,10 @@ public static class SkiViewBenchRunner
 
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.iOS)
             EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.iOS, BuildTarget.iOS);
+
+        // Frame Timing Stats must stay on so FrameTimingManager / ProfilerRecorder GPU + render-thread counters
+        // report non-zero values in the headless editor bench and in iOS Metal players.
+        PlayerSettings.enableFrameTimingStats = true;
 
         // Mobile quality tier (index 0) and URP renderScale = 1.0
         QualitySettings.SetQualityLevel(0, true);
