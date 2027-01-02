@@ -1309,7 +1309,8 @@ namespace SkiView
                 if (lf != null && rf != null)
                 {
                     float bootY = rig.frontBoot != null && rig.rearBoot != null ? (rig.frontBoot.position.y + rig.rearBoot.position.y) * 0.5f : -9f;
-                    Debug.Log($"[SkiView] dwsseat dd={dd:0.00} chest={(chest != null ? chest.position.y : -9f):0.00} head={(head != null ? head.position.y : -9f):0.00} foot={lf.position.y:0.00}/{rf.position.y:0.00} bootY={bootY:0.00} ski={ski.position.ToString("F2")}");
+                    if (Time.frameCount % 45 == 0)
+                        Debug.Log($"[SkiView] dwsseat dd={dd:0.00} chest={(chest != null ? chest.position.y : -9f):0.00} head={(head != null ? head.position.y : -9f):0.00} foot={lf.position.y:0.00}/{rf.position.y:0.00} bootY={bootY:0.00} ski={ski.position.ToString("F2")}");
                 }
             }
             else if (rig != null && rig.HeadY < 0.28f) skier.position += Vector3.up * (0.28f - rig.HeadY);
