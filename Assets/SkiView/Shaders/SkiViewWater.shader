@@ -90,6 +90,9 @@ Shader "SkiView/Water"
             float4 _SVW2WindDir;  // xy = wind direction on the water (C# copy of LakeDetail _SVWind.xy, normalised; (0.8,0.6) fallback)
             // xyz = skier root, w = cover radius. Non-zero during the deep-water sit and the vest float, so water stays over the submerged body.
             float4 _SVSkierCover;
+            // xy = tournament ball XZ, z = keep radius, w = ball centre Y. Count 0 leaves the shipping water path unchanged.
+            float _SVBuoyKeepN;
+            float4 _SVBuoyKeep[24];
             static float gW2Curl = 0, gW2Face = 0, gW2Froth = 0, gW2Trail = 0, gW2Wash = 0;   // Wake() -> frag side channel (per pixel, WAVE2 only)
 
             struct Attributes { float4 positionOS : POSITION; };
@@ -701,10 +704,34 @@ Shader "SkiView/Water"
                     alpha = max(alpha, lerp(alpha, 0.86, skierCover * skierCover));
                     float coverDist = length(P.xz - _SVSkierCover.xz);
                     // Soft lap at the body, not a white life-ring.
-                    float ring = saturate(1.0 - abs(coverDist - 0.55) / 0.22);
-                    foam = max(foam, ring * 0.16 * skierCover);
-                    col = lerp(col, _FoamColor.rgb, ring * 0.10 * skierCover);
-                    alpha = max(alpha, ring * 0.22 * skierCover);
+                    float ring = saturate(1.0 - abs(coverDist - 0.42) / 0.16);
+                    foam = max(foam, ring * 0.05 * skierCover);
+                    col = lerp(col, _FoamColor.rgb, ring * 0.03 * skierCover);
+                    alpha = max(alpha, ring * 0.08 * skierCover);
+                }
+                // The submerged face of a gate or turn ball is seen through water whose surface hit sits in front of the ball.
+                // A surface-XZ test only marked the waterline, and the film under it lifted orange to salmon.
+                if (_SVBuoyKeepN > 0.5)
+                {
+                    float buoyKeep = 0;
+                    int bn = (int)_SVBuoyKeepN;
+                    float3 cam = _WorldSpaceCameraPos;
+                    float3 toP = P - cam;
+                    float waterDist = length(toP);
+                    float3 ray = toP / max(waterDist, 1e-4);
+                    [loop] for (int bi = 0; bi < 24; bi++)
+                    {
+                        if (bi >= bn) break;
+                        float3 centre = float3(_SVBuoyKeep[bi].x, _SVBuoyKeep[bi].w, _SVBuoyKeep[bi].y);
+                        float along = dot(centre - cam, ray);
+                        float3 closest = cam + ray * along;
+                        float d = length(closest - centre);
+                        float rad = _SVBuoyKeep[bi].z;
+                        // At boat-cam angles the water hit can sit metres in front of the ball, so the window has to reach the buoy.
+                        if (along > waterDist - 0.02 && along < waterDist + 12.0)
+                            buoyKeep = max(buoyKeep, saturate((rad - d) / 0.025));
+                    }
+                    alpha *= 1.0 - buoyKeep;
                 }
                 if (_SVWaterDebug > 0.5) return half4(wash, caps, slick, 1);   // capture diagnostic (SV_WATER_DEBUG=1)
                 col = MixFog(col, i.fogFactor);

@@ -729,6 +729,12 @@ public static partial class SkiViewCapture
         return false;
     }
 
+    public static void BuoyShotsHome()
+    {
+        Directory.CreateDirectory(OutDir);
+        BuoyShots("skiview", SkiViewBuilder.SCENE);
+    }
+
     /// <summary>Boat-cam and a longer course look so gate and turn balls can be judged for tournament orange.</summary>
     public static void BuoyShotsAll()
     {
@@ -748,14 +754,31 @@ public static partial class SkiViewCapture
         var cam = game.cam;
         int pcQ = Array.FindIndex(QualitySettings.names, n => n.Contains("PC")); if (pcQ >= 0) QualitySettings.SetQualityLevel(pcQ, true);
         StepUntil(game, () => game.mode == SkiViewGame.Mode.Pass && game.sim.nextBuoy >= 1, 400f);
+        LogBuoyMats(id);
+        Debug.Log($"[SkiView] buoykeep {id} n={Shader.GetGlobalFloat("_SVBuoyKeepN")}");
         Shot(cam, game, "buoy_" + id + "_boatcam", null);
         Vector3 fS = new Vector3(game.path.courseFwdSouth.x, 0, game.path.courseFwdSouth.y);
         Vector3 pE = new Vector3(-fS.z, 0, fS.x);
         Shot(cam, game, "buoy_" + id + "_course", () =>
         {
             cam.fieldOfView = 42f;
-            cam.transform.position = fS * 180f + pE * -18f + Vector3.up * 8f;
-            cam.transform.LookAt(fS * -40f + Vector3.up * 0.4f);
+            cam.transform.position = fS * 55f + pE * -10f + Vector3.up * 4.5f;
+            cam.transform.LookAt(fS * -20f + Vector3.up * 0.3f);
         });
+    }
+
+    static void LogBuoyMats(string id)
+    {
+        int n = 0;
+        foreach (var r in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+        {
+            if (r == null || !r.enabled || r.sharedMaterial == null) continue;
+            string mn = r.sharedMaterial.name;
+            if (mn.IndexOf("Buoy", System.StringComparison.OrdinalIgnoreCase) < 0 && r.name.IndexOf("Turn", System.StringComparison.Ordinal) < 0 && r.name.IndexOf("Gate", System.StringComparison.Ordinal) < 0) continue;
+            var m = r.sharedMaterial;
+            Color c = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.magenta;
+            Debug.Log($"[SkiView] buoymat {id} {r.name} mat={mn} shader={m.shader.name} base={c} emit={(m.HasProperty("_EmissionColor") ? m.GetColor("_EmissionColor") : Color.black)} kw={m.IsKeywordEnabled("_EMISSION")} on={r.gameObject.activeInHierarchy}");
+            if (++n >= 24) break;
+        }
     }
 }

@@ -1433,7 +1433,16 @@ namespace SkiView
                 else if (hips != null) coverAt = hips.position;
             }
             Shader.SetGlobalVector("_SVSkierCover", new Vector4(coverAt.x, coverAt.y, coverAt.z, coverR));
-            Shader.SetGlobalFloat("_SVWaterClipY", 0.02f);
+            // Clip at the waterline left the deep-water sit reading as a body on top of the lake. Raise the cut to the vest, face still clear.
+            float clipY = 0.02f;
+            if (coverR > 0.05f && rig != null && rig.animator != null)
+            {
+                Transform chest = rig.animator.GetBoneTransform(HumanBodyBones.Chest) ?? rig.animator.GetBoneTransform(HumanBodyBones.Hips);
+                Transform head = rig.animator.GetBoneTransform(HumanBodyBones.Head);
+                if (chest != null && head != null)
+                    clipY = Mathf.Max(0.02f, Mathf.Min(chest.position.y + 0.22f, head.position.y - 0.10f));
+            }
+            Shader.SetGlobalFloat("_SVWaterClipY", clipY);
             SkierWaterClip216.Sync(skier, coverR > 0.05f);
         }
 

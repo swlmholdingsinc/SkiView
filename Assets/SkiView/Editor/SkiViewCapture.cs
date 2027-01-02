@@ -348,6 +348,7 @@ public static partial class SkiViewCapture
         cam.aspect = (float)W / H;   // the shot's aspect, so the broadcast camera's aspect-aware zoom matches what is rendered
         game.ApplyVisuals(true);
         place?.Invoke();
+        game.RefreshBuoyDistancePaint();
         game.PublishSkierWaterCover();
         if (name.StartsWith("dws_") || name.StartsWith("fall_3"))
             Debug.Log($"[SkiView] prerender {name} cover={Shader.GetGlobalVector("_SVSkierCover")} clipY={Shader.GetGlobalFloat("_SVWaterClipY"):0.000} mode={game.mode} t={game.ActionT:0.00}");

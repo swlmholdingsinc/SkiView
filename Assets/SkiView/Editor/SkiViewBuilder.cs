@@ -447,9 +447,11 @@ public static partial class SkiViewBuilder
         Vector3 f = new Vector3(v.course.fS[0], 0, v.course.fS[1]);          // southbound
         Vector3 r = Vector3.Cross(Vector3.up, f);                               // skier-right when southbound (west)
         float half = v.course.length / 2;
-        var turn = Lit("BuoyTurn", SkiViewGame.BUOY_ORANGE, 0.42f, 0f, new Color(0.42f, 0.10f, 0f, 1f).linear);
+        var turn = Lit("BuoyTurn", SkiViewGame.BUOY_ORANGE, 0.18f, 0f, SkiViewGame.BUOY_EMIT);
         var guide = Lit("BuoyGuide", new Color(1f, 0.85f, 0.1f), 0.6f);
-        var gate = Lit("BuoyGate", SkiViewGame.BUOY_ORANGE, 0.42f, 0f, new Color(0.42f, 0.10f, 0f, 1f).linear);
+        var gate = Lit("BuoyGate", SkiViewGame.BUOY_ORANGE, 0.18f, 0f, SkiViewGame.BUOY_EMIT);
+        SkiViewGame.PaintTournamentOrange(turn);
+        SkiViewGame.PaintTournamentOrange(gate);
         var pre = Lit("BuoyPreGate", new Color(0.2f, 0.85f, 0.3f), 0.6f);
         // pass 12: real sizes (IWWF rule 8.07 / AWSA): 23 cm (9 in) balls, skier turn buoys ~9 cm out of the water,
         // gate / pre-gate / boat guide balls ~11.5 cm out (half submerged). Was 28-40 cm balls riding high.

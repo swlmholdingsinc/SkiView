@@ -672,10 +672,11 @@ namespace SkiView
                 wsh.randomDirectionAmount = 0.22f;
             }
             var r = wall125.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Stretch;
-            r.velocityScale = 0.055f;
-            r.lengthScale = 1.55f;
-            r.maxParticleSize = 0.28f;
+            // Billboard droplets. Stretch merged the carve into a flat white sheet.
+            r.renderMode = ParticleSystemRenderMode.Billboard;
+            r.velocityScale = 0f;
+            r.lengthScale = 1f;
+            r.maxParticleSize = 0.08f;
             if (mat != null)
             {
                 // wall-only instance: do not write the shared Spray_sheet mat or spray_sheet.png.
@@ -698,10 +699,10 @@ namespace SkiView
             wallEdge125 = MakeSystem("TurnWallEdge125", transform, mat, wallEdgeCap125, 1.15f, 1.08f, new Vector2(0.042f, 0.078f), 0.70f, 1.20f, streak: true);
             WallBox125(wallEdge125);
             var re = wallEdge125.GetComponent<ParticleSystemRenderer>();
-            re.renderMode = ParticleSystemRenderMode.Stretch;
-            re.velocityScale = 0.07f;
-            re.lengthScale = 1.75f;
-            re.maxParticleSize = 0.20f;
+            re.renderMode = ParticleSystemRenderMode.Billboard;
+            re.velocityScale = 0f;
+            re.lengthScale = 1f;
+            re.maxParticleSize = 0.055f;
             {
                 var noise = wallEdge125.noise;
                 noise.enabled = true;

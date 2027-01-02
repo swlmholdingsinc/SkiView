@@ -430,8 +430,9 @@ namespace SkiView
                 var m = r.sharedMaterial;
                 if (m != null && m.name.StartsWith("BuoyTournamentOrange")) sharedOrange = m;
                 bool trick = t.name.StartsWith("TrickEntryBuoy");
+                bool tournament = m != null && (m.name.StartsWith("BuoyTournamentOrange") || m.name.StartsWith("BuoyTurn") || m.name.StartsWith("BuoyGate"));
                 if (trick && sharedOrange != null && m != sharedOrange) { matSaved.Add((r, m)); r.sharedMaterial = sharedOrange; }
-                else if (m != null && m.HasProperty("_Smoothness") && Mathf.Abs(m.GetFloat("_Smoothness") - BuoyGloss) > 1e-3f)
+                else if (!tournament && m != null && m.HasProperty("_Smoothness") && Mathf.Abs(m.GetFloat("_Smoothness") - BuoyGloss) > 1e-3f)
                 {
                     Material g; if (!glossClones.TryGetValue(m, out g)) { g = new Material(m) { name = m.name + " (w3gloss)", hideFlags = HideFlags.DontSave }; g.SetFloat("_Smoothness", BuoyGloss); glossClones[m] = g; owned.Add(g); }
                     matSaved.Add((r, m)); r.sharedMaterial = g;
