@@ -440,6 +440,18 @@ Shader "SkiView/Water"
             {
                 float t = _SVTime;
                 float3 P = i.positionWS;
+                // Nora pkg5c cockpit mask: clip water strictly inside the SV-200 hull interior footprint
+                // so water surface & caustics never draw through the cockpit sole.
+                {
+                    float2 bRel = P.xz - _BoatPos.xz;
+                    float2 bFwd = normalize(_BoatFwd.xz + float2(1e-5, 0.0));
+                    float2 bRight = float2(bFwd.y, -bFwd.x);
+                    float along = dot(bRel, bFwd);
+                    float across = abs(dot(bRel, bRight));
+                    float bowTaper = saturate((2.95 - along) / 1.35);
+                    float halfBeam = 0.88 * bowTaper;
+                    if (along > -2.70 && along < 2.85 && across < halfBeam) discard;
+                }
                 float3 V = normalize(GetWorldSpaceViewDir(P));
                 float dist = length(_WorldSpaceCameraPos - P);
 
