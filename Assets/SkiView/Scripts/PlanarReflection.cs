@@ -36,6 +36,7 @@ namespace SkiView
         public static bool ForceOff;
         static Terrain[] treeHideBuf = new Terrain[8]; static bool[] treeHideWas = new bool[8];
         static readonly int ID_Tex = Shader.PropertyToID("_PlanarReflectionTex"), ID_On = Shader.PropertyToID("_PlanarReflectionOn"), ID_Flip = Shader.PropertyToID("_PlanarReflectionFlipY");
+        const string KW_PLANAR = "_SKIVIEW_PLANAR_REFLECTION";
 
         void OnDisable()
         {
@@ -117,16 +118,16 @@ namespace SkiView
                 try { RenderPipeline.SubmitRenderRequest(reflCam, req); }
                 finally { for (int i = 0; i < nHide; i++) { if (treeHideBuf[i] != null) treeHideBuf[i].drawTreesAndFoliage = treeHideWas[i]; treeHideBuf[i] = null; } }
             }
-            Shader.SetGlobalTexture(ID_Tex, rt); Shader.SetGlobalFloat(ID_On, 1f); Shader.SetGlobalFloat(ID_Flip, forceFlipY ? 1f : 0f);
+            Shader.EnableKeyword(KW_PLANAR); Shader.SetGlobalTexture(ID_Tex, rt); Shader.SetGlobalFloat(ID_On, 1f); Shader.SetGlobalFloat(ID_Flip, forceFlipY ? 1f : 0f);
         }
 
         void LateUpdate()
         {
             // play mode: once per frame after the game camera has moved (execution order 1000), outside the render loop
             if (!Application.isPlaying) return;
-            if (!SkiViewQuality.Reflections || ForceOff) { Shader.SetGlobalFloat(ID_On, 0f); return; }   // T6 switch; r12 Dev -reflect 0   // T6: water-reflections switch (persisted)
-            // r6 / PR #2: half-rate planar on Low/Med only (High keeps full-rate HDR). WebGL High keeps DefaultHDR via Ensure().
-            if (SkiViewQuality.Current != SkiViewQuality.Preset.High && (Time.frameCount & 1) == 1) return;
+            // SV_U_colin_waterpkg_v01: no planar reflection on Low/Med phones; High tier enables _SKIVIEW_PLANAR_REFLECTION.
+            bool allowPlanar = SkiViewQuality.Reflections && !ForceOff && !IsMobileTier && SkiViewQuality.Current == SkiViewQuality.Preset.High;
+            if (!allowPlanar) { Shader.DisableKeyword(KW_PLANAR); Shader.SetGlobalFloat(ID_On, 0f); return; }
             RenderNow();
         }
     }

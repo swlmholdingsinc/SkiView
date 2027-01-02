@@ -137,23 +137,24 @@ public static partial class SkiViewBuilder
         {
             sky.shader = Shader.Find("Skybox/Cubemap");
             sky.SetTexture("_Tex", bgCube); sky.SetFloat("_Rotation", Mathf.Repeat(rot + SKY_CUBE_ROT_OFFSET, 360f));
-            sky.SetFloat("_Exposure", 1.45f); sky.SetColor("_Tint", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+            sky.SetFloat("_Exposure", 0.92f); sky.SetColor("_Tint", new Color(0.5f, 0.5f, 0.5f, 0.5f));   // SV_U_colin_waterpkg_v01: prevent sky whiteout
             Debug.Log($"[SkiView] sky: background from cubemap (rotation {Mathf.Repeat(rot + SKY_CUBE_ROT_OFFSET, 360f):0.0})");
         }
         EditorUtility.SetDirty(sky);
         RenderSettings.skybox = sky; RenderSettings.sun = sun;
         // ambient: trilight fitted to the HDRI (upper hemisphere mean ~ (0.27,0.34,0.52) x exposure), ground = dry grass/firs bounce
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.50f, 0.60f, 0.78f);
-        RenderSettings.ambientEquatorColor = new Color(0.38f, 0.42f, 0.40f);  // b10.22: less chalk fill on mid-bank shade
-        RenderSettings.ambientGroundColor = new Color(0.20f, 0.20f, 0.15f);
+        // SV_U_colin_waterpkg_v01: stronger cool light-blue sky ambient fill + slightly warm ground bounce
+        RenderSettings.ambientSkyColor = new Color(0.62f, 0.74f, 0.90f);
+        RenderSettings.ambientEquatorColor = new Color(0.64f, 0.70f, 0.76f);
+        RenderSettings.ambientGroundColor = new Color(0.36f, 0.34f, 0.28f);
         RenderSettings.ambientIntensity = 1f;
         if (cube != null) { RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.customReflectionTexture = cube; }
         RenderSettings.reflectionIntensity = 1f;
         // aerial perspective on the far fir line: exp2 haze matched to the HDRI horizon
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.00078f;
-        RenderSettings.fogColor = new Color(0.64f, 0.71f, 0.79f);
+        RenderSettings.fogDensity = 0.00022f;
+        RenderSettings.fogColor = new Color(0.56f, 0.72f, 0.90f);
     }
 
     static void BuildVolumeV5(Transform root)
@@ -162,13 +163,14 @@ public static partial class SkiViewBuilder
         if (File.Exists(p)) AssetDatabase.DeleteAsset(p);
         var prof = ScriptableObject.CreateInstance<VolumeProfile>();
         AssetDatabase.CreateAsset(prof, p);
-        prof.Add<Tonemapping>(true).mode.Override(TonemappingMode.ACES);
-        var bl = prof.Add<Bloom>(true); bl.intensity.Override(0.22f); bl.threshold.Override(1.15f); bl.scatter.Override(0.6f); bl.highQualityFiltering.Override(false);
-        var ca = prof.Add<ColorAdjustments>(true); ca.postExposure.Override(0.15f); ca.contrast.Override(10f); ca.saturation.Override(4f);
-        var wb = prof.Add<WhiteBalance>(true); wb.temperature.Override(8f); wb.tint.Override(1f);
+        // SV_U_colin_waterpkg_v01: Neutral tonemapping, capped bloom, lifted cool shadows, vibrant outdoor saturation
+        prof.Add<Tonemapping>(true).mode.Override(TonemappingMode.Neutral);
+        var bl = prof.Add<Bloom>(true); bl.intensity.Override(0.08f); bl.threshold.Override(1.65f); bl.scatter.Override(0.50f); bl.clamp.Override(8f); bl.highQualityFiltering.Override(false);
+        var ca = prof.Add<ColorAdjustments>(true); ca.postExposure.Override(0.05f); ca.contrast.Override(6f); ca.saturation.Override(16f);
+        var wb = prof.Add<WhiteBalance>(true); wb.temperature.Override(4f); wb.tint.Override(0f);
         var smh = prof.Add<ShadowsMidtonesHighlights>(true);
-        smh.shadows.Override(new Vector4(0.96f, 1.0f, 1.03f, 0f)); smh.highlights.Override(new Vector4(1.02f, 1.0f, 0.97f, 0f));
-        var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.16f); vg.smoothness.Override(0.45f);
+        smh.shadows.Override(new Vector4(1.05f, 1.07f, 1.10f, 0.04f)); smh.highlights.Override(new Vector4(1.01f, 1.0f, 0.98f, 0f));
+        var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.08f); vg.smoothness.Override(0.50f);
         foreach (var c in prof.components) { c.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy; AssetDatabase.AddObjectToAsset(c, prof); }
         EditorUtility.SetDirty(prof);
         AssetDatabase.SaveAssets();
@@ -638,16 +640,35 @@ public static partial class SkiViewBuilder
     static void WaterV5(GameObject water, Material wm, Camera cam)
     {
         water.layer = WATER_LAYER;
-        wm.SetColor("_ShallowColor", new Color(0.105f, 0.145f, 0.11f));   // green edge; the olive-brown (0.13, 0.14, 0.08) read yellow
-        wm.SetColor("_DeepColor", new Color(0.011f, 0.036f, 0.031f));   // pass 19 brief: dark teal-green #1E3B36..#24463F
-        wm.SetFloat("_DepthFade", 1.6f); wm.SetFloat("_BedClarity", 0.6f);
-        wm.SetVector("_WaveA", new Vector4(1, 0.3f, 0.010f, 9.0f));
-        wm.SetVector("_WaveB", new Vector4(-0.35f, 1, 0.008f, 5.3f));
-        wm.SetVector("_WaveC", new Vector4(0.8f, -0.55f, 0.006f, 3.1f));
-        wm.SetVector("_WaveD", new Vector4(-0.95f, -0.25f, 0.005f, 1.9f));
-        wm.SetFloat("_RippleStrength", 0.08f); wm.SetFloat("_GlassyRipple", 0.12f); wm.SetFloat("_BreezeScale", 0.010f);
-        wm.SetFloat("_ReflDistort", 0.22f); wm.SetColor("_ReflTint", new Color(0.92f, 0.95f, 0.96f));
-        wm.SetFloat("_SunSharpness", 1400f); wm.SetFloat("_WakeHeight", 0.8f);
+        // SV_U_colin_waterpkg_v02: clear, wet, rich blue-green home lake defaults + dual scrolling normal maps
+        wm.SetColor("_ShallowColor", new Color(0.07f, 0.34f, 0.30f));
+        wm.SetColor("_DeepColor", new Color(0.014f, 0.085f, 0.115f));
+        wm.SetColor("_BedTint", new Color(0.28f, 0.38f, 0.26f));
+        wm.SetFloat("_DepthFade", 2.6f); wm.SetFloat("_BedClarity", 1.75f); wm.SetFloat("_ShoreFade", 0.50f);
+        wm.SetVector("_WaveA", new Vector4(1, 0.3f, 0.008f, 9.0f));
+        wm.SetVector("_WaveB", new Vector4(-0.35f, 1, 0.006f, 5.3f));
+        wm.SetVector("_WaveC", new Vector4(0.8f, -0.55f, 0.005f, 3.1f));
+        wm.SetVector("_WaveD", new Vector4(-0.95f, -0.25f, 0.004f, 1.9f));
+        wm.SetFloat("_NormalScaleA", 0.042f); wm.SetFloat("_NormalScaleB", 0.145f);
+        wm.SetVector("_NormalSpeedA", new Vector4(0.018f, 0.011f, 0f, 0f));
+        wm.SetVector("_NormalSpeedB", new Vector4(-0.025f, 0.019f, 0f, 0f));
+        wm.SetFloat("_NormalStrength", 0.60f);
+        wm.SetFloat("_RippleStrength", 0.08f); wm.SetFloat("_GlassyRipple", 0.22f); wm.SetFloat("_BreezeScale", 0.014f);
+        wm.SetFloat("_ReflDistort", 0.22f); wm.SetColor("_ReflTint", new Color(0.68f, 0.80f, 0.92f));
+        wm.SetFloat("_ReflBlur", 0.14f); wm.SetFloat("_ReflMax", 0.38f);
+        wm.SetFloat("_SunSharpness", 1100f); wm.SetFloat("_SunSpec", 0.55f); wm.SetFloat("_WakeHeight", 0.85f);
+        foreach (var (np, slot) in new[] { (ENV + "Water/water_normal_a.png", "_NormalMapA"), (ENV + "Water/water_normal_b.png", "_NormalMapB") })
+        {
+            if (AssetImporter.GetAtPath(np) is TextureImporter ni && (ni.textureType != TextureImporterType.NormalMap || ni.maxTextureSize != 512 || ni.wrapMode != TextureWrapMode.Repeat))
+            {
+                ni.textureType = TextureImporterType.NormalMap; ni.sRGBTexture = false;
+                ni.wrapMode = TextureWrapMode.Repeat; ni.mipmapEnabled = true; ni.anisoLevel = 4;
+                ni.maxTextureSize = 512; ni.textureCompression = TextureImporterCompression.Compressed;
+                ni.SaveAndReimport();
+            }
+            var ntex = AssetDatabase.LoadAssetAtPath<Texture2D>(np);
+            if (ntex != null) wm.SetTexture(slot, ntex);
+        }
         // pass 9: tileable foam texture (Tools/gen_foam.py) for the prop-wash trough and the wake crest caps
         string foamP = ENV + "Water/foam.png";
         if (AssetImporter.GetAtPath(foamP) is TextureImporter fi && (fi.sRGBTexture || fi.maxTextureSize != 512 || fi.wrapMode != TextureWrapMode.Repeat || fi.anisoLevel != 8))

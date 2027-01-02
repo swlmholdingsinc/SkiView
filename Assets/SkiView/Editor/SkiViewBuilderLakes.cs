@@ -25,7 +25,25 @@ public static partial class SkiViewBuilder
     static bool LakeReady(string id) => File.Exists(LakeDir(id) + "venue.json");
 
     [Serializable] class LakeBoat { public string deck, band, accent, livery, decal; public float accentMetallic; }
-    [Serializable] class LakeWaterC { public float[] shallow, deep, refl; public float depthFade = 1.6f, bedClarity = 0.6f; }   // bedClarity 0 = the bed never shows
+    [Serializable] class LakeWaterC
+    {
+        public float[] shallow, deep, refl, bedTint;
+        public float depthFade = 2.8f, bedClarity = 1.4f, shoreFade = 0.55f, reflBlur = 0.30f, reflMax = 0.52f, normalStrength = 0.38f;
+    }   // SV_U_colin_waterpkg_v01: clear, shallow depth-absorbed water properties
+
+    static readonly Dictionary<string, (Color shallow, Color deep, Color bedTint, Color refl, float depthFade, float bedClarity, float shoreFade, float reflBlur, float reflMax, float sunSpec, float normalStrength)> LAKE_WATER_V01 =
+        new Dictionary<string, (Color, Color, Color, Color, float, float, float, float, float, float, float)>
+    {
+        { "cedarbend",   (new Color(0.07f, 0.32f, 0.27f), new Color(0.013f, 0.080f, 0.105f), new Color(0.26f, 0.36f, 0.24f), new Color(0.66f, 0.78f, 0.90f), 2.5f, 1.65f, 0.50f, 0.15f, 0.36f, 0.48f, 0.58f) },
+        { "gulfwind",    (new Color(0.08f, 0.38f, 0.36f), new Color(0.015f, 0.095f, 0.145f), new Color(0.32f, 0.42f, 0.32f), new Color(0.70f, 0.82f, 0.94f), 2.8f, 1.85f, 0.50f, 0.13f, 0.40f, 0.58f, 0.62f) },
+        { "harrowpond",  (new Color(0.08f, 0.33f, 0.31f), new Color(0.016f, 0.082f, 0.115f), new Color(0.28f, 0.38f, 0.28f), new Color(0.68f, 0.80f, 0.92f), 2.5f, 1.65f, 0.50f, 0.14f, 0.38f, 0.55f, 0.60f) },
+        { "heronmarsh",  (new Color(0.07f, 0.30f, 0.24f), new Color(0.013f, 0.075f, 0.092f), new Color(0.25f, 0.34f, 0.22f), new Color(0.58f, 0.72f, 0.84f), 2.3f, 1.55f, 0.50f, 0.16f, 0.32f, 0.30f, 0.56f) },
+        { "marrowind",   (new Color(0.08f, 0.34f, 0.35f), new Color(0.016f, 0.088f, 0.135f), new Color(0.28f, 0.38f, 0.30f), new Color(0.66f, 0.78f, 0.90f), 2.7f, 1.65f, 0.50f, 0.14f, 0.36f, 0.38f, 0.64f) },
+        { "saguaro",     (new Color(0.08f, 0.40f, 0.36f), new Color(0.016f, 0.105f, 0.145f), new Color(0.34f, 0.42f, 0.28f), new Color(0.66f, 0.80f, 0.92f), 2.8f, 1.85f, 0.55f, 0.13f, 0.35f, 0.50f, 0.58f) },
+        { "saltwhite",   (new Color(0.08f, 0.42f, 0.38f), new Color(0.015f, 0.100f, 0.150f), new Color(0.34f, 0.44f, 0.34f), new Color(0.68f, 0.82f, 0.94f), 3.0f, 1.95f, 0.50f, 0.12f, 0.38f, 0.55f, 0.58f) },
+        { "tallpine",    (new Color(0.09f, 0.34f, 0.36f), new Color(0.018f, 0.088f, 0.135f), new Color(0.28f, 0.38f, 0.32f), new Color(0.66f, 0.78f, 0.90f), 2.6f, 1.70f, 0.50f, 0.15f, 0.35f, 0.22f, 0.58f) },
+        { "villaserena", (new Color(0.08f, 0.38f, 0.46f), new Color(0.015f, 0.095f, 0.185f), new Color(0.32f, 0.42f, 0.38f), new Color(0.68f, 0.82f, 0.95f), 3.0f, 1.95f, 0.50f, 0.12f, 0.40f, 0.55f, 0.60f) },
+    };
     [Serializable] class LakeMood
     {
         public string hdri; public float sunEl, sunAz, sunIntensity; public float[] sunColor; public float shadowStrength, skyExposure;
@@ -276,7 +294,10 @@ public static partial class SkiViewBuilder
         float el = m.sunEl * Mathf.Deg2Rad, az = m.sunAz * Mathf.Deg2Rad;
         Vector3 toSun = new Vector3(Mathf.Cos(el) * Mathf.Sin(az), Mathf.Sin(el), Mathf.Cos(el) * Mathf.Cos(az));
         sun.transform.rotation = Quaternion.LookRotation(-toSun, Vector3.up);
-        sun.color = C3(m.sunColor); sun.intensity = m.sunIntensity;
+        // SV_U_colin_waterpkg_v01: warm sun carrying Unreal look (1.000, 0.892, 0.772), capped intensity to avoid white sky blowout
+        Color ueWarmSun = new Color(1.000f, 0.892f, 0.772f);
+        sun.color = Color.Lerp(C3(m.sunColor), ueWarmSun, 0.55f);
+        sun.intensity = Mathf.Clamp(m.sunIntensity, 1.05f, 1.32f);
         sun.shadows = LightShadows.Soft; sun.shadowStrength = m.shadowStrength;
         if (m.sunEl <= 15f) { sun.shadowBias = 0.03f; sun.shadowNormalBias = 0.28f; }
         else { sun.shadowBias = 0.05f; sun.shadowNormalBias = 0.4f; }
@@ -290,16 +311,27 @@ public static partial class SkiViewBuilder
             : bgFile.StartsWith("clear_") ? 0.5999f
             : 0.5950f;
         float cubeRot = Mathf.Repeat(360f * skyU - 180f - m.sunAz, 360f);
-        sky.SetTexture("_Tex", bg); sky.SetFloat("_Rotation", cubeRot); sky.SetFloat("_Exposure", m.skyExposure);
+        // SV_U_colin_waterpkg_v01: cap skybox exposure so sky reads blue with clouds instead of blowing out pure white
+        sky.SetTexture("_Tex", bg); sky.SetFloat("_Rotation", cubeRot); sky.SetFloat("_Exposure", Mathf.Min(m.skyExposure, 0.90f));
         sky.SetColor("_Tint", m.skyTint != null && m.skyTint.Length == 3 ? new Color(m.skyTint[0], m.skyTint[1], m.skyTint[2], 0.5f) : new Color(0.5f, 0.5f, 0.5f, 0.5f));
         EditorUtility.SetDirty(sky);
         RenderSettings.skybox = sky; RenderSettings.sun = sun;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = C3(m.ambientSky); RenderSettings.ambientEquatorColor = C3(m.ambientEquator); RenderSettings.ambientGroundColor = C3(m.ambientGround);
+        // SV_U_colin_waterpkg_v01: stronger cool light-blue sky ambient fill + slightly warm ground bounce to lift forest & water out of near-black
+        Color aSky = C3(m.ambientSky);
+        Color aEq = C3(m.ambientEquator);
+        Color aGnd = C3(m.ambientGround);
+        RenderSettings.ambientSkyColor = new Color(Mathf.Max(aSky.r, 0.62f), Mathf.Max(aSky.g, 0.74f), Mathf.Max(aSky.b, 0.90f));
+        RenderSettings.ambientEquatorColor = new Color(Mathf.Max(aEq.r, 0.64f), Mathf.Max(aEq.g, 0.70f), Mathf.Max(aEq.b, 0.76f));
+        RenderSettings.ambientGroundColor = new Color(Mathf.Max(aGnd.r, 0.36f), Mathf.Max(aGnd.g, 0.34f), Mathf.Max(aGnd.b, 0.28f));
         RenderSettings.ambientIntensity = 1f;
         if (refl != null) { RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.customReflectionTexture = refl; }
         RenderSettings.reflectionIntensity = 1f;
-        RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = m.fogDensity; RenderSettings.fogColor = C3(m.fogColor);
+        // SV_U_colin_waterpkg_v01: light airy sky-blue distance fog so horizon & sky read clean blue
+        RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared;
+        // SV_U_colin_waterpkg_v02: drop fog density ~50% and tint atmospheric blue so distant treelines stay green-blue
+        RenderSettings.fogDensity = Mathf.Clamp(m.fogDensity * 0.48f, 0.00018f, 0.00026f);
+        RenderSettings.fogColor = Color.Lerp(C3(m.fogColor), new Color(0.56f, 0.72f, 0.90f), 0.65f);
         Debug.Log($"[SkiView] lake sky: {m.hdri}, sun el {m.sunEl} az {m.sunAz} cubeRot {cubeRot:0.1} -> euler {sun.transform.eulerAngles}");
     }
 
@@ -309,21 +341,20 @@ public static partial class SkiViewBuilder
         if (File.Exists(p)) AssetDatabase.DeleteAsset(p);
         var prof = ScriptableObject.CreateInstance<VolumeProfile>();
         AssetDatabase.CreateAsset(prof, p);
-        prof.Add<Tonemapping>(true).mode.Override(LakeIs("cedarbend") ? TonemappingMode.Neutral : TonemappingMode.ACES);
+        // SV_U_colin_waterpkg_v01: Neutral tonemapping + capped bloom + lifted cool shadows + natural outdoor saturation
+        prof.Add<Tonemapping>(true).mode.Override(TonemappingMode.Neutral);
         var bl = prof.Add<Bloom>(true);
-        float bThresh = LakeIs("villaserena") || LakeIs("tallpine") ? 1.35f
-            : LakeIs("cedarbend") || LakeIs("saltwhite") ? 1.30f
-            : LakeIs("heronmarsh") || LakeIs("marrowind") || LakeIs("saguaro") ? 1.25f : 1.20f;
-        float bInt = LakeIs("cedarbend") || LakeIs("villaserena") ? 0.12f
-            : LakeIs("tallpine") || LakeIs("saguaro") || LakeIs("saltwhite") ? 0.14f : 0.16f;
-        bl.threshold.Override(bThresh); bl.intensity.Override(bInt);
-        bl.scatter.Override(0.6f); bl.highQualityFiltering.Override(false);
+        bl.threshold.Override(1.65f); bl.intensity.Override(0.08f);
+        bl.scatter.Override(0.50f); bl.clamp.Override(8f); bl.highQualityFiltering.Override(false);
         var smh = prof.Add<ShadowsMidtonesHighlights>(true);
-        smh.shadows.Override(new Vector4(0.96f, 1.0f, 1.03f, 0f));
-        smh.highlights.Override(new Vector4(1.02f, 1.0f, 0.97f, 0f));
-        var ca = prof.Add<ColorAdjustments>(true); ca.postExposure.Override(md.postExposure); ca.contrast.Override(md.contrast); ca.saturation.Override(md.saturation);
-        var wb = prof.Add<WhiteBalance>(true); wb.temperature.Override(md.temperature); wb.tint.Override(md.tint);
-        var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.14f); vg.smoothness.Override(0.45f);
+        smh.shadows.Override(new Vector4(1.05f, 1.07f, 1.10f, 0.04f));
+        smh.highlights.Override(new Vector4(1.01f, 1.00f, 0.98f, 0f));
+        var ca = prof.Add<ColorAdjustments>(true);
+        ca.postExposure.Override(Mathf.Clamp(md.postExposure, 0.0f, 0.10f));
+        ca.contrast.Override(Mathf.Min(md.contrast, 6f));
+        ca.saturation.Override(Mathf.Max(md.saturation, 14f));
+        var wb = prof.Add<WhiteBalance>(true); wb.temperature.Override(Mathf.Clamp(md.temperature, -2f, 5f)); wb.tint.Override(md.tint);
+        var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.08f); vg.smoothness.Override(0.50f);
         foreach (var c in prof.components) { c.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy; AssetDatabase.AddObjectToAsset(c, prof); }
         EditorUtility.SetDirty(prof); AssetDatabase.SaveAssets();
         var vgo = new GameObject("PostVolume"); vgo.transform.SetParent(root, false);
@@ -415,9 +446,25 @@ public static partial class SkiViewBuilder
         var g = MeshObj("Water", root, m, wm);
         var r = g.GetComponent<MeshRenderer>(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = true;
         WaterV5(g, wm, cam);
-        wm.SetColor("_ShallowColor", C3(v.lake.water.shallow)); wm.SetColor("_DeepColor", C3(v.lake.water.deep)); wm.SetColor("_ReflTint", C3(v.lake.water.refl));
-        wm.SetFloat("_DepthFade", v.lake.water.depthFade); wm.SetFloat("_BedClarity", v.lake.water.bedClarity);
-        wm.SetFloat("_SunSpec", LakeIs("tallpine") ? 0.08f : (LakeIs("heronmarsh") || LakeIs("marrowind") ? 0.35f : 1f));   // lakes-bar
+        // SV_U_colin_waterpkg_v01: apply curated clear-water per-lake tint & preserve new mobile URP water properties
+        if (LAKE_WATER_V01.TryGetValue(v.lake.id, out var wp01))
+        {
+            wm.SetColor("_ShallowColor", wp01.shallow); wm.SetColor("_DeepColor", wp01.deep);
+            wm.SetColor("_BedTint", wp01.bedTint); wm.SetColor("_ReflTint", wp01.refl);
+            wm.SetFloat("_DepthFade", wp01.depthFade); wm.SetFloat("_BedClarity", wp01.bedClarity);
+            wm.SetFloat("_ShoreFade", wp01.shoreFade); wm.SetFloat("_ReflBlur", wp01.reflBlur);
+            wm.SetFloat("_ReflMax", wp01.reflMax); wm.SetFloat("_SunSpec", wp01.sunSpec);
+            wm.SetFloat("_NormalStrength", wp01.normalStrength);
+        }
+        else
+        {
+            wm.SetColor("_ShallowColor", C3(v.lake.water.shallow)); wm.SetColor("_DeepColor", C3(v.lake.water.deep)); wm.SetColor("_ReflTint", C3(v.lake.water.refl));
+            if (v.lake.water.bedTint != null && v.lake.water.bedTint.Length >= 3) wm.SetColor("_BedTint", C3(v.lake.water.bedTint));
+            wm.SetFloat("_DepthFade", v.lake.water.depthFade); wm.SetFloat("_BedClarity", v.lake.water.bedClarity);
+            wm.SetFloat("_ShoreFade", v.lake.water.shoreFade); wm.SetFloat("_ReflBlur", v.lake.water.reflBlur);
+            wm.SetFloat("_ReflMax", v.lake.water.reflMax); wm.SetFloat("_NormalStrength", v.lake.water.normalStrength);
+            wm.SetFloat("_SunSpec", LakeIs("tallpine") ? 0.25f : (LakeIs("heronmarsh") || LakeIs("marrowind") ? 0.40f : 0.65f));
+        }
         EditorUtility.SetDirty(wm); AssetDatabase.SaveAssetIfDirty(wm);
         if (v.farWater) FarWater(v, root, wm);   // pass 19
     }
