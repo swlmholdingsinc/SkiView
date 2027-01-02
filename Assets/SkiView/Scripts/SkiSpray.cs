@@ -47,9 +47,9 @@ namespace SkiView
         public float wallEdgeFloor125 = 0.75f;      // amplitude at a flat ski (edge01 <= 0.5); 1 at edge01 >= 1. Never 0: every ball throws a wall
         public float wallSpeedRefMS125 = 15.20f;    // 34 mph; height scales with (boat speed / ref)^2, clamped 0.8..1.3 (ballistic, derived)
         public float wallRate125 = 16000f;          // droplet curtain: dense enough to read as a wall of water off the rail
-        public int wallCap125 = 12000;              // core alive cap, High. Mobile Spray scale still cuts the count.
+        public int wallCap125 = 260;              // core alive cap, High. Mobile Spray scale still cuts the count.
         public float wallEdgeRate125 = 7200f;       // edge droplets, same launch as the core
-        public int wallEdgeCap125 = 4600;
+        public int wallEdgeCap125 = 90;
         public float wallOutM125 = 0.80f;           // outward drift of the wall top at its apex (m), off the outside edge, away from the turn
         public float sheetMaxH125 = 1.70f;          // cut/pull sheet apex cap (m); the tall wall is the turn wall only
         /// <summary>TURNWALL-B: floor on the preset count scale for the wall (SkiViewQuality.Spray is 0.4 / 0.7 / 1). Guards presence if a
@@ -108,10 +108,10 @@ namespace SkiView
         {
             var s = ski.gameObject.AddComponent<SkiSpray>();
             var shM = sheetMat != null ? sheetMat : drop;
-            s.sheet   = MakeSystem("SpraySheet", ski, shM,  4800, 0.96f, 1.02f, new Vector2(0.08f, 0.24f), 0.62f, 2.35f, streak: true);
-            s.rooster = MakeSystem("Rooster",    ski, shM,  2400, 0.82f, 1.00f, new Vector2(0.035f, 0.095f), 0.44f, 1.95f, streak: true);
+            s.sheet   = MakeSystem("SpraySheet", ski, shM,   300, 0.85f, 1.02f, new Vector2(0.14f, 0.30f), 0.58f, 2.10f, streak: true);
+            s.rooster = MakeSystem("Rooster",    ski, shM,   160, 0.72f, 1.00f, new Vector2(0.09f, 0.18f), 0.42f, 1.85f, streak: true);
             s.foam    = MakeFlatSystem("FoamTrail", ski, foamMat != null ? foamMat : shM, 900, 2.4f, new Vector2(0.10f, 0.18f), 0.16f, 1.6f);
-            s.legs    = MakeSystem("BootSpray",  ski, drop,  550, 0.48f, 1.05f, new Vector2(0.018f, 0.045f), 0.34f, 1.4f, streak: true);
+            s.legs    = MakeSystem("BootSpray",  ski, drop,   45, 0.45f, 1.05f, new Vector2(0.04f, 0.09f), 0.32f, 1.35f, streak: true);
             if (mistMat != null) s.mist = MakeSystem("SprayMist", ski, mistMat, 1400, 1.25f, 0.16f, new Vector2(0.18f, 0.42f), 0.14f, 2.6f, streak: false);
             s.EnsureProSprayTuning();
             return s;
@@ -210,9 +210,9 @@ namespace SkiView
             if (sheet != null)
             {
                 var sm = sheet.main;
-                sm.maxParticles = Mathf.Max(sm.maxParticles, 4800);
+                sm.maxParticles = Mathf.Min(sm.maxParticles, 300);
                 sm.startLifetime = new ParticleSystem.MinMaxCurve(0.68f, 1.06f);
-                sm.startSize = new ParticleSystem.MinMaxCurve(0.022f, 0.042f);   // separate droplets, large enough to read at chase distance
+                sm.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.30f);   // separate droplets, large enough to read at chase distance
                 sm.startColor = new Color(0.97f, 0.99f, 1f, 0.62f);
                 sm.gravityModifier = 1.08f;
                 var slv = sheet.limitVelocityOverLifetime;
@@ -232,9 +232,9 @@ namespace SkiView
                 {
                     // Round droplets, small on screen, so the carve reads as a curtain rather than a white sheet.
                     sr.renderMode = ParticleSystemRenderMode.Stretch;
-                    sr.velocityScale = 0.055f;
-                    sr.lengthScale = 1.65f;
-                    sr.maxParticleSize = 0.048f;
+                    sr.velocityScale = 0.075f;
+                    sr.lengthScale = 2.15f;
+                    sr.maxParticleSize = 0.32f;
                     var dropTex = WallCoreTex125();
                     if (dropTex != null && sr.sharedMaterial != null && sr.sharedMaterial.HasProperty("_BaseMap"))
                     {
@@ -247,9 +247,9 @@ namespace SkiView
             if (rooster != null)
             {
                 var rm = rooster.main;
-                rm.maxParticles = Mathf.Max(rm.maxParticles, 2400);
+                rm.maxParticles = Mathf.Min(rm.maxParticles, 160);
                 rm.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.90f);
-                rm.startSize = new ParticleSystem.MinMaxCurve(0.030f, 0.058f);
+                rm.startSize = new ParticleSystem.MinMaxCurve(0.09f, 0.18f);
                 rm.startColor = new Color(0.97f, 0.99f, 1f, 0.38f);
                 var rlv = rooster.limitVelocityOverLifetime;
                 rlv.enabled = false;
@@ -260,15 +260,15 @@ namespace SkiView
                 if (rr != null)
                 {
                     rr.renderMode = ParticleSystemRenderMode.Stretch;
-                    rr.velocityScale = 0.064f;
-                    rr.lengthScale = 1.88f;
-                    rr.maxParticleSize = 0.032f;
+                    rr.velocityScale = 0.075f;
+                    rr.lengthScale = 2.10f;
+                    rr.maxParticleSize = 0.26f;
                 }
             }
             if (mist != null)
             {
                 var mm = mist.main;
-                mm.maxParticles = Mathf.Max(mm.maxParticles, 1400);
+                mm.maxParticles = Mathf.Min(mm.maxParticles, 45);
                 mm.startLifetime = new ParticleSystem.MinMaxCurve(0.85f, 1.38f);
                 mm.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);   // haze between droplets, not cotton puffs
                 mm.startColor = new Color(0.97f, 0.99f, 1f, 0.10f);
@@ -671,10 +671,10 @@ namespace SkiView
             }
             var r = wall125.GetComponent<ParticleSystemRenderer>();
             // Billboard droplets. Stretch merged the carve into a flat white sheet.
-            r.renderMode = ParticleSystemRenderMode.Billboard;
-            r.velocityScale = 0f;
-            r.lengthScale = 1f;
-            r.maxParticleSize = 0.055f;
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = 0.068f;
+            r.lengthScale = 2.05f;
+            r.maxParticleSize = 0.34f;
             if (mat != null)
             {
                 // wall-only instance: do not write the shared Spray_sheet mat or spray_sheet.png.
@@ -697,7 +697,7 @@ namespace SkiView
             wallEdge125 = MakeSystem("TurnWallEdge125", transform, mat, wallEdgeCap125, 1.15f, 1.08f, new Vector2(0.018f, 0.034f), 0.74f, 1.16f, streak: true);
             WallBox125(wallEdge125);
             var re = wallEdge125.GetComponent<ParticleSystemRenderer>();
-            re.renderMode = ParticleSystemRenderMode.Billboard;
+            re.renderMode = ParticleSystemRenderMode.Stretch; re.velocityScale = 0.055f; re.lengthScale = 1.75f; re.maxParticleSize = 0.22f;
             re.velocityScale = 0f;
             re.lengthScale = 1f;
             re.maxParticleSize = 0.030f;

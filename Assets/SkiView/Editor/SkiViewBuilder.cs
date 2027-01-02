@@ -223,8 +223,8 @@ public static partial class SkiViewBuilder
         if (game.boatSprayPoint != null)
         {
             // pass 6: thin sheets + droplets (stretched streaks), not puffs
-            game.boatSpray = SkiSpray.MakeSystem("Boat_PropDroplets", game.boatSprayPoint, SprayMaterial(), 1500, 0.75f, 1.0f, new Vector2(0.018f, 0.05f), 0.6f, 1.15f, true);
-            game.boatSheet = SkiSpray.MakeSystem("Boat_TransomSheet", game.boatSprayPoint, SprayMaterial("sheet"), 2000, 0.5f, 1.0f, new Vector2(0.022f, 0.06f), 0.5f, 1.2f, true);
+            game.boatSpray = SkiSpray.MakeSystem("Boat_PropDroplets", game.boatSprayPoint, SprayMaterial(), 320, 0.75f, 1.0f, new Vector2(0.018f, 0.05f), 0.6f, 1.15f, true);
+            game.boatSheet = SkiSpray.MakeSystem("Boat_TransomSheet", game.boatSprayPoint, SprayMaterial("sheet"), 320, 0.5f, 1.0f, new Vector2(0.022f, 0.06f), 0.5f, 1.2f, true);
         }
         // pass 12: water reacting to the skier. Crash sheet (soft, larger), crash droplets (streaks), DWS plow spray (streaks)
         var fxRoot = new GameObject("SkierWaterFx").transform; fxRoot.SetParent(root, false);
