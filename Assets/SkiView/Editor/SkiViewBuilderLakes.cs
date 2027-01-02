@@ -34,15 +34,15 @@ public static partial class SkiViewBuilder
     static readonly Dictionary<string, (Color shallow, Color deep, Color bedTint, Color refl, float depthFade, float bedClarity, float shoreFade, float reflBlur, float reflMax, float sunSpec, float normalStrength)> LAKE_WATER_V01 =
         new Dictionary<string, (Color, Color, Color, Color, float, float, float, float, float, float, float)>
     {
-        { "cedarbend",   (new Color(0.10f, 0.48f, 0.45f), new Color(0.012f, 0.070f, 0.140f), new Color(0.14f, 0.46f, 0.43f), new Color(0.64f, 0.78f, 0.92f), 2.0f, 1.40f, 0.45f, 0.14f, 0.36f, 0.48f, 0.56f) },
-        { "gulfwind",    (new Color(0.10f, 0.56f, 0.56f), new Color(0.012f, 0.088f, 0.180f), new Color(0.14f, 0.52f, 0.54f), new Color(0.68f, 0.82f, 0.95f), 2.2f, 1.50f, 0.45f, 0.12f, 0.40f, 0.55f, 0.60f) },
-        { "harrowpond",  (new Color(0.10f, 0.48f, 0.48f), new Color(0.013f, 0.074f, 0.148f), new Color(0.14f, 0.46f, 0.46f), new Color(0.66f, 0.80f, 0.93f), 2.0f, 1.40f, 0.45f, 0.13f, 0.38f, 0.55f, 0.58f) },
-        { "heronmarsh",  (new Color(0.09f, 0.46f, 0.43f), new Color(0.012f, 0.068f, 0.128f), new Color(0.13f, 0.44f, 0.40f), new Color(0.58f, 0.72f, 0.86f), 1.9f, 1.35f, 0.45f, 0.15f, 0.32f, 0.30f, 0.55f) },
-        { "marrowind",   (new Color(0.10f, 0.50f, 0.52f), new Color(0.013f, 0.078f, 0.165f), new Color(0.14f, 0.48f, 0.50f), new Color(0.64f, 0.78f, 0.92f), 2.1f, 1.40f, 0.45f, 0.13f, 0.36f, 0.38f, 0.62f) },
-        { "saguaro",     (new Color(0.08f, 0.58f, 0.58f), new Color(0.012f, 0.095f, 0.195f), new Color(0.10f, 0.54f, 0.56f), new Color(0.66f, 0.80f, 0.94f), 2.1f, 1.25f, 0.50f, 0.12f, 0.35f, 0.48f, 0.56f) },
-        { "saltwhite",   (new Color(0.09f, 0.58f, 0.58f), new Color(0.012f, 0.092f, 0.190f), new Color(0.12f, 0.54f, 0.56f), new Color(0.68f, 0.82f, 0.95f), 2.2f, 1.45f, 0.45f, 0.12f, 0.38f, 0.55f, 0.56f) },
-        { "tallpine",    (new Color(0.11f, 0.50f, 0.54f), new Color(0.014f, 0.078f, 0.170f), new Color(0.15f, 0.48f, 0.52f), new Color(0.66f, 0.80f, 0.92f), 2.0f, 1.45f, 0.45f, 0.14f, 0.35f, 0.22f, 0.56f) },
-        { "villaserena", (new Color(0.09f, 0.52f, 0.62f), new Color(0.012f, 0.085f, 0.215f), new Color(0.12f, 0.50f, 0.60f), new Color(0.68f, 0.82f, 0.96f), 2.2f, 1.50f, 0.45f, 0.12f, 0.40f, 0.55f, 0.58f) },
+        { "cedarbend",   (new Color(0.14f, 0.58f, 0.52f), new Color(0.010f, 0.060f, 0.135f), new Color(0.17f, 0.54f, 0.48f), new Color(0.74f, 0.86f, 0.96f), 2.6f, 1.85f, 0.45f, 0.11f, 0.40f, 0.78f, 0.70f) },
+        { "gulfwind",    (new Color(0.12f, 0.64f, 0.62f), new Color(0.010f, 0.080f, 0.180f), new Color(0.16f, 0.58f, 0.58f), new Color(0.78f, 0.90f, 0.98f), 2.6f, 1.80f, 0.45f, 0.10f, 0.46f, 0.88f, 0.72f) },
+        { "harrowpond",  (new Color(0.13f, 0.58f, 0.54f), new Color(0.011f, 0.066f, 0.142f), new Color(0.16f, 0.54f, 0.50f), new Color(0.76f, 0.88f, 0.96f), 2.5f, 1.75f, 0.45f, 0.11f, 0.42f, 0.82f, 0.70f) },
+        { "heronmarsh",  (new Color(0.13f, 0.56f, 0.46f), new Color(0.010f, 0.058f, 0.115f), new Color(0.16f, 0.52f, 0.42f), new Color(0.72f, 0.84f, 0.94f), 2.5f, 1.75f, 0.45f, 0.12f, 0.38f, 0.68f, 0.68f) },
+        { "marrowind",   (new Color(0.12f, 0.60f, 0.58f), new Color(0.011f, 0.072f, 0.162f), new Color(0.16f, 0.56f, 0.54f), new Color(0.74f, 0.86f, 0.96f), 2.6f, 1.75f, 0.45f, 0.11f, 0.42f, 0.72f, 0.74f) },
+        { "saguaro",     (new Color(0.10f, 0.68f, 0.66f), new Color(0.010f, 0.085f, 0.195f), new Color(0.14f, 0.62f, 0.62f), new Color(0.78f, 0.90f, 1.00f), 2.7f, 1.70f, 0.50f, 0.09f, 0.45f, 0.92f, 0.70f) },
+        { "saltwhite",   (new Color(0.11f, 0.66f, 0.64f), new Color(0.010f, 0.084f, 0.190f), new Color(0.15f, 0.60f, 0.60f), new Color(0.78f, 0.90f, 0.98f), 2.7f, 1.80f, 0.45f, 0.10f, 0.45f, 0.88f, 0.70f) },
+        { "tallpine",    (new Color(0.14f, 0.58f, 0.58f), new Color(0.012f, 0.070f, 0.165f), new Color(0.17f, 0.54f, 0.56f), new Color(0.76f, 0.88f, 0.96f), 2.5f, 1.80f, 0.45f, 0.11f, 0.40f, 0.55f, 0.68f) },
+        { "villaserena", (new Color(0.11f, 0.62f, 0.68f), new Color(0.010f, 0.078f, 0.210f), new Color(0.14f, 0.56f, 0.64f), new Color(0.78f, 0.90f, 1.00f), 2.7f, 1.85f, 0.45f, 0.09f, 0.46f, 0.88f, 0.70f) },
     };
     [Serializable] class LakeMood
     {
@@ -430,6 +430,70 @@ public static partial class SkiViewBuilder
     // SV_U_colin_waterline_v02: smooth height-driven waterline splatmap band (0.5-1.5 m damp earth/sand -> grass)
     // Uses separable radius-6 3-pass blur on height to eliminate 3.1 m heightmap sawtooth on Saguaro,
     // removes dark waterline bands on Heron Marsh / Cedar Bend, and replaces Heron Marsh far-bank grey-brown strip with green grass.
+    // SV_U_colin_waterline_v03: smooth TerrainData heightmap near y=0 waterline to remove 3.125 m/texel stair-step scalloping
+    internal static void SmoothWaterlineHeightmap(TerrainData td, float ymin, string lakeId)
+    {
+        if (td == null) return;
+        int hr = td.heightmapResolution;
+        float sy = td.size.y;
+        var H = td.GetHeights(0, 0, hr, hr);
+        var wH = new float[hr, hr];
+        for (int y = 0; y < hr; y++)
+            for (int x = 0; x < hr; x++)
+                wH[y, x] = H[y, x] * sy + ymin;
+
+        // 5-pass separable radius-4 box blur -> smooth Gaussian contour across waterline
+        var tmp = new float[hr, hr];
+        var wSmooth = wH;
+        int rad = 4;
+        for (int pass = 0; pass < 5; pass++)
+        {
+            for (int y = 0; y < hr; y++)
+            {
+                float sum = 0f; int cnt = 0;
+                for (int k = 0; k <= rad && k < hr; k++) { sum += wSmooth[y, k]; cnt++; }
+                for (int x = 0; x < hr; x++)
+                {
+                    if (x + rad < hr && x > 0) { sum += wSmooth[y, x + rad]; cnt++; }
+                    if (x - rad - 1 >= 0) { sum -= wSmooth[y, x - rad - 1]; cnt--; }
+                    tmp[y, x] = sum / cnt;
+                }
+            }
+            var dst = new float[hr, hr];
+            for (int x = 0; x < hr; x++)
+            {
+                float sum = 0f; int cnt = 0;
+                for (int k = 0; k <= rad && k < hr; k++) { sum += tmp[k, x]; cnt++; }
+                for (int y = 0; y < hr; y++)
+                {
+                    if (y + rad < hr && y > 0) { sum += tmp[y + rad, x]; cnt++; }
+                    if (y - rad - 1 >= 0) { sum -= tmp[y - rad - 1, x]; cnt--; }
+                    dst[y, x] = sum / cnt;
+                }
+            }
+            wSmooth = dst;
+        }
+
+        float invSy = 1f / Mathf.Max(sy, 0.001f);
+        var HOut = new float[hr, hr];
+        for (int y = 0; y < hr; y++)
+        {
+            for (int x = 0; x < hr; x++)
+            {
+                float h = wH[y, x];
+                // Smoothly concentrated around y = 0 (-2.4 m .. +2.4 m), preserving uphill houses/docks & deep lakebed
+                float bw = Mathf.Exp(-(h * h) / (1.55f * 1.55f));
+                float blended = Mathf.Lerp(h, wSmooth[y, x], bw * 0.94f);
+                HOut[y, x] = Mathf.Clamp01((blended - ymin) * invSy);
+            }
+        }
+        td.SetHeights(0, 0, HOut);
+        EditorUtility.SetDirty(td);
+        Debug.Log($"[SkiView] SmoothWaterlineHeightmap({lakeId}): hr={hr}, rad={rad}x5");
+    }
+
+    // SV_U_colin_waterline_v03: smooths waterline alphamaps on top of smoothed heightmap, softens Heron close damp earth band,
+    // and blends Heron Marsh wide far banks seamlessly into organic varied green grass.
     internal static void SmoothWaterlineAlphamaps(TerrainData td, float ymin, string lakeId, string style)
     {
         int ar = td.alphamapResolution;
@@ -439,7 +503,7 @@ public static partial class SkiViewBuilder
             for (int x = 0; x < ar; x++)
                 hGrid[y, x] = td.GetInterpolatedHeight((x + 0.5f) / ar, (y + 0.5f) / ar) + ymin;
 
-        // Separable 3-pass radius-6 box blur (approximates wide Gaussian) -> silky smooth contour, zero sawtooth!
+        // Separable 3-pass radius-6 box blur -> silky smooth contour, zero sawtooth
         var tmp = new float[ar, ar];
         var hSmooth = hGrid;
         int rad = 6;
@@ -481,54 +545,58 @@ public static partial class SkiViewBuilder
             {
                 float h = hSmooth[y, x];
                 float w0 = a[y, x, 0], w1 = a[y, x, 1], w2 = a[y, x, 2], w3 = a[y, x, 3];
+                float n1 = Mathf.PerlinNoise(x * 0.032f + 11.3f, y * 0.032f + 7.1f);
+                float n2 = Mathf.PerlinNoise(x * 0.085f + 3.7f,  y * 0.085f + 19.4f);
+                float nMix = n1 * 0.65f + n2 * 0.35f;
 
                 if (isDesert)
                 {
-                    // Saguaro: Layer 0 = Alfalfa (green), Layer 1 = Granite (warm tan sand), Layer 2 = DesertFloor, Layer 3 = Gravel
-                    // Smooth, narrow damp-sand band (y=-0.10 to +0.20 m) feathering smoothly into green bank grass
-                    if (h < 0.90f)
+                    if (h < 0.95f)
                     {
-                        float sandBand = 1f - Mathf.SmoothStep(-0.08f, 0.22f, h);
-                        float desertKeep = Mathf.Clamp01((w2 - 0.45f) * 2.2f) * Mathf.SmoothStep(0.35f, 0.80f, h);
-                        w1 = sandBand * 0.65f;
-                        w3 = sandBand * 0.20f;
+                        float sandBand = 1f - Mathf.SmoothStep(-0.12f, 0.24f + (n2 - 0.5f) * 0.08f, h);
+                        float desertKeep = Mathf.Clamp01((w2 - 0.45f) * 2.2f) * Mathf.SmoothStep(0.35f, 0.85f, h);
+                        w1 = sandBand * 0.68f;
+                        w3 = sandBand * 0.18f;
                         w2 = desertKeep;
                         w0 = Mathf.Max(0f, 1f - w1 - w3 - w2);
                     }
                 }
+                else if (isHeron)
+                {
+                    // Soft damp earth band at shoreline (-0.18 .. +0.42 m) feathering seamlessly into lush organic meadow grass
+                    // Zero hard contour step at h=0.70, zero flat pale far-bank bands!
+                    float dampBand = 1f - Mathf.SmoothStep(-0.18f, 0.42f + (n2 - 0.5f) * 0.12f, h);
+                    float farGrass = Mathf.SmoothStep(0.25f, 1.40f, h);
+                    float grassMix = 1f - dampBand;
+                    w3 = dampBand * 0.78f;
+                    float roughPatch = Mathf.Clamp01((nMix - 0.38f) * 1.4f) * (0.14f + 0.10f * farGrass);
+                    float forestPatch = Mathf.Clamp01((n1 - 0.62f) * 1.8f) * 0.08f * farGrass;
+                    w1 = grassMix * roughPatch;
+                    w2 = grassMix * forestPatch;
+                    w0 = Mathf.Max(0f, 1f - w3 - w1 - w2);
+                }
                 else
                 {
-                    // Heron Marsh & Cedar Bend: Layer 0 = Lawn, Layer 1 = Rough grass, Layer 2 = Forest floor, Layer 3 = Gravel/damp earth
-                    float dampBand = 1f - Mathf.SmoothStep(-0.05f, 0.20f, h);
-                    if (h < 0.70f)
+                    // Cedar Bend & other PNW/temperate lakes
+                    float dampBand = 1f - Mathf.SmoothStep(-0.08f, 0.26f + (n2 - 0.5f) * 0.08f, h);
+                    if (h < 0.80f)
                     {
                         float grassMix = 1f - dampBand;
                         float roughRatio = Mathf.Clamp01(w1 / Mathf.Max(0.001f, w0 + w1));
-                        w3 = dampBand * 0.68f;
-                        w0 = grassMix * (1f - roughRatio * 0.40f) + dampBand * 0.32f;
-                        w1 = grassMix * (roughRatio * 0.40f);
-                        w2 = isHeron ? 0f : w2 * Mathf.SmoothStep(0.35f, 0.70f, h);
-                    }
-                    else if (isHeron)
-                    {
-                        // Eliminate Heron Marsh wide's flat grey-brown strip behind the far-bank grass
-                        float excess = w3 + w2 * 0.85f;
-                        w3 = 0f;
-                        w2 = w2 * 0.15f;
-                        w0 = w0 + excess * 0.60f;
-                        w1 = w1 + excess * 0.40f;
+                        w3 = dampBand * 0.72f;
+                        w0 = grassMix * (1f - roughRatio * 0.35f) + dampBand * 0.28f;
+                        w1 = grassMix * (roughRatio * 0.35f);
+                        w2 = w2 * Mathf.SmoothStep(0.35f, 0.75f, h);
                     }
                 }
-
-                float sum = w0 + w1 + w2 + w3 + 1e-5f;
-                aOut[y, x, 0] = w0 / sum;
-                aOut[y, x, 1] = w1 / sum;
-                aOut[y, x, 2] = w2 / sum;
-                aOut[y, x, 3] = w3 / sum;
+                float sum = w0 + w1 + w2 + w3;
+                if (sum < 0.0001f) { w0 = 1f; sum = 1f; }
+                aOut[y, x, 0] = w0 / sum; aOut[y, x, 1] = w1 / sum; aOut[y, x, 2] = w2 / sum; aOut[y, x, 3] = w3 / sum;
             }
         }
         td.SetAlphamaps(0, 0, aOut);
         EditorUtility.SetDirty(td);
+        Debug.Log($"[SkiView] SmoothWaterlineAlphamaps({lakeId}): ar={ar}");
     }
 
     // ------------------------------------------------------------------ water
