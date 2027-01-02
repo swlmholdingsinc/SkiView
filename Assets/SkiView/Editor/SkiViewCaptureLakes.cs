@@ -776,6 +776,24 @@ public static partial class SkiViewCapture
         Debug.Log("[SkiView] realism pass shots done");
     }
 
+    /// <summary>Bank stills after a shore fix. Full lake obliques stay on LakeShotsAll13.</summary>
+    public static void ShoreRecheckShots()
+    {
+        Directory.CreateDirectory(OutDir);
+        LakeShots("heronmarsh");
+        LakeShots("saguaro");
+        LakeShots("cedarbend");
+        Debug.Log("[SkiView] shore recheck shots done");
+    }
+
+    /// <summary>This run: skier waterline, trick, jump flight, then three bank rechecks.</summary>
+    public static void RunRecheckShots()
+    {
+        FinishPassShots();
+        ShoreRecheckShots();
+        Debug.Log("[SkiView] run recheck shots done");
+    }
+
     /// <summary>Skier, trick, and home jump stills after a realism fix. Lake obliques stay on LakeShotsAll13.</summary>
     public static void FinishPassShots()
     {

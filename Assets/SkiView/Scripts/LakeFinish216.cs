@@ -35,6 +35,7 @@ namespace SkiView
 
             SoftenBanks();
             SoftenShoreLip();
+            HideRipRapTrees();
             HideRetainingWalls();
             HideShoreWalls();
             SetBackMeshTrees(game);
@@ -406,6 +407,33 @@ namespace SkiView
             }
         }
 
+        /// <summary>Riprap rocks planted as terrain trees read as a retaining wall along the bank. Drop those instances from the runtime terrain.</summary>
+        static void HideRipRapTrees()
+        {
+            var terrain = Terrain.activeTerrain;
+            if (terrain == null || terrain.terrainData == null) return;
+            var td = terrain.terrainData;
+            var protos = td.treePrototypes;
+            if (protos == null || protos.Length == 0) return;
+            var keep = new List<TreeInstance>(td.treeInstanceCount);
+            int removed = 0;
+            foreach (var ti in td.treeInstances)
+            {
+                int idx = ti.prototypeIndex;
+                string prefab = idx >= 0 && idx < protos.Length && protos[idx].prefab != null ? protos[idx].prefab.name : "";
+                if (prefab.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || prefab.IndexOf("Riprap", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    removed++;
+                    continue;
+                }
+                keep.Add(ti);
+            }
+            if (removed == 0) return;
+            td.treeInstances = keep.ToArray();
+            Debug.Log($"[SkiView] lake finish: removed {removed} riprap rocks from the bank");
+        }
+
         /// <summary>A shoreline strip that is still a vertical rock face reads as a retaining wall. Hide those faces so the lawn meets the water.</summary>
         static void HideShoreWalls()
         {
@@ -414,6 +442,7 @@ namespace SkiView
             {
                 if (r == null || !r.enabled) continue;
                 string name = r.name;
+                if (name.IndexOf("ShorelineEdgingFinish", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 if (name.IndexOf("Dock", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 if (name.IndexOf("House", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 if (name.IndexOf("Ramp", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
@@ -430,10 +459,26 @@ namespace SkiView
                     shoreName = mn.IndexOf("ShoreRock", System.StringComparison.OrdinalIgnoreCase) >= 0
                         || mn.IndexOf("seawall", System.StringComparison.OrdinalIgnoreCase) >= 0;
                 }
+                if (!shoreName && r.sharedMaterial != null)
+                {
+                    string mn = r.sharedMaterial.name;
+                    shoreName = mn.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        || mn.IndexOf("ShoreDesert", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                }
+                if (!shoreName)
+                {
+                    shoreName = name.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        || name.IndexOf("Riprap", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                }
                 if (!shoreName) continue;
-                if (b.size.y < 0.28f || b.min.y > 0.55f || b.max.y < 0.08f || b.max.y > 3.2f) continue;
+                // A shoreline strip around the whole lake can be taller than 3.2 m and still read as a wall at the water.
+                bool longShore = b.size.x > 20f || b.size.z > 20f;
+                if (b.size.y < 0.28f || b.min.y > 0.55f || b.max.y < 0.08f) continue;
+                if (!longShore && b.max.y > 3.2f) continue;
                 // Riprap is a row of small rocks. Skipping anything under 4 m left that wall standing.
-                bool rockBank = name.IndexOf("Rock", System.StringComparison.OrdinalIgnoreCase) >= 0 && b.min.y < 0.45f;
+                bool rockBank = (name.IndexOf("Rock", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Riprap", System.StringComparison.OrdinalIgnoreCase) >= 0) && b.min.y < 0.45f;
                 if (!rockBank && b.size.x < 4f && b.size.z < 4f) continue;
                 r.enabled = false;
                 n++;

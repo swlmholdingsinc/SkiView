@@ -1063,8 +1063,9 @@ namespace SkiView
             bool slalom125 = !J && !trickOn125;   // r6b7 B2
             if (handBind125 && lH && rH) { lH.localPosition = handBindL125; rH.localPosition = handBindR125; }   // r6b7 B1: restore fixed bone lengths
             Transform fb = J ? jumpBootL : frontBoot, rb = J ? jumpBootR : rearBoot;
-            // Deep sit: leave the ski where the start seated it on the water. PoseSki would drag it down to the sunk feet.
-            if (!J && dwsDepth <= 0.55f) PoseSki(root, s, carve);
+            // Deep sit and the first rise: leave the ski where the start seated it under the water.
+            // PoseSki at 0.55 depth put the deck back on the surface while the skier was still coming up.
+            if (!J && dwsDepth <= 0.22f) PoseSki(root, s, carve);
             float sw = J ? 0f : Mathf.Clamp01(Mathf.InverseLerp(stretchFrom01, stretchFull01, rope01)) * Mathf.SmoothStep(0f, 1f, releaseWLeg) * s;
             Stretch01 = sw;
             float edge01n = Mathf.Clamp01(Mathf.Abs(edgeSigned) / 0.35f);

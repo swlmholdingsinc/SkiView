@@ -518,7 +518,7 @@ public static partial class SkiViewCapture
                 StepUntil(game, () => game.jphase == SkiViewGame.JPhase.Flight && game.JumpT >= 0.08f, 2f, 1f / 60f);
                 Shot(cam, game, "jump_4_takeoff", () => { Vector3 c = lip + side * 14f + fwd * 2.0f + Vector3.up * 2.2f; c = ClearSolidCam(c, Sk(0.6f)); cam.transform.position = c; cam.transform.LookAt(Vector3.Lerp(Sk(0.6f), lip, 0.25f)); cam.fieldOfView = Fov(c, Sk(0.6f), 8f); });
             }
-            StepUntil(game, () => game.jphase == SkiViewGame.JPhase.Flight && game.JumpVel.y <= 0.4f, 3f, 1f / 60f);
+            StepUntil(game, () => game.jphase == SkiViewGame.JPhase.Flight && game.JumpVel.y <= 0.4f && game.skier != null && game.skier.position.y > 1.4f && Vector3.Dot(game.skier.position - lip, fwd) > 6f, 3f, 1f / 60f);
             if (rc.stills)
             {
                 if (rc.name == "ideal")
@@ -540,10 +540,11 @@ public static partial class SkiViewCapture
                         Vector3 at = game.skier != null ? game.skier.position + Vector3.up * 0.55f : Sk(0.5f);
                         Vector3 c = at + sv * 9f + Vector3.up * 0.35f;
                         if (c.y < at.y) c.y = at.y;
+                        c = ClearSolidCam(c, at);
                         cam.transform.position = c;
                         cam.transform.LookAt(at);
                         cam.fieldOfView = Fov(c, at, 3.4f);
-                        Debug.Log($"[SkiView] jump5b cam={c.ToString("F2")} at={at.ToString("F2")} skierY={(game.skier != null ? game.skier.position.y : -9f):0.00}");
+                        Debug.Log($"[SkiView] jump5b cam={c.ToString("F2")} at={at.ToString("F2")} skierY={(game.skier != null ? game.skier.position.y : -9f):0.00} phase={game.jphase}");
                     });
                 }
             }
