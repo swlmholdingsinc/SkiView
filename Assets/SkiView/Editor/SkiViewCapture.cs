@@ -844,6 +844,16 @@ public static partial class SkiViewCapture
                     if (skins[i] != null && skins[i].enabled) { skin = skins[i].name + "@" + skins[i].bounds.center.ToString("F2") + " sz=" + skins[i].bounds.size.ToString("F2"); break; }
             }
             string skiP = game.ski != null ? game.ski.position.ToString("F2") : "-";
+            if (game.ski != null && (n.StartsWith("dws_") || n.StartsWith("fall_3") || n.StartsWith("rider_pull")))
+            {
+                Debug.Log($"[SkiView] skiscale {n} skiScale={game.ski.lossyScale.ToString("F3")} skiEuler={game.ski.eulerAngles.ToString("F1")}");
+                foreach (var sr in game.ski.GetComponentsInChildren<Renderer>(false))
+                {
+                    if (sr == null || !sr.enabled || sr is ParticleSystemRenderer) continue;
+                    if (sr.name.IndexOf("SkiV3", System.StringComparison.OrdinalIgnoreCase) < 0 && sr.name.IndexOf("Bind", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    Debug.Log($"[SkiView] skibounds {n} {sr.name} scale={sr.transform.lossyScale.ToString("F3")} c={sr.bounds.center.ToString("F2")} min={sr.bounds.min.ToString("F2")} max={sr.bounds.max.ToString("F2")} size={sr.bounds.size.ToString("F2")}");
+                }
+            }
             if (game.skier != null && (n.StartsWith("dws_") || n.StartsWith("fall_3")))
             {
                 foreach (var br in game.skier.GetComponentsInChildren<SkinnedMeshRenderer>(false))

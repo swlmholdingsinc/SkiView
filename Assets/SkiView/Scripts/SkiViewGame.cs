@@ -673,7 +673,7 @@ namespace SkiView
                     float tt = Mathf.Max(0f, actionT - fallSkiDetachT);
                     Vector3 drift = skiFloatDir * (0.35f * (1f - Mathf.Exp(-tt * 0.6f)));
                     Vector3 rest = skiFloatPos + drift;
-                    rest.y = 0.03f + Mathf.Sin(simTime * 2.3f) * 0.012f;   // ski floats on the surface, never hangs in the air
+                    rest.y = 0.08f + Mathf.Sin(simTime * 2.3f) * 0.012f;   // ski floats on the surface, above the waterline clip
                     float pop = Mathf.Clamp01(tt / 0.45f);
                     Vector3 from = flat; from.y = 0.12f;
                     Vector3 p = Vector3.Lerp(from, rest, pop) + Vector3.up * (Mathf.Sin(pop * Mathf.PI) * 0.35f);
@@ -681,7 +681,11 @@ namespace SkiView
                     Quaternion floatRot = Quaternion.LookRotation(skiFloatDir) * Quaternion.Euler(Mathf.Sin(simTime * 1.7f) * 2f, 0f, 4f + Mathf.Sin(simTime * 2.3f) * 3f);
                     Quaternion spin = Quaternion.LookRotation(skiFloatDir) * Quaternion.Euler(-60f + 60f * pop, pop * 220f, 0f);
                     ski.SetPositionAndRotation(p, pop < 1f ? spin : floatRot);
-                    if (pop >= 1f) SeatSkiOnWater(ski);
+                    if (pop >= 1f)
+                    {
+                        float low = SkiBottomY(ski);
+                        if (low < 0.05f) ski.position += Vector3.up * (0.05f - low);
+                    }
                     if (tt >= 0.45f && splash[2].w == 0f) splash[2] = new Vector4(rest.x, rest.z, simTime, 0.35f);   // the ski lands
                 }
             }
@@ -1360,18 +1364,26 @@ namespace SkiView
                 if (top > -0.05f) ski.position += Vector3.down * (top + 0.08f);
                 else if (top < -0.22f) ski.position += Vector3.up * (-0.10f - top);
             }
-            // The deck can still sit on the surface after the boots are wet. Keep every ski renderer under until the skier planes.
+            // Renderer bounds lag a frame and can report the deck still on the surface after the ski has already sunk.
+            // Reading them again in the same pose pass walked the ski down to the lake bed. Boots move with the ski now.
             float deck = float.NegativeInfinity;
-            var deckRs = ski.GetComponentsInChildren<Renderer>();
-            for (int i = 0; i < deckRs.Length; i++)
+            if (rig != null && rig.frontBoot != null && rig.rearBoot != null)
+                deck = Mathf.Max(rig.frontBoot.position.y, rig.rearBoot.position.y) + 0.04f;
+            else
             {
-                if (deckRs[i] == null || !deckRs[i].enabled || deckRs[i] is ParticleSystemRenderer) continue;
-                deck = Mathf.Max(deck, deckRs[i].bounds.max.y);
+                var deckRs = ski.GetComponentsInChildren<Renderer>();
+                for (int i = 0; i < deckRs.Length; i++)
+                {
+                    if (deckRs[i] == null || !deckRs[i].enabled || deckRs[i] is ParticleSystemRenderer) continue;
+                    deck = Mathf.Max(deck, deckRs[i].bounds.max.y);
+                }
             }
-            // Clear water still shows a deck that sits just under the film. Keep the whole ski below the surface until the skier planes.
-            if (deck > -0.12f) ski.position += Vector3.down * (deck + 0.14f);
-            // Bounds can lag a frame behind the mesh. While the sit is still deep, keep the ski origin well under the film.
-            if (WaterDepth > 0.28f && ski.position.y > -0.58f)
+            // Chest-deep, the deck stays under the film. As the skier rises, let the ski come up with the boots
+            // instead of pinning it near the lake bed after the feet have already left the sit.
+            float deckFloor = Mathf.Lerp(-0.02f, -0.14f, Mathf.InverseLerp(0.18f, 0.70f, WaterDepth));
+            if (deck > deckFloor) ski.position += Vector3.down * (deck - deckFloor);
+            // Bounds can lag a frame behind the mesh. While the sit is still chest-deep, keep the ski origin well under the film.
+            if (WaterDepth > 0.55f && ski.position.y > -0.58f)
             {
                 Vector3 sunk = ski.position;
                 sunk.y = -0.58f - 0.16f * WaterDepth;
@@ -1387,7 +1399,9 @@ namespace SkiView
             float tt = Mathf.Max(0f, actionT - fallSkiDetachT);
             Vector3 drift = skiFloatDir * (0.35f * (1f - Mathf.Exp(-tt * 0.6f)));
             Vector3 rest = skiFloatPos + drift;
-            rest.y = 0.03f;
+            // The ski shader discards fragments below the waterline clip (0.045) while the vest float cover is on.
+            // A deck parked at 0.03 m is entirely under that cut, so the floating ski disappears.
+            rest.y = 0.08f;
             float pop = Mathf.Clamp01(tt / 0.45f);
             Vector3 from = skierPos; from.y = 0.12f;
             Vector3 p = Vector3.Lerp(from, rest, pop);
@@ -1398,7 +1412,11 @@ namespace SkiView
             foreach (var t in ski.GetComponentsInChildren<Transform>(true))
                 if (t != null && t.name.IndexOf("SkiV3", System.StringComparison.OrdinalIgnoreCase) >= 0 && t.name.IndexOf("LOD", System.StringComparison.OrdinalIgnoreCase) < 0)
                     AlignSkiV3207(t);
-            if (pop >= 1f) SeatSkiOnWater(ski);
+            if (pop >= 1f)
+            {
+                float low = SkiBottomY(ski);
+                if (low < 0.05f) ski.position += Vector3.up * (0.05f - low);
+            }
         }
 
         static float SkiBottomY(Transform skiT)
