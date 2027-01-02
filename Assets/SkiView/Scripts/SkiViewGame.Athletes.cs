@@ -16,7 +16,7 @@ namespace SkiView
         static readonly Athlete[] CurrentAthletes = {
             new Athlete { name = "COLE BENNETT", female = false, height = 1.00f, shoulderX = 1f, hipX = 1f, vestA = new Color(0.08f,0.14f,0.38f), vestB = new Color(0.1f,0.8f,0.9f), hair = new Color(0.28f,0.18f,0.11f) },
             new Athlete { name = "HANNAH BROOKS", female = true, height = 0.94f, shoulderX = 1.00f, hipX = 1.00f, vestA = new Color(1f,0.45f,0.38f), vestB = new Color(0.1f,0.6f,0.6f), hair = new Color(0.58f,0.44f,0.26f) },
-            new Athlete { name = "TYLER ROSS", female = false, height = 1.01f, shoulderX = 1f, hipX = 1f, vestA = new Color(0.2f,0.2f,0.22f), vestB = new Color(0.6f,0.95f,0.1f), hair = new Color(0.74f,0.60f,0.38f) },
+            new Athlete { name = "Mercer B", female = false, height = 1.01f, shoulderX = 1f, hipX = 1f, vestA = new Color(0.2f,0.2f,0.22f), vestB = new Color(0.6f,0.95f,0.1f), hair = new Color(0.74f,0.60f,0.38f) },
             new Athlete { name = "SOFIA LIND", female = true, height = 0.93f, shoulderX = 1.00f, hipX = 1.00f, vestA = new Color(0.7f,0.05f,0.1f), vestB = Color.white, hair = new Color(0.16f,0.10f,0.06f) },
         };
         public static Athlete[] Athletes => RosterAssetsExist() ? RosterAthletes : CurrentAthletes;
@@ -241,7 +241,7 @@ namespace SkiView
             Color iris = at.name == "LINNET" || at.name.Contains("HANNAH") ? new Color(0.28f, 0.42f, 0.18f)
                 : at.name == "HARRIER" ? new Color(0.42f, 0.50f, 0.58f)
                 : at.name.Contains("COLE") ? new Color(0.28f,0.13f,0.045f)
-                : at.name.Contains("TYLER") ? new Color(0.48f,0.32f,0.16f)
+                : (at.name.Contains("TYLER") || at.name.Contains("Mercer")) ? new Color(0.48f,0.32f,0.16f)
                 : at.name.Contains("SOFIA") ? new Color(0.22f,0.12f,0.08f)
                 : new Color(0.18f, 0.10f, 0.06f);
             foreach (var go in new[] { faceMale125, faceFemale125 })
