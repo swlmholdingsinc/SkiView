@@ -14,6 +14,8 @@ namespace SkiView
     {
         static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         SkiViewGame game; float next; bool boatLogged; int seatLogged;
+        readonly System.Collections.Generic.List<Renderer> rendBuf = new System.Collections.Generic.List<Renderer>(64);
+        readonly System.Collections.Generic.List<Material> matBuf = new System.Collections.Generic.List<Material>(8);
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
@@ -39,18 +41,22 @@ namespace SkiView
         {
             if (Time.unscaledTime < next) return; next = Time.unscaledTime + 0.5f;
             if (game == null) game = FindFirstObjectByType<SkiViewGame>(); if (game == null || game.skier == null) return;
-            foreach (var r in game.skier.GetComponentsInChildren<Renderer>(false))
+            rendBuf.Clear();
+            game.skier.GetComponentsInChildren(false, rendBuf);
+            for (int ri = 0; ri < rendBuf.Count; ri++)
             {
+                var r = rendBuf[ri];
+                if (r == null) continue;
                 if (r.name.StartsWith("SeeleyCrest_")) { var s = r.bounds.size; if (Mathf.Max(s.x, Mathf.Max(s.y, s.z)) > 1f) { var t = r.transform; float k = 0.23f / Mathf.Max(s.x, Mathf.Max(s.y, s.z)); t.localScale *= k; if (DiagLog) Debug.Log("[SkiView] w2m3fix crest decal " + t.parent.name + "/" + t.name + " was " + s.ToString("0.00") + " m -> x" + k.ToString("0.0000", IC)); } continue; }
                 if (!(r is MeshRenderer)) continue;
-                var mats = r.sharedMaterials; bool ch = false;
-                for (int i = 0; i < mats.Length; i++)
+                matBuf.Clear(); r.GetSharedMaterials(matBuf); bool ch = false;
+                for (int i = 0; i < matBuf.Count; i++)
                 {
-                    var m = mats[i]; if (m == null || !m.name.Contains("M_W2_") || m.name.EndsWith("_w2m3") || m.name.Contains("_coat")) continue;
+                    var m = matBuf[i]; if (m == null || !m.name.Contains("M_W2_") || m.name.EndsWith("_w2m3") || m.name.Contains("_coat")) continue;
                     string key = m.name.Contains("Hull") ? (m.name.Contains("Slalom") ? "Slalom" : m.name.Contains("Jump") ? "Jump" : m.name.Contains("Trick") ? "Trick" : null) : "Hardware";
-                    if (key == null) continue; mats[i] = Make(m, key); ch = true;
+                    if (key == null) continue; matBuf[i] = Make(m, key); ch = true;
                 }
-                if (ch) r.sharedMaterials = mats;
+                if (ch) r.SetSharedMaterials(matBuf);
             }
             if (seatLogged < 2 && game.ski != null && game.rig != null && Time.timeSinceLevelLoad > 3f)
             {

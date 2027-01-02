@@ -40,7 +40,10 @@ namespace SkiView
             P_Smoothness = Shader.PropertyToID("_Smoothness"), P_Metallic = Shader.PropertyToID("_Metallic"), P_BumpScale = Shader.PropertyToID("_BumpScale");
 
         readonly HashSet<int> done = new HashSet<int>();
+        readonly HashSet<int> skinMatIds = new HashSet<int>();
         readonly List<Renderer> bodyR = new List<Renderer>();
+        readonly List<Renderer> scanR = new List<Renderer>(64);
+        readonly List<Material> scanM = new List<Material>(8);
         float nextScan, waterY; bool haveY, logged;
         int nSkin, nFace, nVestM, nVestF; bool vestFMask;
 
@@ -76,25 +79,36 @@ namespace SkiView
         {
             bodyR.Clear();
             bool vestFound = false;
-            foreach (var r in g.skier.GetComponentsInChildren<Renderer>(true))
+            scanR.Clear();
+            g.skier.GetComponentsInChildren(true, scanR);
+            for (int ri = 0; ri < scanR.Count; ri++)
             {
+                var r = scanR[ri];
                 if (r == null || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer) continue;
-                var ms = r.sharedMaterials; if (ms == null) continue;
+                scanM.Clear(); r.GetSharedMaterials(scanM);
                 bool skinHere = false;
-                for (int i = 0; i < ms.Length; i++)
+                for (int i = 0; i < scanM.Count; i++)
                 {
-                    var m = ms[i]; if (m == null || m.shader == null) continue;
-                    if (m.shader.name == "SkiView/HumanSkin") { skinHere = true; Skin(m); }
+                    var m = scanM[i]; if (m == null || m.shader == null) continue;
+                    int mid = m.GetInstanceID();
+                    if (skinMatIds.Contains(mid)) { skinHere = true; continue; }
+                    if (done.Contains(mid)) { vestFound = true; continue; }
+                    if (IsHumanSkin(m)) { skinHere = true; Skin(m); }
                     else if (m.name.StartsWith("M_125_Vest")) { vestFound = true; Vest(m); }
                 }
                 if (skinHere) bodyR.Add(r);
             }
             if (!vestFound)
-                foreach (var r in Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None))
+            {
+                scanR.Clear();
+                if (g.skier != null) g.skier.GetComponentsInChildren(true, scanR);
+                for (int ri = 0; ri < scanR.Count; ri++)
                 {
-                    var ms = r.sharedMaterials; if (ms == null) continue;
-                    for (int i = 0; i < ms.Length; i++) if (ms[i] != null && ms[i].name.StartsWith("M_125_Vest")) Vest(ms[i]);
+                    var r = scanR[ri] as SkinnedMeshRenderer; if (r == null) continue;
+                    scanM.Clear(); r.GetSharedMaterials(scanM);
+                    for (int i = 0; i < scanM.Count; i++) if (scanM[i] != null && scanM[i].name.StartsWith("M_125_Vest")) Vest(scanM[i]);
                 }
+            }
             if (!logged && nSkin > 0)
             {
                 logged = true;
@@ -108,6 +122,13 @@ namespace SkiView
         }
 
         static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+        static Shader humanSkinSh;
+        static bool IsHumanSkin(Material m)
+        {
+            if (m == null || m.shader == null) return false;
+            if (humanSkinSh == null) humanSkinSh = Shader.Find("SkiView/HumanSkin");
+            return humanSkinSh != null ? m.shader == humanSkinSh : m.shader.name == "SkiView/HumanSkin";
+        }
 
         void Skin(Material m)
         {
@@ -116,6 +137,7 @@ namespace SkiView
             m.SetFloat(P_R1On, 1f); m.SetFloat(P_RoughDry, RoughDry); m.SetFloat(P_SpecGain, SpecGain); m.SetFloat(P_MicroScale, MicroScale); m.SetFloat(P_MicroStr, face ? FaceMicroStr : MicroStr);   // face/head (MH_*, OSPREY, Face/Head) 0.05, body 0.10
             m.SetVector(P_Wrap, Wrap); m.SetFloat(P_TermGain, TermGain); m.SetFloat(P_BodyWetScale, face ? FaceIdleWetScale : BodyIdleWetScale);
             m.SetFloat(P_BandWet, BandWet); m.SetFloat(P_WetTopM, BandTopM); m.SetFloat(P_WetFadeM, BandFadeM);
+            skinMatIds.Add(m.GetInstanceID());
             nSkin++; if (face) nFace++;
         }
 

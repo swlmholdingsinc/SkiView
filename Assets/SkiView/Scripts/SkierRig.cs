@@ -23,6 +23,7 @@ namespace SkiView
         AnimationClip fallBound;   // clip currently wired into mixer slot 5
         public enum RiderAction { None, DeepStart, Fall }
         const int NCLIP = 9;                           // 0 idle, 1 pull, 2 edge, 3 treading water, 4 start, 5 fall, 6 stand up, 7/8 slalom lean left/right
+        readonly float[] clipTarget = new float[NCLIP];
         Vector3 baseLocal; bool baseSet;
         public Transform frontBoot, rearBoot;          // boot roots on the ski (heel at origin, +Z toward the toes)
         public float ankleAboveSole = 0.075f;          // measured from the bind pose by the builder
@@ -534,12 +535,12 @@ namespace SkiView
             Vector3 st = q - p; float m = st.magnitude; if (m < 1e-7f) return q;
             Vector3 u = st / m; float sMax = Mathf.Min(m, float.IsInfinity(capF) ? m : capF * dt);
             if (float.IsInfinity(capW) || hl5HN == 0) return p + u * sMax;
-            System.Func<float, bool> ok = s => { Vector3 x = p + u * s; for (int k = 0; k < hl5HN; k++) { int i = (hl5HH - 1 - k + hl5HP.Length) % hl5HP.Length; float a = hl5Clock - hl5HT[i]; if (a < HL5B_WIN_S - 1e-5f) continue; if (a > 2f * HL5B_WIN_S + dt) break; if ((x - hl5HP[i]).magnitude > capW * a) return false; } return true; };
-            if (ok(sMax)) return p + u * sMax;
-            if (!ok(0f)) return p;
-            float lo = 0f, hi = sMax; for (int it = 0; it < 12; it++) { float mid = 0.5f * (lo + hi); if (ok(mid)) lo = mid; else hi = mid; }
+            if (Hl5Ok(sMax, p, u, capW, dt)) return p + u * sMax;
+            if (!Hl5Ok(0f, p, u, capW, dt)) return p;
+            float lo = 0f, hi = sMax; for (int it = 0; it < 12; it++) { float mid = 0.5f * (lo + hi); if (Hl5Ok(mid, p, u, capW, dt)) lo = mid; else hi = mid; }
             return p + u * lo;
         }
+        bool Hl5Ok(float s, Vector3 p, Vector3 u, float capW, float dt) { Vector3 x = p + u * s; for (int k = 0; k < hl5HN; k++) { int i = (hl5HH - 1 - k + hl5HP.Length) % hl5HP.Length; float a = hl5Clock - hl5HT[i]; if (a < HL5B_WIN_S - 1e-5f) continue; if (a > 2f * HL5B_WIN_S + dt) break; if ((x - hl5HP[i]).magnitude > capW * a) return false; } return true; }
         // POSE-210m6b #1 (Blake QA-210m5 #1, Karthik): the QAFIX-210m4 re-grab wrist cap in FinalLimit125 ran BEFORE the elbow floor, the p4k blend, the ceiling
         // guard and HANDLE-LIMIT-210m5b, which then moved the free hand again in the same frame (Blake: 1.32-1.42 m/s = 2.2-2.4 cm/frame vs the hips). This is
         // the LAST write on the hands in Drive (after HandleLimit210m5, before MeasureClearance / ARMDBG): on the re-grab the free wrist step vs the HIP MIDPOINT
@@ -582,15 +583,13 @@ namespace SkiView
                 {
                     Quaternion qK = kH.rotation, qF = fH.rotation; Vector3 kP = kH.position, fP0 = fH.position;
                     float floorY = Mathf.Min(fP0.y, handMinY125);
-                    System.Action<Vector3> solve = t => { if (fL) { armTL = t; armTR = kP; } else { armTR = t; armTL = kP; } SolveArmsCached(); kH.rotation = qK; fH.rotation = qF; HandsFromBones(); };
-                    bool floored = false; System.Func<float, Vector3> at = f => { Vector3 t = hip + relPrev + st * f; floored = t.y < floorY; if (floored) t.y = floorY; return t; };
-                    System.Func<bool> elevOk = () => Vector3.Angle(uaPrev, C.InverseTransformDirection(fA.position - fU.position).normalized) <= capE + 0.01f;
+                    bool floored = false;
                     float f1 = overM ? capM / m : 1f;
-                    solve(at(f1));
-                    if (!elevOk())
+                    WcSolve211(fL, WcAt211(f1, hip, relPrev, st, floorY, ref floored), kP, qK, qF, kH, fH);
+                    if (!WcElevOk211(uaPrev, C, fA, fU, capE))
                     {   // pull further back toward the previous hip-relative point until the upper-arm step is <= 15 deg (bisection, 8 solves max)
-                        float lo = 0f, hi = f1; for (int it = 0; it < 8; it++) { float mid = 0.5f * (lo + hi); solve(at(mid)); if (elevOk()) lo = mid; else hi = mid; }
-                        solve(at(lo)); if (adv) wcElevN211++;
+                        float lo = 0f, hi = f1; for (int it = 0; it < 8; it++) { float mid = 0.5f * (lo + hi); WcSolve211(fL, WcAt211(mid, hip, relPrev, st, floorY, ref floored), kP, qK, qF, kH, fH); if (WcElevOk211(uaPrev, C, fA, fU, capE)) lo = mid; else hi = mid; }
+                        WcSolve211(fL, WcAt211(lo, hip, relPrev, st, floorY, ref floored), kP, qK, qF, kH, fH); if (adv) wcElevN211++;
                     }
                     if (floored && adv) wcFloorN211++;   // last solved target was lifted to the water floor (cap may be exceeded by the lift)
                     if (adv) wcCapN211++; lim6_125 |= 262144;
@@ -674,8 +673,7 @@ namespace SkiView
             {   // search between last frame's applied delta (s = 0: the wrists step exactly as they would without this layer) and this frame's
                 float lw = PF211_REGRAB_WRIST_M * driveDt * 60f; Vector3 dP = hl5DPrev;
                 Vector3 rawPL = hl5PrevHL - dP, rawPR = hl5PrevHR - dP; float rsL = (hL0 - rawPL).magnitude, rsR = (hR0 - rawPR).magnitude;
-                System.Func<float, bool> wOk = s => { Vector3 dd = dP + (delta - dP) * s; return (hL0 + dd - hl5PrevHL).magnitude <= Mathf.Max(lw, rsL) + 1e-5f && (hR0 + dd - hl5PrevHR).magnitude <= Mathf.Max(lw, rsR) + 1e-5f; };
-                if (!wOk(1f)) { float lo = 0f, hi = 1f; for (int it = 0; it < 10; it++) { float mid = 0.5f * (lo + hi); if (wOk(mid)) lo = mid; else hi = mid; } delta = dP + (delta - dP) * lo; hl5BackN++; }
+                if (!Hl5WristOk(1f, dP, delta, hL0, hR0, lw, rsL, rsR)) { float lo = 0f, hi = 1f; for (int it = 0; it < 10; it++) { float mid = 0.5f * (lo + hi); if (Hl5WristOk(mid, dP, delta, hL0, hR0, lw, rsL, rsR)) lo = mid; else hi = mid; } delta = dP + (delta - dP) * lo; hl5BackN++; }
             }
             bool want5 = (onL || onD) && delta.sqrMagnitude > 1e-8f; hl5Act = false;
             if (want5)
@@ -806,12 +804,45 @@ namespace SkiView
         int LimArm125(Transform ua, Transform la, Transform hb, ref Vector3 t, Vector3 prevLocal, float prevInt, bool shRel, Vector3 prevSh) {   /* shRel (holding arm while the bar is kept on it): wrist step measured shoulder-relative in the chest frame, so the straight arm swinging with the shoulder is not shortened (B2STRAIGHT trace) */   /* v2-r7 JOINT cap: elbow +-12 never exceeded (radial clamp applied last); wrist step (CHEST-local, = gateA3/elbow.csv w frame) scaled back by bisection until <= cap; leftover carries */
             int f = 0; float a = Vector3.Distance(ua.position, la.position), b = Vector3.Distance(la.position, hb.position); if (a < 1e-4f || b < 1e-4f) return 0;
             Transform C = chest ? chest : transform; Vector3 sh = ua.position, pw = shRel ? sh + C.TransformVector(prevSh) : C.TransformPoint(prevLocal);
-            System.Func<Vector3, float> stp = q => shRel ? (C.InverseTransformVector(q - sh) - prevSh).magnitude : (C.InverseTransformPoint(q) - prevLocal).magnitude;
-            Vector3 t0 = t; System.Func<float, Vector3> cand = s => { int g = 0; return ElbClamp125(sh, Vector3.Lerp(pw, t0, s), a, b, prevInt, ref g); };
-            Vector3 c1 = cand(1f); int g1 = 0; ElbClamp125(sh, t, a, b, prevInt, ref g1); f |= g1;
-            if (stp(c1) <= wristLimDt125) { t = c1; return f; }
-            f |= 2; float lo = 0f, hi = 1f; for (int it = 0; it < 14; it++) { float m = 0.5f * (lo + hi); if (stp(cand(m)) <= wristLimDt125) lo = m; else hi = m; }
-            t = cand(lo); return f; }
+            Vector3 t0 = t;
+            Vector3 c1 = LimArmCand125(1f, pw, t0, sh, a, b, prevInt); int g1 = 0; ElbClamp125(sh, t, a, b, prevInt, ref g1); f |= g1;
+            if (LimArmStp125(c1, shRel, C, sh, prevSh, prevLocal) <= wristLimDt125) { t = c1; return f; }
+            f |= 2; float lo = 0f, hi = 1f; for (int it = 0; it < 14; it++) { float m = 0.5f * (lo + hi); if (LimArmStp125(LimArmCand125(m, pw, t0, sh, a, b, prevInt), shRel, C, sh, prevSh, prevLocal) <= wristLimDt125) lo = m; else hi = m; }
+            t = LimArmCand125(lo, pw, t0, sh, a, b, prevInt); return f; }
+        static float LimArmStp125(Vector3 q, bool shRel, Transform C, Vector3 sh, Vector3 prevSh, Vector3 prevLocal) => shRel ? (C.InverseTransformVector(q - sh) - prevSh).magnitude : (C.InverseTransformPoint(q) - prevLocal).magnitude;
+        Vector3 LimArmCand125(float s, Vector3 pw, Vector3 t0, Vector3 sh, float a, float b, float prevInt) { int g = 0; return ElbClamp125(sh, Vector3.Lerp(pw, t0, s), a, b, prevInt, ref g); }
+        static Vector3 LatAway125(Vector3 d, Vector3 fwdH, Vector3 rightH, float sideS, float fwdShare) { float fd = Mathf.Clamp(Vector3.Dot(d, fwdH) / Mathf.Max(0.2f, Mathf.Abs(Vector3.Dot(d, rightH))), -1f, 1f); return rightH * sideS + fwdH * (fd * fwdShare * Mathf.Abs(sideS)); }
+        void WcSolve211(bool fL, Vector3 t, Vector3 kP, Quaternion qK, Quaternion qF, Transform kH, Transform fH) { if (fL) { armTL = t; armTR = kP; } else { armTR = t; armTL = kP; } SolveArmsCached(); kH.rotation = qK; fH.rotation = qF; HandsFromBones(); }
+        static Vector3 WcAt211(float f, Vector3 hip, Vector3 relPrev, Vector3 st, float floorY, ref bool floored) { Vector3 t = hip + relPrev + st * f; floored = t.y < floorY; if (floored) t.y = floorY; return t; }
+        static bool WcElevOk211(Vector3 uaPrev, Transform C, Transform fA, Transform fU, float capE) => Vector3.Angle(uaPrev, C.InverseTransformDirection(fA.position - fU.position).normalized) <= capE + 0.01f;
+        bool Hl5WristOk(float s, Vector3 dP, Vector3 delta, Vector3 hL0, Vector3 hR0, float lw, float rsL, float rsR) { Vector3 dd = dP + (delta - dP) * s; return (hL0 + dd - hl5PrevHL).magnitude <= Mathf.Max(lw, rsL) + 1e-5f && (hR0 + dd - hl5PrevHR).magnitude <= Mathf.Max(lw, rsR) + 1e-5f; }
+        Vector3 ClP4(Vector3 t, bool on, float d, Vector3 end, Vector3 cP4, Vector3 uP4) { if (!on || float.IsNaN(h0P4) || d <= 0.10f) return t; float lim = Mathf.Max(h0P4, Vector3.Dot(end - cP4, uP4)) - 0.02f, hh4 = Vector3.Dot(t - cP4, uP4); if (hh4 > lim) { t -= uP4 * (hh4 - lim); lim6_125 |= 512; } return t; }
+        Vector3 LimF125(Vector3 t, bool lm, bool kL) { if (lm) { float wSave211 = wristLimDt125; if (pfActive211 && pfRg211) wristLimDt125 = Mathf.Min(wristLimDt125, PF211_REGRAB_WRIST_M * Mathf.Clamp(driveDt * 60f, 0.25f, 4f)); if (kL) lim6_125 |= LimArm125(rUA, rLA, rH, ref t, finPrevR125, finPrevER125, false, finPrevSR125) << 2; else lim6_125 |= LimArm125(lUA, lLA, lH, ref t, finPrevL125, finPrevEL125, false, finPrevSL125); wristLimDt125 = wSave211; } return t; }
+        void SolveF125(Vector3 t, bool kL, Transform kH, Transform fH, Quaternion qK, Quaternion qF) { if (kL) { armTL = kH.position; armTR = t; } else { armTR = kH.position; armTL = t; } SolveArmsCached(); kH.rotation = qK; fH.rotation = qF; HandsFromBones(); lim6_125 |= 16; }
+        Vector3 wkBar, wkSLp, wkSRp, wkLead, wkOT, wkXT, wkYT, wkZT; float wkAL, wkBL, wkAR, wkBR;
+        static float WakeDI(float a, float b, float ii) => Mathf.Sqrt(Mathf.Max(0f, a * a + b * b - 2f * a * b * Mathf.Cos(ii * Mathf.Deg2Rad)));
+        static float WakeFx(float a, float b, float d) => 180f - Mathf.Acos(Mathf.Clamp((a * a + b * b - d * d) / (2f * a * b), -1f, 1f)) * Mathf.Rad2Deg;
+        Vector3 WakeTW(Vector3 q) => wkOT + wkXT * q.x + wkYT * q.y + wkZT * q.z;
+        Vector3 WakeTQ(Vector3 w) { Vector3 v4 = w - wkOT; return new Vector3(Vector3.Dot(v4, wkXT), Vector3.Dot(v4, wkYT), Vector3.Dot(v4, wkZT)); }
+        float WakeSc4g(Vector3 c)
+        {
+            Vector3 gl = c - wkBar * handHalf, gr = c + wkBar * handHalf; gl -= handleGrip.SeatOffset(true, wkBar, wkSLp, gl); gr -= handleGrip.SeatOffset(false, wkBar, wkSRp, gr);
+            float fl = WakeFx(wkAL, wkBL, Vector3.Distance(wkSLp, gl)), fr = WakeFx(wkAR, wkBR, Vector3.Distance(wkSRp, gr));
+            float hard = Mathf.Max(0f, 90f - fr) + Mathf.Max(0f, fr - 120f) + Mathf.Max(0f, 80f - fl) + Mathf.Max(0f, fl - 120f);
+            float hp = Mathf.Max(0f, Vector3.Distance(c, wkLead) - 0.27f);
+            float ct = 0f; if (finInit125) { float x = Mathf.Max(0f, Mathf.Abs(fl - (180f - finPrevEL125)) - 3f); ct = Mathf.Min(CT4CAP, 50f * x * x); }
+            if (hard > 0f) ct = CT4CAP;
+            int nh = 0; if (fr < 90f || fr > 120f) nh++; if (fl < 80f || fl > 120f) nh++; float pfl = 180f - finPrevEL125, ppfl = 180f - pp4k3;
+            if (finInit125 && Mathf.Abs(fl - pfl) > elbowLimDt125) nh++;
+            if (finInit125) { Transform C9 = chest ? chest : transform; if (Vector3.Distance(C9.InverseTransformPoint(gl), finPrevL125) > wristLimDt125) nh++; }
+            float hipV = (lt4k3 >= 9 && Vector3.Distance(c, wkLead) > 0.28f) ? 1f : 0f; float revV = (finInit125 && (fl - pfl) * (pfl - ppfl) < 0f && Mathf.Abs(fl - pfl) > 3f) ? 1f : 0f;
+            fc4N++; if (nh == 0 && hipV == 0f) fc4F++; fc4H = nh; fc4Hip = hipV; fc4Rev = revV; ct4Max = Mathf.Max(ct4Max, ct); if (hard > 0f) hd4MinNZ = Mathf.Min(hd4MinNZ, 1000f * hard); ct4Ch = ct; hd4Ch = 1000f * hard;
+            return 1e9f * nh + 1e7f * hipV + 1e5f * revV + 1000f * hard + (fr - 100f) * (fr - 100f) + (fl - 100f) * (fl - 100f) + 6000f * hp + ct;
+        }
+        readonly Transform[] clearBones = new Transform[11];
+        readonly Transform[] clearBoneSrc = new Transform[11];
+        readonly string[] clearBoneNames = new string[11];
+        static readonly float[] clearRad = { 0.12f, 0.13f, 0.15f, 0.07f, 0.12f, 0.045f, 0.045f, 0.04f, 0.04f, 0.055f, 0.055f };
         Vector3 d8End, d8Kp, d8Ax, d8Fp, d8E, d8TL, d8TR; float d8Rf = -1f; int d8Side;   /* v2-r8d: LOG ONLY */
         /* p4g-diag LOG ONLY: per-stage wrist targets + actual hands for B2/4/6 wake rows; writes SKIVIEW_ARMDBG125 + ".g4diag.csv"; no behaviour change */
         Vector3 dgSp125, dgOpt125, dgGL125, dgGR125; float dgSc125, dgScS125, dgHip125, dgHipO125, dgPL125, dgPR125; bool dgOn125; static string dgPathG4; static bool dgInitG4;
@@ -885,13 +916,9 @@ namespace SkiView
                 float w = pfActive211 ? (rf <= 1e-3f ? 1f : 1f - Mathf.SmoothStep(0f, 1f, rf / PF211_SEAT_BAND)) : Mathf.Max(pullW125, rf <= 1e-3f ? 1f : 0f); Vector3 pT = Vector3.Lerp(fp, end, w), tF = pT - oF; if (on && tF.y < handMinY125) tF.y = handMinY125;
                 Vector3 cP4 = hips ? hips.position : transform.position, uP4 = (lUA.position + rUA.position) * 0.5f - cP4; uP4 = uP4.sqrMagnitude > 1e-6f ? uP4.normalized : Vector3.up;
                 if (pullW125 <= 0f) h0P4 = float.NaN; else if (float.IsNaN(h0P4)) h0P4 = Vector3.Dot(f0 - cP4, uP4);
-                System.Func<Vector3, Vector3> clP4 = t => { if (!on || float.IsNaN(h0P4) || d <= 0.10f) return t; float lim = Mathf.Max(h0P4, Vector3.Dot(end - cP4, uP4)) - 0.02f, hh4 = Vector3.Dot(t - cP4, uP4); if (hh4 > lim) { t -= uP4 * (hh4 - lim); lim6_125 |= 512; } return t; };   /* p4 R (Karthik): re-grab wrist path <= max(start, bar end) along the torso axis until the palm is within 0.10 of the bar end (grab point unchanged) */
-                tF = clP4(tF);
-                System.Func<Vector3, Vector3> limF = t => { if (lm) { float wSave211 = wristLimDt125; if (pfActive211 && pfRg211) wristLimDt125 = Mathf.Min(wristLimDt125, PF211_REGRAB_WRIST_M * Mathf.Clamp(driveDt * 60f, 0.25f, 4f));   /* REF211-POSE-FIX: 2 cm/frame free wrist on the re-grab */
-                    if (kL) lim6_125 |= LimArm125(rUA, rLA, rH, ref t, finPrevR125, finPrevER125, false, finPrevSR125) << 2; else lim6_125 |= LimArm125(lUA, lLA, lH, ref t, finPrevL125, finPrevEL125, false, finPrevSL125); wristLimDt125 = wSave211; } return t; };
-                System.Action<Vector3> solveF = t => { if (kL) { armTL = kH.position; armTR = t; } else { armTR = kH.position; armTL = t; } SolveArmsCached(); kH.rotation = qK; fH.rotation = qF; HandsFromBones(); lim6_125 |= 16; };
-                tF = limF(tF); if ((tF - fH.position).sqrMagnitude > 2.5e-7f) solveF(tF);
-                if (w > 0f) { Vector3 g = pT - (fH.position + oF); if (g.sqrMagnitude > 1e-8f) { Vector3 t2 = clP4(tF + g); if (on && t2.y < handMinY125) t2.y = handMinY125; t2 = limF(t2); if ((t2 - fH.position).sqrMagnitude > 2.5e-7f) { solveF(t2); lim6_125 |= 128; } tF = t2; } }   /* residual pass: leftover palm-to-target gap, re-limited against the same stored frame */
+                tF = ClP4(tF, on, d, end, cP4, uP4);   /* p4 R (Karthik): re-grab wrist path <= max(start, bar end) along the torso axis until the palm is within 0.10 of the bar end (grab point unchanged) */
+                tF = LimF125(tF, lm, kL); if ((tF - fH.position).sqrMagnitude > 2.5e-7f) SolveF125(tF, kL, kH, fH, qK, qF);
+                if (w > 0f) { Vector3 g = pT - (fH.position + oF); if (g.sqrMagnitude > 1e-8f) { Vector3 t2 = ClP4(tF + g, on, d, end, cP4, uP4); if (on && t2.y < handMinY125) t2.y = handMinY125; t2 = LimF125(t2, lm, kL); if ((t2 - fH.position).sqrMagnitude > 2.5e-7f) { SolveF125(t2, kL, kH, fH, qK, qF); lim6_125 |= 128; } tF = t2; } }   /* residual pass: leftover palm-to-target gap, re-limited against the same stored frame */
                 if (lm) { bool redo = false; float eL = Interior125(lUA.position, lLA.position, lH.position), eR = Interior125(rUA.position, rLA.position, rH.position);   /* r7 elbow recheck kept */
                     if (Mathf.Abs(eL - finPrevEL125) > elbowLimDt125 + 0.25f) { int g = 0; float a = Vector3.Distance(lUA.position, lLA.position), b = Vector3.Distance(lLA.position, lH.position); armTL = ElbClamp125(lUA.position, lH.position, a, b, finPrevEL125, ref g); redo = true; lim6_125 |= 32; } else armTL = lH.position;
                     if (Mathf.Abs(eR - finPrevER125) > elbowLimDt125 + 0.25f) { int g = 0; float a = Vector3.Distance(rUA.position, rLA.position), b = Vector3.Distance(rLA.position, rH.position); armTR = ElbClamp125(rUA.position, rH.position, a, b, finPrevER125, ref g); redo = true; lim6_125 |= 64; } else armTR = rH.position;
@@ -901,11 +928,11 @@ namespace SkiView
                 if (qaFix210m4 && pfActive211 && lm && hips && qf4HipInit && pfRg211) {   /* QAFIX-210m4(b): free wrist step vs the hips <= 2 cm per 1/60 s (1.2 m/s) in the re-grab window only (Karthik; Justin 210m4b: no release cap, no handle limiter) */
                     float capM = PF211_REGRAB_WRIST_M * Mathf.Clamp(driveDt * 60f, 0.25f, 4f);
                     Vector3 hp = hips.position, relPrev = kL ? qf4HipPrevR : qf4HipPrevL, st = (fH.position - hp) - relPrev; float m = st.magnitude;
-                    if (m > capM + 1e-4f) { Vector3 tC = hp + relPrev + st * (capM / m); if (on && tC.y < handMinY125) tC.y = handMinY125; solveF(tC); if (adv) qf4WristCapN++; lim6_125 |= 32768; } }
+                    if (m > capM + 1e-4f) { Vector3 tC = hp + relPrev + st * (capM / m); if (on && tC.y < handMinY125) tC.y = handMinY125; SolveF125(tC, kL, kH, fH, qK, qF); if (adv) qf4WristCapN++; lim6_125 |= 32768; } }
                 if (qaFix210m4 && lm && (rf > 1e-3f || pfRg211)) {   /* QAFIX-210m4b (Justin): hard elbow floor 65 deg interior on the free arm at every ball; corrects only below it (radial, keeps the direction) */
                     Transform fu = kL ? rUA : lUA, fl = kL ? rLA : lLA; float eF = Interior125(fu.position, fl.position, fH.position);
                     if (fu && fl && eF < PF211_ELBOW_FLOOR_DEG - 0.05f) { float ea = Vector3.Distance(fu.position, fl.position), eb = Vector3.Distance(fl.position, fH.position); Vector3 ev = fH.position - fu.position; float ed = ev.magnitude;
-                        if (ed > 1e-4f) { Vector3 tE = fu.position + ev / ed * Mathf.Sqrt(Mathf.Max(0f, ea * ea + eb * eb - 2f * ea * eb * Mathf.Cos(PF211_ELBOW_FLOOR_DEG * Mathf.Deg2Rad))); if (on && tE.y < handMinY125) tE.y = handMinY125; solveF(tE); if (adv) qf4ElbFloorN++; lim6_125 |= 65536; } } }
+                        if (ed > 1e-4f) { Vector3 tE = fu.position + ev / ed * Mathf.Sqrt(Mathf.Max(0f, ea * ea + eb * eb - 2f * ea * eb * Mathf.Cos(PF211_ELBOW_FLOOR_DEG * Mathf.Deg2Rad))); if (on && tE.y < handMinY125) tE.y = handMinY125; SolveF125(tE, kL, kH, fH, qK, qF); if (adv) qf4ElbFloorN++; lim6_125 |= 65536; } } }
                 kpF = kH.position + oK; axF = handleGrip.BarAxis(kL); endF = kL ? kpF + axF * (2f * hh) : kpF - axF * (2f * hh); dF = Vector3.Distance(fH.position + oF, endF);
                 bool qf4LatchOk = !qaFix210m4 || !pfActive211 || (rfMax125 >= PF211_LATCH_MIN_REL && pfT211 >= 0f);   /* QAFIX-210m4 D-01: no latch on a release-onset dip (B4 38 OFF latched at -0.44 s) */
                 if (!holdAll && !snapAll && rf <= 1e-3f && dF <= seatDist125 && qf4LatchOk) { barLatch125 = true; latchBuoy125 = buoy; fSideP4 = kL ? 1 : -1; if (!kL) lim6_125 |= 2048; }   /* p4f 3: 2048 = latch frame on an even ball (L at the R-palm bar end, dF<=seatDist; coupling starts here) */   /* v2-r8: latch measured on the FINAL palm */
@@ -977,7 +1004,7 @@ namespace SkiView
             var root0 = transform.parent != null ? transform.parent : transform;
             if (baseSet) transform.localPosition = baseLocal;   // PlantFeet used to leave its offset behind after a fall
             if (isFallen && action == RiderAction.None) action = RiderAction.Fall;
-            var target = new float[NCLIP];
+            var target = clipTarget; System.Array.Clear(target, 0, NCLIP);
             if (action == RiderAction.Fall)
             {
                 EnsureFallSlot();
@@ -1118,8 +1145,7 @@ namespace SkiView
             Vector3 fwdH = Vector3.Cross(rightH, Vector3.up);
             float sideS = leanSide;
             float fwdShare = (edge01n < 0.25f) ? 0f : leanFwdShare;
-            Vector3 Lat(Vector3 d) { float fd = Mathf.Clamp(Vector3.Dot(d, fwdH) / Mathf.Max(0.2f, Mathf.Abs(Vector3.Dot(d, rightH))), -1f, 1f); return rightH * sideS + fwdH * (fd * fwdShare * Mathf.Abs(sideS)); }
-            Vector3 away = Lat(toBoat.sqrMagnitude > 1e-4f ? -toBoat.normalized : -right);
+            Vector3 away = LatAway125(toBoat.sqrMagnitude > 1e-4f ? -toBoat.normalized : -right, fwdH, rightH, sideS, fwdShare);
             away -= Vector3.Dot(away, up) * up;
             float rootRoll = Vector3.Angle(up, Vector3.up);
             bool airborne = J && (jumpPose == 1 || jumpPose == 2);
@@ -1417,42 +1443,28 @@ namespace SkiView
             wakeWL125 = (wakeW125 > 0f && fSideP4 < 0) ? (snapAll ? 1f : (holdAll || dt <= 0f) ? wakeWL125 : Mathf.MoveTowards(wakeWL125, 1f, dt / 0.25f)) : wakeW125;   /* p4f 2 (Karthik): B2/4/6 free L only; R keeps wakeW125; odd balls = wakeW125 (p4d) */
             if (reachHandleOn && !J && buoy > 0 && !float.IsNaN(ballTau) && (ballTau < -0.40f || wakeW125 > 0f) && ballTau > -1.5f) { bool eL4f = fSideP4 < 0 && barLatch125; float wwL4f = !eL4f ? 0f : Mathf.Min(Mathf.Max(wakeWL125, Mathf.SmoothStep(0f, 1f, (-0.40f - ballTau) / 0.18f)), Mathf.SmoothStep(0f, 1f, (ballTau + 1.5f) / 0.15f)) * (wakeWL125 > 0f ? 1f : (1f - Mathf.Clamp01(Mathf.Max(rhWL125, rhWR125) * 20f))) * (1f - Mathf.Clamp01(releaseW * 20f)); float ww = Mathf.Min(Mathf.Max(wakeW125, Mathf.SmoothStep(0f, 1f, (-0.40f - ballTau) / 0.18f)), Mathf.SmoothStep(0f, 1f, (ballTau + 1.5f) / 0.15f)) * (wakeW125 > 0f ? 1f : (1f - Mathf.Clamp01(Mathf.Max(rhWL125, rhWR125) * 20f)))   /* p4 H: after the latch the wake pull is not held back by the push-out weight */ * (1f - Mathf.Clamp01(releaseW * 20f)); if (ww > 0f) {   /* p2: after the latch the wake pull blends in during the hold-arm release (was: wait for rhW<0.05) */ Vector3 tu = sh - hipC; tu = tu.sqrMagnitude > 1e-6f ? tu.normalized : up; Vector3 bH = toBoat; bH.y = 0f; bH = bH.sqrMagnitude > 1e-6f ? bH.normalized : fwd; Vector3 lead125 = LeftFootForward ? lUL.position : rUL.position; Vector3 wc = lead125 + up * 0.08f + bH * 0.03f;
                 { bool fRp4 = fSideP4 > 0; bestL4f = Vector3.zero;   /* free side of the latch (R free = L holds) */ float aL4 = Vector3.Distance(lUA.position, lLA.position), bL4 = Vector3.Distance(lLA.position, lH.position), aR4 = Vector3.Distance(rUA.position, rLA.position), bR4 = Vector3.Distance(rLA.position, rH.position);
-                  System.Func<float, float, float, float> dI = (a, b, ii) => Mathf.Sqrt(Mathf.Max(0f, a * a + b * b - 2f * a * b * Mathf.Cos(ii * Mathf.Deg2Rad)));
-                  float tgL = dI(aL4, bL4, fRp4 ? 80f : 90f), tgR = dI(aR4, bR4, fRp4 ? 90f : 80f), loL = dI(aL4, bL4, fRp4 ? 62f : 66f), loR = dI(aR4, bR4, 62f); float wLoP4 = fRp4 ? 1f : 12f;   /* p4d (Karthik 2): R-hold balls, re-grabbed L elbow <=120 is a hard floor on the L shoulder-to-handle distance (flex 114, weight 12) */   /* hold flex ~100 (interior 80), re-grabbed flex ~90; never past flex 118 */
-                  Vector3[] dirs = { rUA.position - lead125, (lUA.position + rUA.position) * 0.5f - lead125, lUA.position - lead125 }; Vector3 best = wc; float bc = float.MaxValue;
-                  for (int di = 0; di < 3; di++) { Vector3 dn = dirs[di].sqrMagnitude > 1e-6f ? dirs[di].normalized : up; float capP4 = fRp4 ? 0.12f : 0.22f; for (int si = 0; si <= 24; si++) { Vector3 c = wc + dn * (0.01f * si), o = c - lead125; if (o.magnitude > capP4) o = o.normalized * capP4; c = lead125 + o;   /* p4c (Karthik 1): R-hold balls B2/4/6 handle <=0.25 of the lead L hip (cap 0.22), B1/3/5 <=0.15 (cap 0.12) */
+                  float tgL = WakeDI(aL4, bL4, fRp4 ? 80f : 90f), tgR = WakeDI(aR4, bR4, fRp4 ? 90f : 80f), loL = WakeDI(aL4, bL4, fRp4 ? 62f : 66f), loR = WakeDI(aR4, bR4, 62f); float wLoP4 = fRp4 ? 1f : 12f;   /* p4d (Karthik 2): R-hold balls, re-grabbed L elbow <=120 is a hard floor on the L shoulder-to-handle distance (flex 114, weight 12) */   /* hold flex ~100 (interior 80), re-grabbed flex ~90; never past flex 118 */
+                  Vector3 dir0 = rUA.position - lead125, dir1 = (lUA.position + rUA.position) * 0.5f - lead125, dir2 = lUA.position - lead125; Vector3 best = wc; float bc = float.MaxValue;
+                  for (int di = 0; di < 3; di++) { Vector3 ddir = di == 0 ? dir0 : di == 1 ? dir1 : dir2; Vector3 dn = ddir.sqrMagnitude > 1e-6f ? ddir.normalized : up; float capP4 = fRp4 ? 0.12f : 0.22f; for (int si = 0; si <= 24; si++) { Vector3 c = wc + dn * (0.01f * si), o = c - lead125; if (o.magnitude > capP4) o = o.normalized * capP4; c = lead125 + o;   /* p4c (Karthik 1): R-hold balls B2/4/6 handle <=0.25 of the lead L hip (cap 0.22), B1/3/5 <=0.15 (cap 0.12) */
                       float dl = Vector3.Distance(lUA.position, c - bar * handHalf), dr = Vector3.Distance(rUA.position, c + bar * handHalf), cost = Mathf.Max(0f, dl - tgL) + wLoP4 * Mathf.Max(0f, loL - dl) + Mathf.Max(0f, dr - tgR) + Mathf.Max(0f, loR - dr) + 0.001f * si; if (cost < bc) { bc = cost; best = c; } } }
-                  if (eL4f && handleGrip) { float bcL = float.MaxValue; bestL4f = best; for (int di = 0; di < 3; di++) { Vector3 dn = dirs[di].sqrMagnitude > 1e-6f ? dirs[di].normalized : up; for (int si = 0; si <= 24; si++) { Vector3 c = wc + dn * (0.01f * si), o = c - lead125; if (o.magnitude > 0.22f) o = o.normalized * 0.22f; c = lead125 + o; Vector3 g = c - bar * handHalf; handleGrip.leftFootForward = LeftFootForward; g -= handleGrip.SeatOffset(true, bar, lUA.position, g); float dlS = Vector3.Distance(lUA.position, g), cs = Mathf.Max(0f, dlS - tgL) + wLoP4 * Mathf.Max(0f, loL - dlS) + 0.001f * si; if (cs < bcL) { bcL = cs; bestL4f = c; } } } }   /* p4f 1 (Karthik): B2/4/6 free L ONLY - separate L spot scored on the SEATED wrist point; the shared spot 'best' (R hold) is p4d unchanged */
+                  if (eL4f && handleGrip) { float bcL = float.MaxValue; bestL4f = best; for (int di = 0; di < 3; di++) { Vector3 ddir = di == 0 ? dir0 : di == 1 ? dir1 : dir2; Vector3 dn = ddir.sqrMagnitude > 1e-6f ? ddir.normalized : up; for (int si = 0; si <= 24; si++) { Vector3 c = wc + dn * (0.01f * si), o = c - lead125; if (o.magnitude > 0.22f) o = o.normalized * 0.22f; c = lead125 + o; Vector3 g = c - bar * handHalf; handleGrip.leftFootForward = LeftFootForward; g -= handleGrip.SeatOffset(true, bar, lUA.position, g); float dlS = Vector3.Distance(lUA.position, g), cs = Mathf.Max(0f, dlS - tgL) + wLoP4 * Mathf.Max(0f, loL - dlS) + 0.001f * si; if (cs < bcL) { bcL = cs; bestL4f = c; } } } }   /* p4f 1 (Karthik): B2/4/6 free L ONLY - separate L spot scored on the SEATED wrist point; the shared spot 'best' (R hold) is p4d unchanged */
                   if (!eL4f) { off4gInit = false; lt4k3 = 0; } else if (dt > 0f) lt4k3++;   /* p4k3: frames since latch (even) */
                   if (eL4f && handleGrip) {   /* p4g (Karthik A): B2/4/6 wake - SHARED spot = runtime optimum on the SEATED wrists (live body state), lead hip <=0.30, aim R~100 / L~100, hard R 90-120 / L 80-120; smoothed hip-relative <=0.02 m/frame */
                     handleGrip.leftFootForward = LeftFootForward;
-                    System.Func<float, float, float, float> fx = (a, b, d) => 180f - Mathf.Acos(Mathf.Clamp((a * a + b * b - d * d) / (2f * a * b), -1f, 1f)) * Mathf.Rad2Deg;
                     Vector3 sLp = lUA.position + shDL4h, sRp = rUA.position + shDR4h;   /* p4h 2: predict with the shoulder AFTER the clavicle follow (last frame's follow delta) */
-                    System.Func<Vector3, float> sc = c => { Vector3 gl = c - bar * handHalf, gr = c + bar * handHalf; gl -= handleGrip.SeatOffset(true, bar, sLp, gl); gr -= handleGrip.SeatOffset(false, bar, sRp, gr);
-                        float fl = fx(aL4, bL4, Vector3.Distance(sLp, gl)), fr = fx(aR4, bR4, Vector3.Distance(sRp, gr));
-                        float hard = Mathf.Max(0f, 90f - fr) + Mathf.Max(0f, fr - 120f) + Mathf.Max(0f, 80f - fl) + Mathf.Max(0f, fl - 120f);
-                        float hp = Mathf.Max(0f, Vector3.Distance(c, lead125) - 0.27f);   /* p4h 3: handle to the lead L hip (lUL); heavy cost, gives before hands/elbows (1000/deg hard) */
-                        float ct = 0f; if (finInit125) { float x = Mathf.Max(0f, Mathf.Abs(fl - (180f - finPrevEL125)) - 3f); ct = Mathf.Min(CT4CAP, 50f * x * x); }   /* p4k2 L-ONLY continuity, capped at 900 < 1000 (= 1 deg of hard limit); a hard-violating candidate always pays the cap, so the term can never favour a hard violation */
-                        if (hard > 0f) ct = CT4CAP;
-                        /* p4k3 (5) HARD CANDIDATE FILTER, lexicographic: 1e9 per violated hard constraint (R hold 90-120, L 80-120, L elbow <=12/frame, L wrist <=0.105 m/frame chest-local), then 1e7 hip (spot-hip <=0.28 from latch+9; relaxed first), then 1e5 L flex reversal (>3 deg against the last step); soft terms (<1e5 in practice) only rank inside a tier */
-                        int nh = 0; if (fr < 90f || fr > 120f) nh++; if (fl < 80f || fl > 120f) nh++; float pfl = 180f - finPrevEL125, ppfl = 180f - pp4k3;
-                        if (finInit125 && Mathf.Abs(fl - pfl) > elbowLimDt125) nh++;
-                        if (finInit125) { Transform C9 = chest ? chest : transform; if (Vector3.Distance(C9.InverseTransformPoint(gl), finPrevL125) > wristLimDt125) nh++; }
-                        float hipV = (lt4k3 >= 9 && Vector3.Distance(c, lead125) > 0.28f) ? 1f : 0f; float revV = (finInit125 && (fl - pfl) * (pfl - ppfl) < 0f && Mathf.Abs(fl - pfl) > 3f) ? 1f : 0f;
-                        fc4N++; if (nh == 0 && hipV == 0f) fc4F++; fc4H = nh; fc4Hip = hipV; fc4Rev = revV; ct4Max = Mathf.Max(ct4Max, ct); if (hard > 0f) hd4MinNZ = Mathf.Min(hd4MinNZ, 1000f * hard); ct4Ch = ct; hd4Ch = 1000f * hard;
-                        return 1e9f * nh + 1e7f * hipV + 1e5f * revV + 1000f * hard + (fr - 100f) * (fr - 100f) + (fl - 100f) * (fl - 100f) + 6000f * hp + ct; };
+                    wkBar = bar; wkSLp = sLp; wkSRp = sRp; wkLead = lead125; wkAL = aL4; wkBL = bL4; wkAR = aR4; wkBR = bR4;
                     ct4Max = 0f; hd4MinNZ = float.MaxValue; ct4On = true; fc4N = 0; fc4F = 0;
                     Vector3 bo = Vector3.zero; float bs = float.MaxValue; const float rad4g = 0.40f;   /* p4h 3: hip is a cost now, not the search radius */
-                    for (int ix = -5; ix <= 5; ix++) for (int iy = -5; iy <= 5; iy++) for (int iz = -5; iz <= 5; iz++) { Vector3 o = new Vector3(ix, iy, iz) * 0.08f; if (o.magnitude > rad4g) continue; float v = sc(lead125 + o); if (v < bs) { bs = v; bo = o; } }
-                    Vector3 b0 = bo; for (int ix = -3; ix <= 3; ix++) for (int iy = -3; iy <= 3; iy++) for (int iz = -3; iz <= 3; iz++) { Vector3 o = b0 + new Vector3(ix, iy, iz) * 0.02f; if (o.magnitude > rad4g) continue; float v = sc(lead125 + o); if (v < bs) { bs = v; bo = o; } }
-                    b0 = bo; for (int ix = -3; ix <= 3; ix++) for (int iy = -3; iy <= 3; iy++) for (int iz = -3; iz <= 3; iz++) { Vector3 o = b0 + new Vector3(ix, iy, iz) * 0.005f; if (o.magnitude > rad4g) continue; float v = sc(lead125 + o); if (v < bs) { bs = v; bo = o; } }   /* p4h: global optimum = seed (and logged) */
+                    for (int ix = -5; ix <= 5; ix++) for (int iy = -5; iy <= 5; iy++) for (int iz = -5; iz <= 5; iz++) { Vector3 o = new Vector3(ix, iy, iz) * 0.08f; if (o.magnitude > rad4g) continue; float v = WakeSc4g(lead125 + o); if (v < bs) { bs = v; bo = o; } }
+                    Vector3 b0 = bo; for (int ix = -3; ix <= 3; ix++) for (int iy = -3; iy <= 3; iy++) for (int iz = -3; iz <= 3; iz++) { Vector3 o = b0 + new Vector3(ix, iy, iz) * 0.02f; if (o.magnitude > rad4g) continue; float v = WakeSc4g(lead125 + o); if (v < bs) { bs = v; bo = o; } }
+                    b0 = bo; for (int ix = -3; ix <= 3; ix++) for (int iy = -3; iy <= 3; iy++) for (int iz = -3; iz <= 3; iz++) { Vector3 o = b0 + new Vector3(ix, iy, iz) * 0.005f; if (o.magnitude > rad4g) continue; float v = WakeSc4g(lead125 + o); if (v < bs) { bs = v; bo = o; } }   /* p4h: global optimum = seed (and logged) */
                     Vector3 oT = (sLp + sRp) * 0.5f, xT = sRp - sLp; xT = xT.sqrMagnitude > 1e-6f ? xT.normalized : chestRight4i(bar); Vector3 yT = Vector3.ProjectOnPlane(oT - hipC, xT); yT = yT.sqrMagnitude > 1e-6f ? yT.normalized : up; Vector3 zT = Vector3.Cross(xT, yT);   /* p4i A2: torso frame - origin = predicted shoulder midpoint, X = L->R shoulder, Y = hip-centre->shoulder-mid (orthogonalised), Z = X x Y */
-                    System.Func<Vector3, Vector3> tW = q => oT + xT * q.x + yT * q.y + zT * q.z; System.Func<Vector3, Vector3> tQ = w => { Vector3 v4 = w - oT; return new Vector3(Vector3.Dot(v4, xT), Vector3.Dot(v4, yT), Vector3.Dot(v4, zT)); };
-                    if (!off4gInit) { off4g = tQ(lead125 + bo); off4gInit = true; } else if (dt > 0f && !holdAll) { Vector3 p0 = off4g, pb = p0; float pv = sc(tW(p0)); for (int ix = -4; ix <= 4; ix++) for (int iy = -4; iy <= 4; iy++) for (int iz = -4; iz <= 4; iz++) { Vector3 dd = new Vector3(ix, iy, iz) * 0.005f; if (dd.magnitude > 0.02f) continue; Vector3 o = p0 + dd; if ((tW(o) - lead125).magnitude > rad4g) continue; float v = sc(tW(o)) + 20000f * dd.sqrMagnitude; if (v < pv) { pv = v; pb = o; } } off4g = pb; }   /* p4i A2: HARD 0.02 m/frame step measured in the torso frame */   /* p4h 1: HARD 0.02 m/frame step - search inside the reachable neighbourhood + continuity cost; seeded at the global optimum */
+                    wkOT = oT; wkXT = xT; wkYT = yT; wkZT = zT;
+                    if (!off4gInit) { off4g = WakeTQ(lead125 + bo); off4gInit = true; } else if (dt > 0f && !holdAll) { Vector3 p0 = off4g, pb = p0; float pv = WakeSc4g(WakeTW(p0)); for (int ix = -4; ix <= 4; ix++) for (int iy = -4; iy <= 4; iy++) for (int iz = -4; iz <= 4; iz++) { Vector3 dd = new Vector3(ix, iy, iz) * 0.005f; if (dd.magnitude > 0.02f) continue; Vector3 o = p0 + dd; if ((WakeTW(o) - lead125).magnitude > rad4g) continue; float v = WakeSc4g(WakeTW(o)) + 20000f * dd.sqrMagnitude; if (v < pv) { pv = v; pb = o; } } off4g = pb; }   /* p4i A2: HARD 0.02 m/frame step measured in the torso frame */   /* p4h 1: HARD 0.02 m/frame step - search inside the reachable neighbourhood + continuity cost; seeded at the global optimum */
                     
-                    sc(tW(off4g));   /* p4k2 LOG: components of the chosen spot (ct4Ch/hd4Ch); pure */
-                    best = tW(off4g); bestL4f = best; n4g++; { Vector3 g4 = best - bar * handHalf; gL4h = g4 - handleGrip.SeatOffset(true, bar, sLp, g4); act4h = true; }   /* p4h 4: coupling target = the spot's seated L wrist */
-                    { dgSp125 = best; dgOpt125 = lead125 + bo; dgSc125 = bs; dgScS125 = sc(best); dgHip125 = (best - lead125).magnitude;   /* p4i: spot to lead L hip */ dgHipO125 = bo.magnitude; Vector3 gl = best - bar * handHalf, gr = best + bar * handHalf; gl -= handleGrip.SeatOffset(true, bar, sLp, gl); gr -= handleGrip.SeatOffset(false, bar, sRp, gr); dgPL125 = fx(aL4, bL4, Vector3.Distance(sLp, gl)); dgPR125 = fx(aR4, bR4, Vector3.Distance(sRp, gr)); dgGL125 = gl; dgGR125 = gr; dgOn125 = true; }   /* p4g-diag LOG ONLY (read-only SeatOffset) */ }
+                    WakeSc4g(WakeTW(off4g));   /* p4k2 LOG: components of the chosen spot (ct4Ch/hd4Ch); pure */
+                    best = WakeTW(off4g); bestL4f = best; n4g++; { Vector3 g4 = best - bar * handHalf; gL4h = g4 - handleGrip.SeatOffset(true, bar, sLp, g4); act4h = true; }   /* p4h 4: coupling target = the spot's seated L wrist */
+                    { dgSp125 = best; dgOpt125 = lead125 + bo; dgSc125 = bs; dgScS125 = WakeSc4g(best); dgHip125 = (best - lead125).magnitude;   /* p4i: spot to lead L hip */ dgHipO125 = bo.magnitude; Vector3 gl = best - bar * handHalf, gr = best + bar * handHalf; gl -= handleGrip.SeatOffset(true, bar, sLp, gl); gr -= handleGrip.SeatOffset(false, bar, sRp, gr); dgPL125 = WakeFx(aL4, bL4, Vector3.Distance(sLp, gl)); dgPR125 = WakeFx(aR4, bR4, Vector3.Distance(sRp, gr)); dgGL125 = gl; dgGR125 = gr; dgOn125 = true; }   /* p4g-diag LOG ONLY (read-only SeatOffset) */ }
                   wc = best; }   /* p4 H/E (Karthik): wake handle spot within 0.12 of the lead hip chosen for hold flex ~100 and re-grabbed flex ~90 */   /* p2: tighter to the lead hip (B1 R elbow 84-90 in p1) */   /* p1: handle to the LEADING (front-foot L) hip, hand raised 0.10 for clearance (was hipC + tu*0.15 + bH*0.04) */ tL = eL4f ? Vector3.Lerp(tL, bestL4f - bar * handHalf, wwL4f) : Vector3.Lerp(tL, wc - bar * handHalf, ww); tR = Vector3.Lerp(tR, wc + bar * handHalf, ww); } }   /* v2-r4: wakes, both hands on the handle at the leading hip, elbows ~90-110 */
             if (lUA && rUA) { shPL4h = lUA.position; shPR4h = rUA.position; }   /* p4h 2: pre-solve shoulders */
             DgStage125(0, tL, tR);   /* p4g-diag LOG ONLY: after wake block */
@@ -2201,18 +2213,21 @@ namespace SkiView
         {
             float wy = 0f, m = 9f;   // lake surface is y = 0 (waves +-5 cm)
             // bone centre minus a rough flesh radius (knees/hands are thin, torso and head are not)
-            var bones = new[] { hips, spine, chest, neck, head, lLA, rLA, lH, rH, lLL, rLL };
-            var rad = new[] { 0.12f, 0.13f, 0.15f, 0.07f, 0.12f, 0.045f, 0.045f, 0.04f, 0.04f, 0.055f, 0.055f };
+            clearBones[0] = hips; clearBones[1] = spine; clearBones[2] = chest; clearBones[3] = neck; clearBones[4] = head;
+            clearBones[5] = lLA; clearBones[6] = rLA; clearBones[7] = lH; clearBones[8] = rH; clearBones[9] = lLL; clearBones[10] = rLL;
+            var bones = clearBones; var rad = clearRad;
             float mA = 9f;   /* v2-r3: indices 5-8 = lLA, rLA, lH, rH (arms) */
             for (int i = 0; i < bones.Length; i++)
             {
                 if (bones[i] == null) continue; float c = bones[i].position.y - rad[i] - wy;
                 if (i >= 5 && i <= 8) { if (c < mA) mA = c; if (clearBodyOnly125) continue; }
-                if (c < m) { m = c; LowestBone = bones[i].name; }
+                if (c < m) { m = c; if (clearBoneNames[i] == null || clearBoneSrc[i] != bones[i]) { clearBoneSrc[i] = bones[i]; clearBoneNames[i] = bones[i].name; } LowestBone = clearBoneNames[i]; }
             }
             WaterClearanceArms125 = mA;
             RootY = root.position.y;
+#if UNITY_EDITOR
             Debug_ = $"hipsY={hips.position.y:F2} kneeL={lLL.position.y:F2} kneeR={rLL.position.y:F2} footL={lF.position.y:F2} footR={rF.position.y:F2} handL={lH.position.y:F2} handR={rH.position.y:F2} headY={(head ? head.position.y : 0):F2} legLen={(Vector3.Distance(lUL.position, lLL.position) + Vector3.Distance(lLL.position, lF.position)):F2}";
+#endif
             if (!holdAll) {   /* #125 DT0-HOLD-v1: holds never rewrite the measured pose state */
             KneeDeg = Vector3.Angle(lUL.position - lLL.position, lF.position - lLL.position);
             KneeRDeg = Vector3.Angle(rUL.position - rLL.position, rF.position - rLL.position); if (!holdAll) KneeLoopR = rollPreR >= 0f ? Mathf.Max(rollPreR, KneeRDeg) : KneeRDeg;

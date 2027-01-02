@@ -8,7 +8,7 @@ namespace SkiView
     /// (preserving Unity URP SRP Batcher compatibility with zero per-frame allocations).</summary>
     public static class SrpVariantMaterialCache
     {
-        static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>(128);
+        static readonly Dictionary<int, Dictionary<string, Material>> cache = new Dictionary<int, Dictionary<string, Material>>(128);
         static readonly Dictionary<int, Material> baseLookup = new Dictionary<int, Material>(128);
 
         public static Material ResolveBase(Material mat)
@@ -21,15 +21,20 @@ namespace SkiView
         {
             if (baseMat == null) return null;
             var root = ResolveBase(baseMat);
-            string k = root.GetInstanceID() + "|" + variantKey;
-            if (cache.TryGetValue(k, out var existing) && existing != null) return existing;
+            int id = root.GetInstanceID();
+            if (!cache.TryGetValue(id, out var byKey) || byKey == null)
+            {
+                byKey = new Dictionary<string, Material>(8);
+                cache[id] = byKey;
+            }
+            if (byKey.TryGetValue(variantKey, out var existing) && existing != null) return existing;
             var inst = new Material(root)
             {
                 name = root.name,
                 hideFlags = HideFlags.DontSave
             };
             configure?.Invoke(inst);
-            cache[k] = inst;
+            byKey[variantKey] = inst;
             baseLookup[inst.GetInstanceID()] = root;
             return inst;
         }

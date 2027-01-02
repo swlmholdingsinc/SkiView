@@ -113,14 +113,24 @@ namespace SkiView
             }
         }
 
+        static int lookFixBacklit = -1;
+        static System.Reflection.FieldInfo lookFixField;
         static bool LookFixBacklit()
         {
             // Default true matches LookFix6d2n.SprayBacklit. If that type is in the build, honour it.
-            var t = System.Type.GetType("SkiView.LookFix6d2n");
-            if (t == null) return true;
-            var f = t.GetField("SprayBacklit", BindingFlags.Public | BindingFlags.Static);
-            if (f == null) return true;
-            return (bool)f.GetValue(null);
+            if (lookFixBacklit < 0)
+            {
+                var t = System.Type.GetType("SkiView.LookFix6d2n");
+                lookFixField = t != null ? t.GetField("SprayBacklit", BindingFlags.Public | BindingFlags.Static) : null;
+                lookFixBacklit = 1;
+            }
+            if (lookFixField == null) return true;
+            if (lookFixBacklit < 2)
+            {
+                object v = lookFixField.GetValue(null);
+                lookFixBacklit = v is bool bv && bv ? 3 : 2;
+            }
+            return lookFixBacklit == 3;
         }
 
         static void ConvBillboard(ParticleSystem ps)

@@ -40,8 +40,27 @@ namespace SkiView
         [System.NonSerialized] CamMode budgetCam211 = (CamMode)(-1);
         [System.NonSerialized] float budgetNext211 = -1f;
         [System.NonSerialized] readonly List<Renderer> mhOffR211 = new List<Renderer>();
+        [System.NonSerialized] Renderer[] mhFaceMaleR211, mhFaceFemaleR211, mhHairR211;
+        [System.NonSerialized] GameObject mhFaceMaleOwner211, mhFaceFemaleOwner211, mhHairOwner211;
+        readonly List<Renderer> mhHideBuf211 = new List<Renderer>(32);
 
         bool IsMhHair211(Renderer r) => mhHair211 != null && r != null && r.transform.IsChildOf(mhHair211.transform);
+        void HideMhLegacyRends211(GameObject go, ref Renderer[] cache, ref GameObject owner)
+        {
+            if (go == null) { cache = null; owner = null; return; }
+            if (owner != go || cache == null)
+            {
+                mhHideBuf211.Clear();
+                go.GetComponentsInChildren(true, mhHideBuf211);
+                cache = mhHideBuf211.ToArray();
+                owner = go;
+            }
+            for (int i = 0; i < cache.Length; i++)
+            {
+                var r = cache[i];
+                if (r != null && r.enabled) { r.enabled = false; if (!mhOffR211.Contains(r)) mhOffR211.Add(r); }
+            }
+        }
         bool OspreyMhActive211 => OspreyMhOn && (AthleteIdx == OSPREY_ATHLETE_IDX || AthleteIdx == 0) && !RosterHeadOn && mhHead211 != null && !jumpMode;
 
         void EnsureOspreyMH211()
@@ -230,11 +249,9 @@ namespace SkiView
             }
             if (want)
             {
-                foreach (var go in new[] { faceMale125, faceFemale125, hair125 })
-                {
-                    if (go == null) continue;
-                    foreach (var r in go.GetComponentsInChildren<Renderer>(true)) if (r.enabled) { r.enabled = false; if (!mhOffR211.Contains(r)) mhOffR211.Add(r); }
-                }
+                HideMhLegacyRends211(faceMale125, ref mhFaceMaleR211, ref mhFaceMaleOwner211);
+                HideMhLegacyRends211(faceFemale125, ref mhFaceFemaleR211, ref mhFaceFemaleOwner211);
+                HideMhLegacyRends211(hair125, ref mhHairR211, ref mhHairOwner211);
                 if (Time.unscaledTime >= mhLodCheck211) { mhLodCheck211 = Time.unscaledTime + 0.5f; MhApplyRootLods211(rlg); Body6n(true); }   // 6d2n: re-bind if a retarget rebuilt the body mats   // re-apply if a later SetLODs (V5 bind / gear) dropped the MH sets
             }
             int f = ForceLod211 >= 0 ? ForceLod211 : want ? ((camMode == CamMode.FaceCloseUp || (camMode == CamMode.CloseChase && HeroCloseChase6n())) ? 0 : -1) : -9;   // 6d2n HEROLOD6N: close chase is hero only when the camera is really close

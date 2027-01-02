@@ -11,6 +11,11 @@ namespace SkiView
     public static class SkierWaterClip216
     {
         static readonly Dictionary<Renderer, Material[]> saved = new Dictionary<Renderer, Material[]>();
+        static readonly List<Renderer> rendBuf = new List<Renderer>(64);
+        static readonly List<Material> matBuf = new List<Material>(8);
+        static Renderer[] clipRends;
+        static Material[][] clipMats;
+        static Transform clipOwner;
         static Shader clipShader;
         static bool on;
 
@@ -33,10 +38,11 @@ namespace SkiView
                 Debug.LogWarning("[SkiView] waterclip shader SkiView/SkierWaterClipLit missing");
                 return;
             }
-            var rends = skier.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < rends.Length; i++)
+            rendBuf.Clear();
+            skier.GetComponentsInChildren(true, rendBuf);
+            for (int i = 0; i < rendBuf.Count; i++)
             {
-                var r = rends[i];
+                var r = rendBuf[i];
                 if (r == null || r is ParticleSystemRenderer) continue;
                 string n = r.name;
                 if (n.IndexOf("SkiV3", System.StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("SkiBody", System.StringComparison.OrdinalIgnoreCase) >= 0 || n == "Ski") continue;
@@ -73,7 +79,19 @@ namespace SkiView
                 r.sharedMaterials = dst;
             }
             on = true;
+            CacheClipTargets(skier);
             PushClip(skier);
+        }
+
+        static void CacheClipTargets(Transform skier)
+        {
+            rendBuf.Clear();
+            skier.GetComponentsInChildren(true, rendBuf);
+            clipOwner = skier;
+            clipRends = rendBuf.ToArray();
+            clipMats = new Material[clipRends.Length][];
+            for (int i = 0; i < clipRends.Length; i++)
+                clipMats[i] = clipRends[i] != null ? clipRends[i].sharedMaterials : null;
         }
 
         static void PushClip(Transform skier)
@@ -81,15 +99,17 @@ namespace SkiView
             Vector4 cover = Shader.GetGlobalVector("_SVSkierCover");
             float clipY = Shader.GetGlobalFloat("_SVWaterClipY");
             if (clipY < 0.001f) clipY = 0.015f;
-            var rends = skier.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < rends.Length; i++)
+            rendBuf.Clear();
+            skier.GetComponentsInChildren(true, rendBuf);
+            for (int i = 0; i < rendBuf.Count; i++)
             {
-                var r = rends[i];
+                var r = rendBuf[i];
                 if (r == null || r is ParticleSystemRenderer) continue;
-                var mats = r.sharedMaterials;
-                for (int m = 0; m < mats.Length; m++)
+                matBuf.Clear();
+                r.GetSharedMaterials(matBuf);
+                for (int m = 0; m < matBuf.Count; m++)
                 {
-                    var mat = mats[m];
+                    var mat = matBuf[m];
                     if (mat == null) continue;
                     mat.SetVector("_SVSkierCover", cover);
                     mat.SetFloat("_SVWaterClipY", clipY);
@@ -104,6 +124,7 @@ namespace SkiView
                 if (kv.Key != null) kv.Key.sharedMaterials = kv.Value;
             }
             saved.Clear();
+            clipRends = null; clipMats = null; clipOwner = null;
             on = false;
         }
     }

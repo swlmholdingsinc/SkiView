@@ -48,6 +48,16 @@ namespace SkiView
         }
         public Transform boat, skier, skierBody, ski, handle;
         [System.NonSerialized] Renderer[] handleRenderers; [System.NonSerialized] Transform handleRendererOwner;
+        readonly System.Collections.Generic.List<Renderer> skiRendBuf = new System.Collections.Generic.List<Renderer>(64);
+        readonly System.Collections.Generic.List<Transform> skiXformBuf = new System.Collections.Generic.List<Transform>(64);
+        readonly System.Collections.Generic.List<SkinnedMeshRenderer> skierSkinBuf = new System.Collections.Generic.List<SkinnedMeshRenderer>(32);
+        Renderer[] skiRends; string[] skiRendNames; Transform skiRendOwner;
+        Transform[] skiXforms; string[] skiXformNames; Transform skiXformOwner;
+        SkinnedMeshRenderer[] skierSkins; Transform skierSkinOwner;
+        readonly Vector3[] jumpFitPts = new Vector3[6];
+        static float jfMinFovCached = float.NaN;
+        Collider lastCamHit; string lastCamHitName;
+        string[] solidRendNames;
         public Transform boatTow, boatWake, boatSprayPoint;   // SkiBoat.fbx empties
         public ParticleSystem boatSpray, boatSheet; float lastBoatSprayT = -1f;   // pass 6: droplets + thin transom sheet (streaks, no puffs)
         public SkierRig rig;
@@ -55,7 +65,7 @@ namespace SkiView
         // pass 4: whole-body lean from the force balance on the ski edge (one line from the edge to the shoulders)
         float headPrev = float.NaN, headRate, leanRightDeg, rollLimit = 70f, waterLift125, poseLean125;
         float leanSgnHys; const float LEAN_SGN_DB_DEG = 4f;   // PULLCALM-w2dev3
-        System.IO.StreamWriter simLog125; int simLogN125;
+        System.IO.StreamWriter simLog125; int simLogN125; bool simLogOn125, simLogOnRead125;
         public float LeanDeg => leanRightDeg;       // + = leaning toward the skier's right
         public float HeadingRate => headRate;        // rad/s, + = turning right
         public float turnGain = 1.25f, ropePullG = 1.6f, ropeSideFull = 0.45f, maxLeanDeg = 70f;            // Mixamo rider (null = capsule placeholder)
@@ -1114,12 +1124,7 @@ namespace SkiView
                     spray.DriveTurnWall125(wallOn125 ? rig.ballTau : float.NaN, wallBall125, sim != null ? sim.ropeIndex : 0, BoatSpeed, edge, away, face, sdt, wallOn125);
                 }
             }
-            Vector3 Palm125(bool left)
-            {
-                var an = rig != null ? rig.animator : null; Vector3 w = left ? rig.HandL : rig.HandR; if (an == null) return w;
-                var k = an.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
-                return k != null ? Vector3.Lerp(w, k.position, 0.6f) : w;
-            }
+            Vector3 Palm125(bool left) => Palm125Core(left);
             if (handle != null)
             {
                 Vector3 hp = skier != null ? skier.TransformPoint(new Vector3(0, 1.05f, 0.35f)) : skierPos;
@@ -1335,8 +1340,10 @@ namespace SkiView
                 if (lf != null && rf != null)
                 {
                     float bootY = rig.frontBoot != null && rig.rearBoot != null ? (rig.frontBoot.position.y + rig.rearBoot.position.y) * 0.5f : -9f;
+#if UNITY_EDITOR
                     if (Time.frameCount % 45 == 0)
                         if (DiagDwsSeatLog) Debug.Log($"[SkiView] dwsseat dd={dd:0.00} chest={(chest != null ? chest.position.y : -9f):0.00} head={(head != null ? head.position.y : -9f):0.00} foot={lf.position.y:0.00}/{rf.position.y:0.00} bootY={bootY:0.00} ski={ski.position.ToString("F2")}");
+#endif
                 }
             }
             else if (rig != null && rig.HeadY < 0.28f) skier.position += Vector3.up * (0.28f - rig.HeadY);
@@ -1355,15 +1362,15 @@ namespace SkiView
                 top = Mathf.Max(rig.frontBoot.position.y, rig.rearBoot.position.y);
             if (float.IsNegativeInfinity(top))
             {
-                var rs = ski.GetComponentsInChildren<Renderer>();
-                for (int i = 0; i < rs.Length; i++)
+                EnsureSkiRendCache();
+                for (int i = 0; i < skiRends.Length; i++)
                 {
-                    if (rs[i] == null || !rs[i].enabled || rs[i] is ParticleSystemRenderer) continue;
-                    string n = rs[i].name;
+                    if (skiRends[i] == null || !skiRends[i].enabled || skiRends[i] is ParticleSystemRenderer) continue;
+                    string n = skiRendNames[i];
                     if (n.IndexOf("Bind", System.StringComparison.OrdinalIgnoreCase) < 0
                         && n.IndexOf("Boot", System.StringComparison.OrdinalIgnoreCase) < 0
                         && n.IndexOf("Plate", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    top = Mathf.Max(top, rs[i].bounds.max.y);
+                    top = Mathf.Max(top, skiRends[i].bounds.max.y);
                 }
             }
             if (!float.IsNegativeInfinity(top))
@@ -1378,11 +1385,11 @@ namespace SkiView
                 deck = Mathf.Max(rig.frontBoot.position.y, rig.rearBoot.position.y) + 0.04f;
             else
             {
-                var deckRs = ski.GetComponentsInChildren<Renderer>();
-                for (int i = 0; i < deckRs.Length; i++)
+                EnsureSkiRendCache();
+                for (int i = 0; i < skiRends.Length; i++)
                 {
-                    if (deckRs[i] == null || !deckRs[i].enabled || deckRs[i] is ParticleSystemRenderer) continue;
-                    deck = Mathf.Max(deck, deckRs[i].bounds.max.y);
+                    if (skiRends[i] == null || !skiRends[i].enabled || skiRends[i] is ParticleSystemRenderer) continue;
+                    deck = Mathf.Max(deck, skiRends[i].bounds.max.y);
                 }
             }
             // Chest-deep, the deck stays under the film. As the skier rises, let the ski come up with the boots
@@ -1416,9 +1423,13 @@ namespace SkiView
             Quaternion flat = Quaternion.LookRotation(skiFloatDir) * Quaternion.Euler(0f, 0f, 4f);
             ski.SetPositionAndRotation(p, flat);
             // The V3 mesh can stand up along the body after the vest-float roll. Lay that mesh flat again.
-            foreach (var t in ski.GetComponentsInChildren<Transform>(true))
-                if (t != null && t.name.IndexOf("SkiV3", System.StringComparison.OrdinalIgnoreCase) >= 0 && t.name.IndexOf("LOD", System.StringComparison.OrdinalIgnoreCase) < 0)
+            EnsureSkiXformCache();
+            for (int i = 0; i < skiXforms.Length; i++)
+            {
+                var t = skiXforms[i];
+                if (t != null && skiXformNames[i].IndexOf("SkiV3", System.StringComparison.OrdinalIgnoreCase) >= 0 && skiXformNames[i].IndexOf("LOD", System.StringComparison.OrdinalIgnoreCase) < 0)
                     AlignSkiV3207(t);
+            }
             if (pop >= 1f)
             {
                 // Bindings hang below the deck, so the assembly bottom can sit on the clip while the deck floats.
@@ -1430,38 +1441,89 @@ namespace SkiView
             }
         }
 
-        static float SkiDeckBottomY(Transform skiT)
+        float SkiDeckBottomY(Transform skiT)
         {
             float low = float.PositiveInfinity;
-            var rs = skiT.GetComponentsInChildren<Renderer>();
-            for (int i = 0; i < rs.Length; i++)
+            EnsureSkiRendCache();
+            if (skiT != ski) { skiRendOwner = null; EnsureSkiRendCacheFor(skiT); }
+            for (int i = 0; i < skiRends.Length; i++)
             {
-                if (rs[i] == null || !rs[i].enabled || rs[i] is ParticleSystemRenderer) continue;
-                if (!rs[i].name.StartsWith("SkiV3_LOD", System.StringComparison.Ordinal)) continue;
-                low = Mathf.Min(low, rs[i].bounds.min.y);
+                if (skiRends[i] == null || !skiRends[i].enabled || skiRends[i] is ParticleSystemRenderer) continue;
+                if (!skiRendNames[i].StartsWith("SkiV3_LOD", System.StringComparison.Ordinal)) continue;
+                low = Mathf.Min(low, skiRends[i].bounds.min.y);
             }
             return low;
         }
 
-        static float SkiBottomY(Transform skiT)
+        float SkiBottomY(Transform skiT)
         {
             float low = float.PositiveInfinity;
-            var rs = skiT.GetComponentsInChildren<Renderer>();
-            for (int i = 0; i < rs.Length; i++)
+            if (skiT != ski) { skiRendOwner = null; EnsureSkiRendCacheFor(skiT); }
+            else EnsureSkiRendCache();
+            for (int i = 0; i < skiRends.Length; i++)
             {
-                if (rs[i] == null || !rs[i].enabled) continue;
+                if (skiRends[i] == null || !skiRends[i].enabled) continue;
                 // Spray particles live under the ski. Their world bounds sit on the water even when the ski mesh has left it.
-                if (rs[i] is ParticleSystemRenderer) continue;
-                low = Mathf.Min(low, rs[i].bounds.min.y);
+                if (skiRends[i] is ParticleSystemRenderer) continue;
+                low = Mathf.Min(low, skiRends[i].bounds.min.y);
             }
             return float.IsPositiveInfinity(low) ? skiT.position.y : low;
         }
 
-        static void SeatSkiOnWater(Transform skiT)
+        void SeatSkiOnWater(Transform skiT)
         {
             if (skiT == null) return;
             float low = SkiBottomY(skiT);
             if (Mathf.Abs(low - 0.02f) > 0.004f) skiT.position += Vector3.up * (0.02f - low);
+        }
+
+        Vector3 Palm125Core(bool left)
+        {
+            var an = rig != null ? rig.animator : null; Vector3 w = left ? rig.HandL : rig.HandR; if (an == null) return w;
+            var k = an.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+            return k != null ? Vector3.Lerp(w, k.position, 0.6f) : w;
+        }
+
+        void EnsureSkiRendCache() => EnsureSkiRendCacheFor(ski);
+
+        void EnsureSkiRendCacheFor(Transform skiT)
+        {
+            if (skiT == null) { skiRends = System.Array.Empty<Renderer>(); skiRendNames = System.Array.Empty<string>(); skiRendOwner = null; return; }
+            skiRendBuf.Clear();
+            skiT.GetComponentsInChildren(true, skiRendBuf);
+            bool same = skiRendOwner == skiT && skiRends != null && skiRends.Length == skiRendBuf.Count;
+            if (same) for (int i = 0; i < skiRends.Length; i++) if (skiRends[i] != skiRendBuf[i]) { same = false; break; }
+            if (same) return;
+            skiRendOwner = skiT;
+            skiRends = skiRendBuf.ToArray();
+            skiRendNames = new string[skiRends.Length];
+            for (int i = 0; i < skiRends.Length; i++) skiRendNames[i] = skiRends[i] != null ? skiRends[i].name : "";
+        }
+
+        void EnsureSkiXformCache()
+        {
+            if (ski == null) { skiXforms = System.Array.Empty<Transform>(); skiXformNames = System.Array.Empty<string>(); skiXformOwner = null; return; }
+            skiXformBuf.Clear();
+            ski.GetComponentsInChildren(true, skiXformBuf);
+            bool same = skiXformOwner == ski && skiXforms != null && skiXforms.Length == skiXformBuf.Count;
+            if (same) for (int i = 0; i < skiXforms.Length; i++) if (skiXforms[i] != skiXformBuf[i]) { same = false; break; }
+            if (same) return;
+            skiXformOwner = ski;
+            skiXforms = skiXformBuf.ToArray();
+            skiXformNames = new string[skiXforms.Length];
+            for (int i = 0; i < skiXforms.Length; i++) skiXformNames[i] = skiXforms[i] != null ? skiXforms[i].name : "";
+        }
+
+        void EnsureSkierSkinCache()
+        {
+            if (skier == null) { skierSkins = System.Array.Empty<SkinnedMeshRenderer>(); skierSkinOwner = null; return; }
+            skierSkinBuf.Clear();
+            skier.GetComponentsInChildren(true, skierSkinBuf);
+            bool same = skierSkinOwner == skier && skierSkins != null && skierSkins.Length == skierSkinBuf.Count;
+            if (same) for (int i = 0; i < skierSkins.Length; i++) if (skierSkins[i] != skierSkinBuf[i]) { same = false; break; }
+            if (same) return;
+            skierSkinOwner = skier;
+            skierSkins = skierSkinBuf.ToArray();
         }
 
         /// <summary>Deep-water sit and end-of-pass sink: drop the root until the waterline crosses the vest, face still clear.</summary>
@@ -1574,10 +1636,10 @@ namespace SkiView
         void RefreshSkierSkin()
         {
             if (skier == null) return;
-            var skins = skier.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            for (int i = 0; i < skins.Length; i++)
+            EnsureSkierSkinCache();
+            for (int i = 0; i < skierSkins.Length; i++)
             {
-                var sm = skins[i];
+                var sm = skierSkins[i];
                 if (sm == null) continue;
                 sm.updateWhenOffscreen = true;
                 sm.forceMatrixRecalculationPerRender = true;
@@ -1646,7 +1708,7 @@ namespace SkiView
                 float dist = toOpen.magnitude;
                 if (dist > 0.4f && Physics.SphereCast(p, 0.35f, toOpen / dist, out RaycastHit hit, Mathf.Min(dist, 8f), ~0, QueryTriggerInteraction.Ignore))
                 {
-                    string hn = hit.collider != null ? hit.collider.name : "";
+                    string hn = CamHitName(hit.collider);
                     if (hit.collider != null && hit.collider.transform != skier && !hn.Contains("Water") && !hn.Contains("Buoy") && GroundY(hit.point) > -0.2f)
                         blocked = true;
                 }
@@ -1671,13 +1733,13 @@ namespace SkiView
             var terrain = Terrain.activeTerrain;
             if (terrain == null || terrain.terrainData == null) return false;
             var td = terrain.terrainData;
-            var trees = td.treeInstances;
-            if (trees == null || trees.Length == 0) return false;
+            int n = td.treeInstanceCount;
+            if (n <= 0) return false;
             Vector3 origin = terrain.transform.position;
             Vector3 size = td.size;
-            for (int i = 0; i < trees.Length; i++)
+            for (int i = 0; i < n; i++)
             {
-                var t = trees[i];
+                var t = td.GetTreeInstance(i);
                 float wx = origin.x + t.position.x * size.x;
                 float wz = origin.z + t.position.z * size.z;
                 float dx = p.x - wx, dz = p.z - wz;
@@ -1691,18 +1753,30 @@ namespace SkiView
             return false;
         }
 
+        string CamHitName(Collider c)
+        {
+            if (c == null) return "";
+            if (c == lastCamHit && lastCamHitName != null) return lastCamHitName;
+            lastCamHit = c; lastCamHitName = c.name; return lastCamHitName;
+        }
+
         Renderer[] solidRends;
         /// <summary>Jump rocks and shore walls often have no collider. Pull the lens out if it sits inside a large solid.</summary>
         bool CameraInsideSolid(Vector3 p)
         {
             if (!jumpMode) return false;
-            if (solidRends == null) solidRends = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            if (solidRends == null)
+            {
+                solidRends = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+                solidRendNames = new string[solidRends.Length];
+                for (int k = 0; k < solidRends.Length; k++) solidRendNames[k] = solidRends[k] != null ? solidRends[k].name : "";
+            }
             for (int i = 0; i < solidRends.Length; i++)
             {
                 var r = solidRends[i];
                 if (r == null || !r.enabled) continue;
                 if (r is ParticleSystemRenderer || r is SkinnedMeshRenderer) continue;
-                string n = r.name;
+                string n = solidRendNames != null && i < solidRendNames.Length ? solidRendNames[i] : "";
                 if (n.IndexOf("Water", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 if (n.IndexOf("Buoy", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 Bounds b = r.bounds;
@@ -1794,13 +1868,14 @@ namespace SkiView
         // the top 25% / bottom 21% of the frame (safe inset + scorebug / pips, call plate / hints) and inside 80% of the width; lens 5-60 deg.
         const float JF_START_M = 150f, JF_BLEND_M = 25f, JF_BACK_M = 35f, JF_UP_M = 4f, JF_TOP = 0.25f, JF_BOT = 0.21f, JF_HBAND = 0.8f, JF_MAX_FOV = 60f;
         // r6b21 QA A/B: ?jfminfov=20 tests a 20 deg lens floor (B); default 5 = Raymond v3f (A). Any non-cosmetic arg already makes a run unranked.
-        static float JF_MIN_FOV => float.TryParse(SkiViewArgs.Get("jfminfov"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float f) ? Mathf.Clamp(f, 1f, 60f) : 5f;
+        static float JF_MIN_FOV { get { if (float.IsNaN(jfMinFovCached)) jfMinFovCached = float.TryParse(SkiViewArgs.Get("jfminfov"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float f) ? Mathf.Clamp(f, 1f, 60f) : 5f; return jfMinFovCached; } }
         float jfW;
         void FitJumpApproach(Vector3 cp, out Vector3 lookAt, out float fovOut)
         {
             float rw = rampWidth * 0.5f; Vector3 side = Vector3.Cross(Vector3.up, boatFwd).normalized * 0.4f;
             Vector3 lipTop = jLip + Vector3.up * rampHeight;
-            Vector3[] pts = { lipTop - jRight * rw, lipTop + jRight * rw, jToe - jRight * rw, jToe + jRight * rw, skierPos + side, skierPos + Vector3.up * 1.8f - side };
+            jumpFitPts[0] = lipTop - jRight * rw; jumpFitPts[1] = lipTop + jRight * rw; jumpFitPts[2] = jToe - jRight * rw; jumpFitPts[3] = jToe + jRight * rw; jumpFitPts[4] = skierPos + side; jumpFitPts[5] = skierPos + Vector3.up * 1.8f - side;
+            Vector3[] pts = jumpFitPts;
             float y0 = 0f, yMin = 0f, yMax = 0f, pMin = 0f, pMax = 0f;
             for (int i = 0; i < pts.Length; i++)
             {
@@ -1958,7 +2033,8 @@ namespace SkiView
     
         void SimLog125(Vector3 pyl)
         {
-            if (!SkiViewArgs.On("simlog") || rig == null || sim == null) return;
+            if (!simLogOnRead125) { simLogOnRead125 = true; simLogOn125 = SkiViewArgs.On("simlog"); }
+            if (!simLogOn125 || rig == null || sim == null) return;
             if (simLog125 == null)
             {
                 simLog125 = new System.IO.StreamWriter("skiview-simlog.csv", false);

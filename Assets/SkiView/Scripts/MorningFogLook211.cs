@@ -41,6 +41,11 @@ namespace SkiView
 
         public static MorningFogLook211 Instance { get; private set; }
         public bool IsOn => active;
+        int hazeStepApplied = -1;
+        static readonly string[] mfogKeys = {
+            "mfog_0","mfog_1","mfog_2","mfog_3","mfog_4","mfog_5","mfog_6","mfog_7","mfog_8","mfog_9","mfog_10",
+            "mfog_11","mfog_12","mfog_13","mfog_14","mfog_15","mfog_16","mfog_17","mfog_18","mfog_19","mfog_20"
+        };
 
         static int presetCache = -1;
         /// <summary>The player's choice, saved. False (the lake's normal look) until they pick the fog.</summary>
@@ -194,7 +199,8 @@ namespace SkiView
             float target = active ? 1f : 0f;
             float nw = Mathf.MoveTowards(w, target, dt / Mathf.Max(0.01f, BlendTime));
             if (!started) { started = true; nw = target; }   // the lake opens in the chosen look, no blend on the first frame
-            if (nw != w || active) { w = nw; Apply(); }
+            if (nw != w || (active && hazeStepApplied < 0)) { w = nw; Apply(); }
+            else if (active) ApplyLightsOnly();
         }
 
         void Apply()
@@ -226,17 +232,53 @@ namespace SkiView
             if (f >= 0.5f) { RenderSettings.fogMode = FogModeOn; RenderSettings.fogDensity = Mathf.Lerp(FogDensity * 0.5f, FogDensity, (f - 0.5f) * 2f); }
             else { RenderSettings.fogMode = bFogMode; RenderSettings.fogDensity = bFogDen; RenderSettings.fog = bFog; }
 
-            if (hazeR != null)
-                for (int i = 0; i < hazeR.Length; i++)
-                {
-                    if (hazeR[i] == null) continue;
-                    int step = Mathf.RoundToInt(Mathf.Clamp01(f) * 20f);
-                    if (step <= 0) { hazeR[i].sharedMaterial = bHazeMat[i]; continue; }
-                    float fq = step / 20f; Color hcCol = Color.Lerp(bHaze[i], FogColor, fq); float fd = bHazeDen[i] > 0f ? Mathf.Lerp(bHazeDen[i], Mathf.Max(bHazeDen[i], HazeDensityOn), fq) : 0f;
-                    hazeR[i].sharedMaterial = SrpVariantMaterialCache.GetOrCreate(bHazeMat[i], "mfog_" + step, m => { m.SetColor("_HazeColor", hcCol); if (fd > 0f && m.HasProperty("_FogDensity")) m.SetFloat("_FogDensity", fd); });
-                }
-
+            ApplyHaze(f);
             if (vol != null) { vol.weight = GradeOn ? w : 0f; vol.enabled = vol.weight > 0f; }
+        }
+
+        void ApplyLightsOnly()
+        {
+            var sun = RenderSettings.sun;
+            float k = KeyOn ? w : 0f;
+            if (sun != null)
+            {
+                if (KeyOn && k > 0f)
+                {
+                    var morningRot = Quaternion.Euler(ElevDeg, SunAz + 180f, 0f);
+                    sun.transform.rotation = Quaternion.Slerp(bSunRot, morningRot, k);
+                }
+                else sun.transform.rotation = bSunRot;
+                sun.color = Color.Lerp(bSunCol, SunColor, k);
+                sun.intensity = Mathf.Lerp(bSunI, SunIntensity, k);
+                sun.shadowStrength = Mathf.Lerp(bSunShadow, ShadowStrength, k);
+            }
+            RenderSettings.ambientMode = bAmbMode == AmbientMode.Skybox && k > 0f ? AmbientMode.Trilight : bAmbMode;
+            RenderSettings.ambientSkyColor = Color.Lerp(bSky, AmbSky, k);
+            RenderSettings.ambientEquatorColor = Color.Lerp(bEq, AmbEquator, k);
+            RenderSettings.ambientGroundColor = Color.Lerp(bGr, AmbGround, k);
+            RenderSettings.ambientIntensity = Mathf.Lerp(bAmbI, 1f, k);
+            float f = FogOn ? w : 0f;
+            RenderSettings.fog = bFog || f > 0f;
+            RenderSettings.fogColor = Color.Lerp(bFogCol, FogColor, f);
+            if (f >= 0.5f) { RenderSettings.fogMode = FogModeOn; RenderSettings.fogDensity = Mathf.Lerp(FogDensity * 0.5f, FogDensity, (f - 0.5f) * 2f); }
+            else { RenderSettings.fogMode = bFogMode; RenderSettings.fogDensity = bFogDen; RenderSettings.fog = bFog; }
+            ApplyHaze(f);
+            if (vol != null) { vol.weight = GradeOn ? w : 0f; vol.enabled = vol.weight > 0f; }
+        }
+
+        void ApplyHaze(float f)
+        {
+            if (hazeR == null) return;
+            int step = Mathf.RoundToInt(Mathf.Clamp01(f) * 20f);
+            if (step == hazeStepApplied) return;
+            hazeStepApplied = step;
+            for (int i = 0; i < hazeR.Length; i++)
+            {
+                if (hazeR[i] == null) continue;
+                if (step <= 0) { hazeR[i].sharedMaterial = bHazeMat[i]; continue; }
+                float fq = step / 20f; Color hcCol = Color.Lerp(bHaze[i], FogColor, fq); float fd = bHazeDen[i] > 0f ? Mathf.Lerp(bHazeDen[i], Mathf.Max(bHazeDen[i], HazeDensityOn), fq) : 0f;
+                hazeR[i].sharedMaterial = SrpVariantMaterialCache.GetOrCreate(bHazeMat[i], mfogKeys[step], m => { m.SetColor("_HazeColor", hcCol); if (fd > 0f && m.HasProperty("_FogDensity")) m.SetFloat("_FogDensity", fd); });
+            }
         }
     }
 }
