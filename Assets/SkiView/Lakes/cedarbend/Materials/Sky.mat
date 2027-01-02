@@ -24,12 +24,12 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _Tex:
-        m_Texture: {fileID: 8900000, guid: 4a1a2bd3478d22a70b03e1964ca170df, type: 3}
+        m_Texture: {fileID: 8900000, guid: 064640ad7a68f02a7bc3e0c36d45d422, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Exposure: 1.12
+    - _Exposure: 1
     - _Rotation: 276.528
     m_Colors:
     - _Tint: {r: 0.5, g: 0.5, b: 0.5, a: 0.5}

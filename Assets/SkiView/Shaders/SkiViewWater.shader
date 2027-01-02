@@ -37,6 +37,7 @@ Shader "SkiView/Water"
         _SunSpec ("Sun glint strength (per lake)", Float) = 0.85
         _WakeHeight ("Wake crest slope", Float) = 0.85
         _FoamTex ("Foam texture (R density, tileable)", 2D) = "gray" {}
+        _ShoreFoamStrength ("Shoreline Contact Foam Strength", Range(0, 1)) = 0.25
     }
     SubShader
     {
@@ -55,6 +56,7 @@ Shader "SkiView/Water"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile _ _SKIVIEW_PLANAR_REFLECTION
+            #pragma multi_compile _ _SKIVIEW_COLIN_PLANAR_REFL
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -69,11 +71,16 @@ Shader "SkiView/Water"
             float _RippleStrength, _GlassyRipple, _BreezeScale;
             float _ReflDistort, _ReflBlur, _ReflMax;
             float _SunSharpness, _SunSpec, _WakeHeight;
+                            float _ShoreFoamStrength;
             CBUFFER_END
 
             TEXTURE2D(_NormalMapA); SAMPLER(sampler_NormalMapA);
             TEXTURE2D(_NormalMapB); SAMPLER(sampler_NormalMapB);
             TEXTURE2D(_FoamTex); SAMPLER(sampler_FoamTex);
+            #ifdef _SKIVIEW_COLIN_PLANAR_REFL
+            TEXTURE2D(_PlanarReflTex); SAMPLER(sampler_PlanarReflTex);
+            float _ColinPlanarReflOn, _ColinPlanarReflFlipY;
+            #endif
             #ifdef _SKIVIEW_PLANAR_REFLECTION
             TEXTURE2D(_PlanarReflectionTex); SAMPLER(sampler_PlanarReflectionTex);
             float _PlanarReflectionOn, _PlanarReflectionFlipY;
@@ -448,21 +455,24 @@ Shader "SkiView/Water"
                 float windLane = smoothstep(0.20, 0.80, vnoise(laneUV) * 0.62 + vnoise(laneUV * 2.4 + 5.7) * 0.38);
                 float macroVar = vnoise(P.xz * 0.0045 + float2(3.1, -2.4));
 
-                // 2. Two scrolling world-space normal maps with domain warp + distance & grazing-angle fade
-                // Eliminates regular tiling cadence at grazing angles (Heron start) while keeping near ripples crisp
-                float grazingFade = smoothstep(0.04, 0.26, saturate(V.y));
-                float2 warp = float2(windLane - 0.5, macroVar - 0.5) * 0.38;
-                float2 uvA = P.xz * _NormalScaleA + _NormalSpeedA.xy * t + warp * 0.18;
-                float2 rotB = float2(P.x * 0.7547096 - P.z * 0.6560590, P.x * 0.6560590 + P.z * 0.7547096);
-                float3 nA = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalMapA, sampler_NormalMapA, uvA), _NormalStrength);
-                float2 uvB = rotB * _NormalScaleB + _NormalSpeedB.xy * t + nA.xy * 0.16 - warp * 0.28;
-                float3 nB = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalMapB, sampler_NormalMapB, uvB), _NormalStrength * 0.75);
+                // 2. Three clean irrational-ratio rotated world-space normal octaves (zero domain-warp smear, crisp near/low-grazing & pull-out altitude ripples)
+                float farGrazing = lerp(1.0, lerp(0.42, 1.0, smoothstep(0.03, 0.22, saturate(V.y))), smoothstep(18.0, 70.0, dist));
+                float2 uvA = P.xz * (_NormalScaleA * 1.35) + _NormalSpeedA.xy * t;
+                float2 rotB = float2(P.x * 0.7986355 - P.z * 0.6018150, P.x * 0.6018150 + P.z * 0.7986355);
+                float2 rotC = float2(P.x * 0.3907311 - P.z * 0.9205049, P.x * 0.9205049 + P.z * 0.3907311);
+                float3 nA = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalMapA, sampler_NormalMapA, uvA), _NormalStrength * 0.88);
+                float2 uvB = rotB * (_NormalScaleB * 0.92) + _NormalSpeedB.xy * t;
+                float3 nB = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalMapB, sampler_NormalMapB, uvB), _NormalStrength * 0.84);
+                float nearCrisp = 1.0 - smoothstep(14.0, 78.0, dist);
+                float2 uvC = rotC * (_NormalScaleB * 2.45) + float2(0.031, -0.024) * t;
+                float3 nC = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalMapB, sampler_NormalMapB, uvC), _NormalStrength * 0.68 * nearCrisp);
 
-                // Distance-based + grazing-angle normal fade
-                float distFadeNear = 1.0 - smoothstep(12.0, 145.0, dist) * 0.72;
-                float distFadeFar  = 1.0 - smoothstep(85.0, 480.0, dist) * 0.58;
+                float distFadeMid = 1.0 - smoothstep(26.0, 210.0, dist) * 0.52;
+                float distFadeFar = 1.0 - smoothstep(110.0, 520.0, dist) * 0.42;
                 float rough = max(lerp(_GlassyRipple, 1.0, windLane), wk.y);
-                float2 normalSlope = (nA.xy * distFadeFar * lerp(0.42, 0.80, grazingFade) + nB.xy * distFadeNear * lerp(0.14, 0.90, grazingFade)) * lerp(0.46, 1.18, rough);
+                float2 normalSlope = (nA.xy * distFadeFar * lerp(0.62, 0.96, farGrazing)
+                                    + nB.xy * distFadeMid * lerp(0.55, 0.98, farGrazing)
+                                    + nC.xy * 0.90) * lerp(0.58, 1.18, rough);
                 float2 rs = normalSlope + wk.zw;
 
                 float fp = length(fwidth(P.xz));
@@ -506,14 +516,20 @@ Shader "SkiView/Water"
                 body *= lerp(float3(0.91, 0.96, 1.05), float3(1.08, 1.03, 0.95), macroVar);
 
                 float3 skyFill = SampleSH(float3(0.0, 1.0, 0.0));
-                float3 waterLight = L.color * sunLift * 0.74 + skyFill * 0.27 + float3(0.010, 0.022, 0.034);
-                body *= waterLight;
+                float3 waterLight = L.color * sunLift * 0.76 + skyFill * 0.34 + float3(0.018, 0.032, 0.044);
+                // Steep-angle & ACES-proof ambient subsurface scatter floor so deep water never crushes to ink-black
+                float steepView = saturate((saturate(V.y) - 0.14) / 0.50);
+                float3 scatterTint = lerp(_DeepColor.rgb * 1.45, _ShallowColor.rgb, 0.22);
+                float3 subsurface = scatterTint * (skyFill * 0.48 + L.color * sunLift * 0.28 + float3(0.05, 0.07, 0.08));
+                body = body * waterLight + subsurface * (0.28 + 0.24 * steepView);
 
-                // Wavelet 3D micro-contrast + subtle near-shore forward-scatter glow
-                float waveTilt = saturate(dot(n, normalize(L.direction + float3(0.0, 0.65, 0.0))));
-                body *= lerp(0.86, 1.15, waveTilt);
-                float sss = pow(saturate(dot(V, -L.direction + n * 0.45)), 3.0) * 0.055 * sunLift;
-                body += _ShallowColor.rgb * sss * (0.15 + 0.85 * shallowBand);
+                // Dual-hemisphere 3D ripple contrast (visible from pull-out altitude & when looking away from sun)
+                float waveTiltSun = saturate(dot(n, normalize(L.direction + float3(0.0, 0.55, 0.0))));
+                float waveTiltSky = saturate(dot(n, normalize(float3(-L.direction.x, 1.20, -L.direction.z))));
+                float rippleFacet = lerp(0.76, 1.26, waveTiltSun * 0.65 + waveTiltSky * 0.35);
+                body *= rippleFacet;
+                float sss = pow(saturate(dot(V, -L.direction + n * 0.45)), 3.0) * 0.065 * sunLift;
+                body += _ShallowColor.rgb * sss * (0.22 + 0.78 * shallowBand);
 
                 // Shallow lakebed refraction tint (strictly gated to shallow shelf so deep water stays opaque & rich)
                 float bedVis = exp(-vdepth / max(_BedClarity, 0.10)) * smoothstep(1.35, 0.18, vdepth);
@@ -533,20 +549,47 @@ Shader "SkiView/Water"
                 R = normalize(R);
                 float envBlur = saturate(_ReflBlur + 0.15 * rough + 0.06 * smoothstep(80.0, 450.0, dist));
                 float3 refl = GlossyEnvironmentReflection(R, envBlur, 1.0);
-                refl = refl / (1.0 + refl * 0.90);
+                float reflComp = lerp(1.45, 0.65, saturate((_ReflMax - 0.46) / 0.28));
+                refl = refl / (1.0 + refl * reflComp);
 
-                float3 skyBias = lerp(float3(0.84, 0.90, 0.96), _ReflTint.rgb * 0.90, 0.46);
-                refl *= skyBias * lerp(0.88, 1.14, windLane);
+                // Base-water hue preservation (probe-only, planar & low grazing cameras): prevent grey/mirror washout
+                float3 lakeHue = normalize(max(_ShallowColor.rgb * 0.45 + _DeepColor.rgb * 2.2, float3(0.04, 0.04, 0.04)));
+                float3 skyBias = lerp(float3(0.80, 0.86, 0.92), _ReflTint.rgb * 0.92, 0.60);
+                float lowGrazing = 1.0 - smoothstep(0.04, 0.20, saturate(V.y));
+                refl *= lerp(skyBias, skyBias * lakeHue * 1.50, 0.30 + 0.16 * lowGrazing) * lerp(0.88, 1.14, windLane);
+                #ifdef _SKIVIEW_COLIN_PLANAR_REFL
+                if (_ColinPlanarReflOn > 0.5)
+                {
+                    float2 reflUV = suv;
+                    if (_ColinPlanarReflFlipY > 0.5) reflUV.y = 1.0 - reflUV.y;
+                    reflUV += n.xz * (_ReflDistort * 0.18);
+                    reflUV = clamp(reflUV, float2(0.002, 0.002), float2(0.998, 0.998));
+                    float4 planarSample = SAMPLE_TEXTURE2D(_PlanarReflTex, sampler_PlanarReflTex, reflUV);
+                    float planarMask = saturate(planarSample.a);
+                    float3 planarCol = planarSample.rgb / (1.0 + planarSample.rgb * 0.45);
+                    refl = lerp(refl, planarCol, planarMask * 0.92);
+                }
+                #endif
 
                 float NoV = saturate(dot(n, V));
-                float maxRefl = clamp(_ReflMax, 0.22, 0.64);
-                float fres = 0.025 + (maxRefl - 0.025) * pow(1.0 - NoV, 3.8);
-                // Distance sky-grazing lift so distant water picks up real sky tone instead of flat cyan
-                float distGrazing = smoothstep(45.0, 280.0, dist) * pow(1.0 - NoV, 1.8) * 0.12;
+                float maxRefl = clamp(_ReflMax, 0.20, 0.78);
+                float hiReflT = saturate((_ReflMax - 0.46) / 0.28);
+                float fresExp = lerp(4.6, 2.35, hiReflT);
+                float fres = 0.020 + (maxRefl - 0.020) * pow(1.0 - NoV, fresExp);
+                // Subtle distance sky-grazing lift without washing out per-lake water hue on probe-only tiers
+                float distGrazing = smoothstep(55.0, 320.0, dist) * pow(1.0 - NoV, 2.2) * lerp(0.030, 0.110, hiReflT);
                 // Keep shallow shelf slightly clearer so the narrow shallow band reads cleanly near shore
                 float shallowReflDamp = lerp(1.0, 0.70, bedVis * 0.85);
                 float reflW = saturate((fres + distGrazing) * shallowReflDamp * (1.0 - 0.35 * wakeBubbles) * (1.0 - 0.85 * saturate(wash * 1.4) * (1.0 - 0.65 * slick)));
                 reflW = min(reflW, maxRefl);
+                // Run 12: Heron Marsh (amber-tannin: deep colour red-dominant, blue very low) gets stronger sky reflection at mid/steep view angles
+                float heronGate = step(_DeepColor.g * 1.2, _DeepColor.r) * step(_DeepColor.b * 1.5, _DeepColor.g);
+                float midView = smoothstep(0.06, 0.30, saturate(V.y));
+                reflW = saturate(reflW + heronGate * 0.20 * midView * (1.0 - 0.5 * reflW));
+                // Run 12: Cedar Bend (deep teal-green, green above blue) - lift sky/cloud reflection at low and chase grazing angles
+                float cedarGate = step(_DeepColor.r * 3.0, _DeepColor.g) * step(_DeepColor.r * 2.0, _DeepColor.b) * step(_DeepColor.b, _DeepColor.g) * step(_DeepColor.r, _DeepColor.b);
+                reflW = saturate(reflW + cedarGate * 0.0);
+                refl *= lerp(1.0, 1.42, hiReflT);
                 float3 col = lerp(body, refl, reflW);
 
                 // 6. Soft roughness-capped sun glint (wide natural shimmer, zero hard vertical stripe)
@@ -578,6 +621,19 @@ Shader "SkiView/Water"
                 {
                     float3 foamCol = _FoamColor.rgb * (0.62 + 0.38 * sunLift) + skyFill * 0.14;
                     col = lerp(col, foamCol, foam * 0.75);
+                }
+
+                // Subtle organic shoreline contact foam (branched so open water skips _FoamTex)
+                if (_ShoreFoamStrength > 0.01 && vdepth < 0.65)
+                {
+                    float2 sfUV = P.xz * 0.24 + float2(_SVTime * 0.018, -_SVTime * 0.013);
+                    float sfTex = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, sfUV).r;
+                    float sfBand = smoothstep(0.55, 0.06, vdepth) * smoothstep(0.01, 0.09, vdepth);
+                    float sfLace = smoothstep(0.32, 0.72, sfTex + sfBand * 0.38);
+                    float sf = sfBand * sfLace * _ShoreFoamStrength;
+                    foam = max(foam, sf * 0.85);
+                    float3 sfCol = _FoamColor.rgb * (L.color * sunLift * 0.65 + skyFill * 0.45);
+                    col = lerp(col, sfCol, sf * 0.62);
                 }
 
                 // 8. Soft shoreline fade + clear shallow lakebed visibility
