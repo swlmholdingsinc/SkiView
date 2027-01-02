@@ -12,6 +12,7 @@ Shader "SkiView/Water"
         _DeepColor ("Deep", Color) = (0.012, 0.072, 0.148, 1)
         _DepthFade ("Depth fade (m)", Float) = 2.0
         _BedClarity ("Lake bed visibility depth (m, 0 = bed never shows)", Range(0, 3)) = 1.45
+        _SkiViewAuthoredColor ("Authored Color (Skip Load Lerp)", Float) = 0
         _BedTint ("Lakebed Refraction Tint", Color) = (0.14, 0.48, 0.46, 1)
         _ShoreFade ("Shoreline Soft Fade (m)", Range(0.05, 2.0)) = 0.45
         _FoamColor ("Foam", Color) = (0.94, 0.96, 0.98, 1)
@@ -470,8 +471,8 @@ Shader "SkiView/Water"
                 float distFadeMid = 1.0 - smoothstep(26.0, 210.0, dist) * 0.52;
                 float distFadeFar = 1.0 - smoothstep(110.0, 520.0, dist) * 0.42;
                 float rough = max(lerp(_GlassyRipple, 1.0, windLane), wk.y);
-                float2 normalSlope = (nA.xy * distFadeFar * lerp(0.62, 0.96, farGrazing)
-                                    + nB.xy * distFadeMid * lerp(0.55, 0.98, farGrazing)
+                float2 normalSlope = (nA.xy * distFadeFar * lerp(0.62, 0.78, farGrazing)
+                                    + nB.xy * distFadeMid * lerp(0.55, 0.80, farGrazing)
                                     + nC.xy * 0.90) * lerp(0.58, 1.18, rough);
                 float2 rs = normalSlope + wk.zw;
 
@@ -549,6 +550,7 @@ Shader "SkiView/Water"
                 R = normalize(R);
                 float envBlur = saturate(_ReflBlur + 0.15 * rough + 0.06 * smoothstep(80.0, 450.0, dist));
                 float3 refl = GlossyEnvironmentReflection(R, envBlur, 1.0);
+
                 float reflComp = lerp(1.45, 0.65, saturate((_ReflMax - 0.46) / 0.28));
                 refl = refl / (1.0 + refl * reflComp);
 
@@ -562,7 +564,7 @@ Shader "SkiView/Water"
                 {
                     float2 reflUV = suv;
                     if (_ColinPlanarReflFlipY > 0.5) reflUV.y = 1.0 - reflUV.y;
-                    reflUV += n.xz * (_ReflDistort * 0.18);
+                    reflUV += n.xz * (_ReflDistort * 0.12);
                     reflUV = clamp(reflUV, float2(0.002, 0.002), float2(0.998, 0.998));
                     float4 planarSample = SAMPLE_TEXTURE2D(_PlanarReflTex, sampler_PlanarReflTex, reflUV);
                     float planarMask = saturate(planarSample.a);
@@ -583,14 +585,33 @@ Shader "SkiView/Water"
                 float reflW = saturate((fres + distGrazing) * shallowReflDamp * (1.0 - 0.35 * wakeBubbles) * (1.0 - 0.85 * saturate(wash * 1.4) * (1.0 - 0.65 * slick)));
                 reflW = min(reflW, maxRefl);
                 // Run 12: Heron Marsh (amber-tannin: deep colour red-dominant, blue very low) gets stronger sky reflection at mid/steep view angles
-                float heronGate = step(_DeepColor.g * 1.2, _DeepColor.r) * step(_DeepColor.b * 1.5, _DeepColor.g);
+                float heronGate = step(_NormalStrength, 0.30);
                 float midView = smoothstep(0.06, 0.30, saturate(V.y));
-                reflW = saturate(reflW + heronGate * 0.0);
+                float heronGrazing = 1.0 - smoothstep(0.02, 0.26, saturate(V.y)); reflW = saturate(reflW + heronGate * (0.06 * midView + 0.04 * heronGrazing));
                 // Run 12: Cedar Bend (deep teal-green, green above blue) - lift sky/cloud reflection at low and chase grazing angles
                 float cedarGate = step(_DeepColor.r * 3.0, _DeepColor.g) * step(_DeepColor.r * 2.0, _DeepColor.b) * step(_DeepColor.b, _DeepColor.g) * step(_DeepColor.r, _DeepColor.b);
                 reflW = saturate(reflW + cedarGate * 0.0);
                 refl *= lerp(1.0, 1.42, hiReflT);
-                float3 col = lerp(body, refl, reflW);
+                // Run 14: tint Heron reflection after compression, and only where planar trees are absent, so sky reads dark tea and cypress stays green.
+                 float heronSkyGate = 0.0;
+                 float skyOnly = 1.0;
+                 #ifdef _SKIVIEW_COLIN_PLANAR_REFL
+                 if (_ColinPlanarReflOn > 0.5)
+                 {
+                     float2 huv = suv;
+                     if (_ColinPlanarReflFlipY > 0.5) huv.y = 1.0 - huv.y;
+                     huv += n.xz * (_ReflDistort * 0.12);
+                     huv = clamp(huv, float2(0.002, 0.002), float2(0.998, 0.998));
+                     skyOnly = 1.0 - saturate(SAMPLE_TEXTURE2D(_PlanarReflTex, sampler_PlanarReflTex, huv).a);
+                 }
+                 #endif
+                 float teaLum = dot(refl, float3(0.30, 0.59, 0.11));
+                 float3 teaRefl = teaLum * float3(1.15, 0.62, 0.22) * 0.95;
+                 refl = lerp(refl, teaRefl, heronSkyGate * skyOnly * 0.72);
+                 // body darkening folded into the final Heron multiply
+                 float3 col = lerp(body, refl, reflW);
+                 // Run 14: dark-tea absorption on Heron, strongest away from planar cypress reflections so those stay bright.
+                 col *= lerp(float3(1.0, 1.0, 1.0), float3(0.78, 0.58, 0.34), heronGate);
 
                 // 6. Soft roughness-capped sun glint (wide natural shimmer, zero hard vertical stripe)
                 float3 H = normalize(L.direction + V);

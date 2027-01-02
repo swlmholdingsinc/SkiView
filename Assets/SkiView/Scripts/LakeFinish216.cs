@@ -773,6 +773,11 @@ namespace SkiView
             if (RenderSettings.fog) RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.76f, 0.79f, 0.82f), k);
         }
 
+        static readonly int IdAuthoredColor = Shader.PropertyToID("_SkiViewAuthoredColor");
+        static readonly int IdBedClarity    = Shader.PropertyToID("_BedClarity");
+        static readonly int IdShallowColor  = Shader.PropertyToID("_ShallowColor");
+        static readonly int IdDeepColor     = Shader.PropertyToID("_DeepColor");
+
         static void ShowLakeBed(string lakeId)
         {
             // Shallows show the bed. A 1.35 m clarity made the whole 6 ft lake read as a dry bed from the rider cameras.
@@ -786,17 +791,18 @@ namespace SkiView
                 {
                     var m = mats[i];
                     if (m == null || m.shader == null || m.shader.name != "SkiView/Water") continue;
-                    if (m.HasProperty("_BedClarity")) { m.SetFloat("_BedClarity", Mathf.Max(m.GetFloat("_BedClarity"), clarity)); any = true; }
-                    if (m.HasProperty("_ShallowColor"))
+                    if (m.HasProperty(IdBedClarity)) { m.SetFloat(IdBedClarity, Mathf.Max(m.GetFloat(IdBedClarity), clarity)); any = true; }
+                    if (m.HasProperty(IdAuthoredColor) && m.GetFloat(IdAuthoredColor) > 0.5f) continue;
+                    if (m.HasProperty(IdShallowColor))
                     {
-                        Color shallow = m.GetColor("_ShallowColor");
-                        m.SetColor("_ShallowColor", Color.Lerp(shallow, new Color(0.16f, 0.28f, 0.24f), 0.55f));
+                        Color shallow = m.GetColor(IdShallowColor);
+                        m.SetColor(IdShallowColor, Color.Lerp(shallow, new Color(0.16f, 0.28f, 0.24f), 0.55f));
                         any = true;
                     }
-                    if (m.HasProperty("_DeepColor"))
+                    if (m.HasProperty(IdDeepColor))
                     {
-                        Color deep = m.GetColor("_DeepColor");
-                        m.SetColor("_DeepColor", Color.Lerp(deep, new Color(0.035f, 0.09f, 0.10f), 0.45f));
+                        Color deep = m.GetColor(IdDeepColor);
+                        m.SetColor(IdDeepColor, Color.Lerp(deep, new Color(0.035f, 0.09f, 0.10f), 0.45f));
                         any = true;
                     }
                 }
