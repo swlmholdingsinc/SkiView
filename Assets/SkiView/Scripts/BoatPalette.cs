@@ -11,11 +11,12 @@ namespace SkiView
                      accent = new Color32(0xB9, 0xC0, 0xC9, 0xFF), livery = Color.white;
         public float accentMetallic = 0.35f;
 
-        void OnEnable() => Apply();
-        void OnValidate() => Apply();
+        void OnEnable() { if (Application.isPlaying) Apply(); }
+        void OnValidate() { if (Application.isPlaying) Apply(); }
 
         public void Apply()
         {
+            if (!Application.isPlaying) return;
             foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
             {
                 var mats = r.sharedMaterials;
