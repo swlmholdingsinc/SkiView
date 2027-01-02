@@ -18,8 +18,8 @@ namespace SkiView
         // cannot wash them to pale yellow at the far end of the course.
         public static readonly Color BUOY_ORANGE = new Color(1f, 0.32f, 0.01f, 1f);
         public static readonly Color BUOY_EMIT = new Color(0.62f, 0.16f, 0.012f, 1f);
-        static readonly Color BUOY_ORANGE_FAR = new Color(1f, 0.18f, 0.003f, 1f);
-        static readonly Color BUOY_EMIT_FAR = new Color(1.45f, 0.38f, 0.016f, 1f);
+        static readonly Color BUOY_ORANGE_FAR = new Color(1f, 0.08f, 0.001f, 1f);
+        static readonly Color BUOY_EMIT_FAR = new Color(2.20f, 0.58f, 0.016f, 1f);
         static MaterialPropertyBlock buoyFarBlock;
         public const float PHONE_BUOY_SCALE = 1.25f;
         const int BUOY_KEEP_N = 24;
@@ -168,7 +168,7 @@ namespace SkiView
                 var mr = v.t.GetComponent<MeshRenderer>();
                 if (mr == null) continue;
                 float dist = Vector3.Distance(cp, v.t.position);
-                float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(16f, 70f, dist));
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(12f, 62f, dist));
                 if (k < 0.03f) { mr.SetPropertyBlock(null); continue; }
                 buoyFarBlock.Clear();
                 Color baseC = Color.Lerp(BUOY_ORANGE, BUOY_ORANGE_FAR, k);

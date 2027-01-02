@@ -73,24 +73,42 @@ namespace SkiView
             float y0 = terrain.transform.position.y;
             float sy = td.size.y;
             if (sy < 0.01f) return;
-            int step = Mathf.Max(1, Mathf.RoundToInt(res * 8f / Mathf.Max(1f, td.size.x)));
+            float cell = Mathf.Max(0.5f, td.size.x / Mathf.Max(1, res - 1));
+            int reach = Mathf.Clamp(Mathf.RoundToInt(16f / cell), 2, 18);
+            var dist = new int[res, res];
+            for (int z = 0; z < res; z++)
+            for (int x = 0; x < res; x++)
+                dist[z, x] = y0 + h[z, x] * sy < 0.10f ? 0 : reach + 1;
+            for (int z = 0; z < res; z++)
+            for (int x = 0; x < res; x++)
+            {
+                int d = dist[z, x];
+                if (x > 0) d = Mathf.Min(d, dist[z, x - 1] + 1);
+                if (z > 0) d = Mathf.Min(d, dist[z - 1, x] + 1);
+                if (x > 0 && z > 0) d = Mathf.Min(d, dist[z - 1, x - 1] + 1);
+                if (x + 1 < res && z > 0) d = Mathf.Min(d, dist[z - 1, x + 1] + 1);
+                dist[z, x] = d;
+            }
+            for (int z = res - 1; z >= 0; z--)
+            for (int x = res - 1; x >= 0; x--)
+            {
+                int d = dist[z, x];
+                if (x + 1 < res) d = Mathf.Min(d, dist[z, x + 1] + 1);
+                if (z + 1 < res) d = Mathf.Min(d, dist[z + 1, x] + 1);
+                if (x + 1 < res && z + 1 < res) d = Mathf.Min(d, dist[z + 1, x + 1] + 1);
+                if (x > 0 && z + 1 < res) d = Mathf.Min(d, dist[z + 1, x - 1] + 1);
+                dist[z, x] = d;
+            }
             int sloped = 0;
             for (int z = 0; z < res; z++)
             for (int x = 0; x < res; x++)
             {
                 float wy = y0 + h[z, x] * sy;
-                if (wy < 0.08f || wy > 2.2f) continue;
-                bool shore = false;
-                int[] ox = { step, -step, 0, 0 };
-                int[] oz = { 0, 0, step, -step };
-                for (int k = 0; k < 4 && !shore; k++)
-                {
-                    int nx = Mathf.Clamp(x + ox[k], 0, res - 1);
-                    int nz = Mathf.Clamp(z + oz[k], 0, res - 1);
-                    if (y0 + h[nz, nx] * sy < 0.12f) shore = true;
-                }
-                if (!shore) continue;
-                float want = Mathf.Lerp(wy, 0.08f, 0.84f);
+                int best = dist[z, x];
+                if (wy < 0.04f || wy > 4.8f || best <= 0 || best > reach) continue;
+                float t = 1f - (best - 1) / (float)reach;
+                float want = Mathf.Lerp(wy, 0.06f, 0.55f + 0.40f * t);
+                if (want >= wy - 0.01f) continue;
                 h[z, x] = Mathf.Clamp01((want - y0) / sy);
                 sloped++;
             }
@@ -270,8 +288,8 @@ namespace SkiView
             {
                 // Work in world metres. A raised lip or a short vertical face reads as a retaining wall from the rider cameras.
                 Vector3 w = tf.TransformPoint(verts[i]);
-                if (w.y < -0.05f || w.y > 2.2f) continue;
-                w.y = w.y > 0.02f ? Mathf.Lerp(w.y, 0.04f, 0.96f) : Mathf.Lerp(w.y, -0.02f, 0.35f);
+                if (w.y < -0.55f || w.y > 5.2f) continue;
+                w.y = w.y > 0.02f ? Mathf.Lerp(w.y, 0.05f, 0.97f) : Mathf.Lerp(w.y, -0.04f, 0.45f);
                 verts[i] = tf.InverseTransformPoint(w);
                 n++;
             }
@@ -281,6 +299,21 @@ namespace SkiView
             mesh.RecalculateBounds();
             mf.sharedMesh = mesh;
             var rend = go.GetComponent<Renderer>();
+            // The baked strip is statically batched, so a runtime mesh swap never reaches the drawn wall.
+            // Draw the eased bank from a fresh renderer and hide the batched original.
+            if (rend != null)
+            {
+                var drawn = new GameObject("ShorelineEdgingFinish");
+                drawn.transform.SetPositionAndRotation(go.transform.position, go.transform.rotation);
+                drawn.transform.localScale = go.transform.lossyScale;
+                drawn.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var copy = drawn.AddComponent<MeshRenderer>();
+                copy.sharedMaterials = rend.sharedMaterials;
+                copy.shadowCastingMode = rend.shadowCastingMode;
+                copy.receiveShadows = rend.receiveShadows;
+                rend.enabled = false;
+                rend = copy;
+            }
             if (rend != null)
             {
                 var mats = rend.materials;

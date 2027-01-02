@@ -676,7 +676,7 @@ namespace SkiView
             r.renderMode = ParticleSystemRenderMode.Billboard;
             r.velocityScale = 0f;
             r.lengthScale = 1f;
-            r.maxParticleSize = 0.08f;
+            r.maxParticleSize = 0.13f;
             if (mat != null)
             {
                 // wall-only instance: do not write the shared Spray_sheet mat or spray_sheet.png.
@@ -702,7 +702,7 @@ namespace SkiView
             re.renderMode = ParticleSystemRenderMode.Billboard;
             re.velocityScale = 0f;
             re.lengthScale = 1f;
-            re.maxParticleSize = 0.055f;
+            re.maxParticleSize = 0.09f;
             {
                 var noise = wallEdge125.noise;
                 noise.enabled = true;
