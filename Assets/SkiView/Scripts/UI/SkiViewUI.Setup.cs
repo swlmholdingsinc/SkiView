@@ -44,7 +44,7 @@ namespace SkiView.UI
                 GearPicker("Your trick ski", "Finless 42\" twin tip · pick a design", SkiViewGame.TRICK_SKI_NAMES, "trick", suTrickSki, k => { suTrickSki = k; SkiViewGame.SaveTrickSkiSetup(suTrickSki, suTrickBind); },
                     () => SkiViewGame.TRICK_SKI_NAMES[suTrickSki] + " · " + SkiViewGame.TRICK_BIND_NAMES[suTrickBind]);
                 Seg(Row("BINDING", "REAR TOE STRAP FOR TOE-HOLD PASSES · OR DOUBLE BOOT"), SkiViewGame.TRICK_BIND_NAMES, suTrickBind, k => { suTrickBind = k; SkiViewGame.SaveTrickSkiSetup(suTrickSki, suTrickBind); });
-                Seg(Row("BOAT SPEED", "CONSTANT FOR BOTH PASSES · IWWF SKIER-CHOSEN · DEF 31"), SkiViewGame.TRICK_KMH_LABEL, suTrickKmh, k => suTrickKmh = k);
+                Seg(Row("BOAT SPEED", "CONSTANT FOR BOTH PASSES · SKIER-CHOSEN · DEF 31"), SkiViewGame.TRICK_KMH_LABEL, suTrickKmh, k => suTrickKmh = k);
                 Seg(Row("ROPE LENGTH", "PICK YOUR LINE LENGTH FOR BOTH 20-SECOND PASSES"), SkiViewGame.TRICK_ROPE_LABEL, suTrickRope, k => suTrickRope = k);
                 var ptsRow = El("srow", panelBody);
                 Lb("POINT VALUES", "t-micro", ptsRow);
@@ -65,7 +65,7 @@ namespace SkiView.UI
                 SegLimited(Row("RAMP HEIGHT", fem ? "OPEN WOMEN · UP TO 1.65 m" : "OPEN MEN · UP TO 1.80 m"), SkiViewGame.JUMP_RAMP_LABEL, suJumpRamp, k => suJumpRamp = k, i => i <= rMax);
                 var rk = Row("RANKING", "TOP 10 COUNTS JUMPS AT THE DIVISION TOP SETUP");
                 Lb($"OPEN MEN {SkiViewGame.JUMP_KMH_CAP_OPEN_MEN:0.0} km/h · {SkiViewGame.JUMP_RAMP_CAP_OPEN_MEN:0.00} m  ·  OPEN WOMEN {SkiViewGame.JUMP_KMH_CAP_OPEN_WOMEN:0} km/h · {SkiViewGame.JUMP_RAMP_CAP_OPEN_WOMEN:0.00} m", "sv-pts-chip", rk);
-                var rope = Row("ROPE", "FIXED FOR JUMP · IWWF / AWSA REGULATION");
+                var rope = Row("ROPE", "FIXED FOR JUMP · TOURNAMENT REGULATION");
                 Lb("23.0 m", "t-label", rope);
                 Lb("Pylon to handle · including bridle", "t-caption", rope);
             }

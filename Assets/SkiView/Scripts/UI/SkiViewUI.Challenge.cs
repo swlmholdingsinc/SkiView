@@ -50,7 +50,7 @@ namespace SkiView.UI
 
             var desc = Lb(
                 "At 43 OFF (9.75 m), the rope is 1.75 m narrower than the 11.5 m buoy line — only an elite edge change and horizontal reach past the boat pylon can carry past 3 ball. " +
-                "All 9 line lengths are calibrated to real-world AWSA/IWWF tournament pass rates at 36 MPH (58 km/h) with autopilot disabled. " +
+                "All 9 line lengths are calibrated to real-world tournament pass rates at 36 MPH (58 km/h) with autopilot disabled. " +
 #if SKIVIEW_PRIZE
                 "Score 3.5 or more buoys at 43 OFF to get an Entry Reference (a lookup label only, not a winner code or proof of a win).",
 #else

@@ -26,7 +26,7 @@ namespace SkiView
             w1HandHalfOn = w1HandleOn == 1 && System.Environment.GetEnvironmentVariable("SKIVIEW_W1HANDHALF") != "0" ? 1 : 0;
             w1RopeColOn = System.Environment.GetEnvironmentVariable("SKIVIEW_W1ROPECOLOR") == "0" ? 0 : 1;
             Debug.Log("[SkiView] foldin w1handle " + (w1HandleOn == 1 ? "ON" : "OFF") + " (SKIVIEW_W1HANDLE, default OFF) handhalf0625 " + (w1HandHalfOn == 1 ? "ON" : "OFF")
-                      + " (SKIVIEW_W1HANDHALF) ropecolor " + (w1RopeColOn == 1 ? "IWWF" : "LEGACY") + " (SKIVIEW_W1ROPECOLOR)");
+                      + " (SKIVIEW_W1HANDHALF) ropecolor " + (w1RopeColOn == 1 ? "SHORTLINE" : "LEGACY") + " (SKIVIEW_W1ROPECOLOR)");
         }
 
         internal static bool Handle13W1On { get { W1HandleLoad(); return w1HandleOn == 1; } }

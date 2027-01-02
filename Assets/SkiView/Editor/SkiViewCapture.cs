@@ -606,7 +606,7 @@ public static partial class SkiViewCapture
         int guard = 0;
         while (!(game.mode == SkiViewGame.Mode.Pass && game.sim.nextBuoy >= 2) && guard++ < 20000) game.SimulateFor(1f / 30f);
 
-        // A (nautique-01): low, close side view of the boat on the calm lake, far fir line + houses behind
+        // A (towboat-01): low, close side view of the boat on the calm lake, far fir line + houses behind
         Shot(cam, game, "env_a_boat_low", () =>
         {
             Vector3 b = game.BoatPos, f = game.BoatFwd, r = Vector3.Cross(Vector3.up, f);

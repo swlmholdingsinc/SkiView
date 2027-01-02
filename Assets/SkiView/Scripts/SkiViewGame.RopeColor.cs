@@ -95,7 +95,7 @@ namespace SkiView
             if (!ropeFixLogged)
             {
                 ropeFixLogged = true;
-                Debug.Log($"[SkiView] 6d2n rope shader '{(curSh != null ? curSh.name : "null")}' -> '{want.name}' (LineRenderer unlit; generateLightingData stays 0). IWWF colours unchanged.");
+                Debug.Log($"[SkiView] 6d2n rope shader '{(curSh != null ? curSh.name : "null")}' -> '{want.name}' (LineRenderer unlit; generateLightingData stays 0). Rope colours unchanged.");
             }
         }
 
