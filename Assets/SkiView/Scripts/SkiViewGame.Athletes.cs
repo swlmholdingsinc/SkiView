@@ -273,10 +273,10 @@ namespace SkiView
                 if (IsMh12Renderer(r)) continue;   // r12-mhheads owns MH_<NAME>_Head/_Hair (Holly LINNET bind issue 1): never disabled or recoloured here
                 if (r is SkinnedMeshRenderer smr && !r.name.Contains("LOD1") && !r.name.Contains("LOD2")) smr.updateWhenOffscreen = true;
                 string n = r.name.ToLowerInvariant();
-                bool isLiveHair = (hair125 != null && r.transform.IsChildOf(hair125.transform)) || (ponytail125 != null && r.transform.IsChildOf(ponytail125.transform)) || IsMhHair211(r);   /* 6d2i: OSPREY MH crop hair is live hair */
+                bool isColeHair = r.name.StartsWith("SkiView_Hair_Cole", System.StringComparison.OrdinalIgnoreCase); bool isLiveHair = isColeHair || (hair125 != null && r.transform.IsChildOf(hair125.transform)) || (ponytail125 != null && r.transform.IsChildOf(ponytail125.transform)) || IsMhHair211(r);   /* 6d2i: OSPREY MH crop hair is live hair */
                 if (n.Contains("hair") && !isLiveHair) { r.enabled = false; continue; }
                 if ((n.Contains("head_v2") || n.Contains("fp_head") || (n.Contains("head") && n.Contains("SV_Skier"))) && !isLiveHair) { r.enabled = false; continue; }
-                if (isLiveHair)
+                if (isLiveHair && !isColeHair)
                 {
                     var ms = r.sharedMaterials;
                     bool isCap = n.Contains("cap");

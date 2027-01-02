@@ -161,6 +161,7 @@ namespace SkiView
                         string n = r.name.ToLowerInvariant();
                         if (!(n.Contains("skin") || n.Contains("body") || n.Contains("arm") || n.Contains("leg") || n.Contains("calf") || n.Contains("neck"))) continue;
                         if (n.Contains("rash") || n.Contains("vest") || n.Contains("short") || n.Contains("glove") || n.Contains("boot") || n.Contains("hair") || n.Contains("helmet") || n.Contains("SV_Head")) continue;
+                        if (IsMHSkierPackage) continue; // Holly 6.2(d): use package M_MHSkier_Body directly, no _sss HumanSkin swap
                         var mats = r.sharedMaterials;
                         for (int i = 0; i < mats.Length; i++)
                         {
