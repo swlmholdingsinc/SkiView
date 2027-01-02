@@ -31,7 +31,8 @@ namespace SkiView
                 SetBackTrees(terrain, game);
                 PlantIslandTrees(terrain, game);
                 PlantShoreBelt(terrain);
-                terrain.drawTreesAndFoliage = true;
+                var instTrees216 = terrain.GetComponent<SkiViewInstancedTreesColin>(); if (instTrees216 == null || !instTrees216.enabled) terrain.drawTreesAndFoliage = true;
+                if (System.Environment.GetEnvironmentVariable("SKIVIEW_TREE_DIAG") == "1") Debug.Log($"[SkiView][TreeDiag] lake={(game!=null?game.lakeId:"?")} treeDist={terrain.treeDistance:0} drawTrees={terrain.drawTreesAndFoliage} instTrees={(instTrees216!=null && instTrees216.enabled)} treeInstances={(terrain.terrainData!=null?terrain.terrainData.treeInstanceCount:0)} quality={SkiViewQuality.Current}");
             }
 
             SoftenBanks();
@@ -696,25 +697,28 @@ namespace SkiView
                         root.localScale = Vector3.Scale(root.localScale, new Vector3(1f + 0.06f * (k % 3), 1f + 0.04f * ((k + 1) % 3), 1f + 0.05f * ((k + 2) % 3)));
                         root.localRotation *= Quaternion.Euler(0f, (k % 2 == 0 ? 1f : -1f) * (5f + 3f * (k % 4)), 0f);
                     }
+                    int bucket = k % 6;
+                    float bhue = ((bucket * 37 + 11) % 100) / 100f;
+                    Color btint = Color.HSVToRGB(bhue, 0.28f + 0.08f * (bucket % 3), 0.86f + 0.04f * (bucket % 4));
+                    string vkey = "lf216_house_" + bucket;
                     foreach (var r in root.GetComponentsInChildren<Renderer>())
                     {
                         if (r == null) continue;
-                        var mats = r.materials;
+                        var mats = r.sharedMaterials;
+                        bool changed = false;
                         for (int m = 0; m < mats.Length; m++)
                         {
-                            if (mats[m] == null) continue;
-                            if (mats[m].HasProperty("_BaseColor"))
+                            var baseMat = SrpVariantMaterialCache.ResolveBase(mats[m]);
+                            if (baseMat == null) continue;
+                            if (!baseMat.HasProperty("_BaseColor") && !baseMat.HasProperty("_Color")) continue;
+                            var vm = SrpVariantMaterialCache.GetOrCreate(baseMat, vkey, mat =>
                             {
-                                Color c = mats[m].GetColor("_BaseColor");
-                                mats[m].SetColor("_BaseColor", Color.Lerp(c, tint, 0.55f));
-                            }
-                            if (mats[m].HasProperty("_Color"))
-                            {
-                                Color c = mats[m].GetColor("_Color");
-                                mats[m].SetColor("_Color", Color.Lerp(c, tint, 0.55f));
-                            }
+                                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.Lerp(mat.GetColor("_BaseColor"), btint, 0.55f));
+                                if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.Lerp(mat.GetColor("_Color"), btint, 0.55f));
+                            });
+                            if (!ReferenceEquals(mats[m], vm)) { mats[m] = vm; changed = true; }
                         }
-                        r.materials = mats;
+                        if (changed) r.sharedMaterials = mats;
                     }
                 }
                 if (list.Count > 1) Debug.Log($"[SkiView] lake finish houses: varied {list.Count} copies of {kv.Key}");
@@ -782,31 +786,29 @@ namespace SkiView
         {
             // Shallows show the bed. A 1.35 m clarity made the whole 6 ft lake read as a dry bed from the rider cameras.
             float clarity = lakeId == "nightfire" ? 0.40f : lakeId == "heronmarsh" ? 0.50f : 0.72f;
+            string bedKey = "lf216_bed_" + (lakeId ?? "default");
             foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
                 if (r == null) continue;
-                var mats = r.materials;
+                var mats = r.sharedMaterials;
                 bool any = false;
                 for (int i = 0; i < mats.Length; i++)
                 {
-                    var m = mats[i];
-                    if (m == null || m.shader == null || m.shader.name != "SkiView/Water") continue;
-                    if (m.HasProperty(IdBedClarity)) { m.SetFloat(IdBedClarity, Mathf.Max(m.GetFloat(IdBedClarity), clarity)); any = true; }
-                    if (m.HasProperty(IdAuthoredColor) && m.GetFloat(IdAuthoredColor) > 0.5f) continue;
-                    if (m.HasProperty(IdShallowColor))
+                    var baseMat = SrpVariantMaterialCache.ResolveBase(mats[i]);
+                    if (baseMat == null || baseMat.shader == null || baseMat.shader.name != "SkiView/Water") continue;
+                    bool authored = baseMat.HasProperty(IdAuthoredColor) && baseMat.GetFloat(IdAuthoredColor) > 0.5f;
+                    var vm = SrpVariantMaterialCache.GetOrCreate(baseMat, authored ? bedKey + "_auth" : bedKey, m =>
                     {
-                        Color shallow = m.GetColor(IdShallowColor);
-                        m.SetColor(IdShallowColor, Color.Lerp(shallow, new Color(0.16f, 0.28f, 0.24f), 0.55f));
-                        any = true;
-                    }
-                    if (m.HasProperty(IdDeepColor))
-                    {
-                        Color deep = m.GetColor(IdDeepColor);
-                        m.SetColor(IdDeepColor, Color.Lerp(deep, new Color(0.035f, 0.09f, 0.10f), 0.45f));
-                        any = true;
-                    }
+                        if (m.HasProperty(IdBedClarity)) m.SetFloat(IdBedClarity, Mathf.Max(m.GetFloat(IdBedClarity), clarity));
+                        if (!authored)
+                        {
+                            if (m.HasProperty(IdShallowColor)) m.SetColor(IdShallowColor, Color.Lerp(m.GetColor(IdShallowColor), new Color(0.16f, 0.28f, 0.24f), 0.55f));
+                            if (m.HasProperty(IdDeepColor)) m.SetColor(IdDeepColor, Color.Lerp(m.GetColor(IdDeepColor), new Color(0.035f, 0.09f, 0.10f), 0.45f));
+                        }
+                    });
+                    if (!ReferenceEquals(mats[i], vm)) { mats[i] = vm; any = true; }
                 }
-                if (any) r.materials = mats;
+                if (any) r.sharedMaterials = mats;
             }
         }
 
