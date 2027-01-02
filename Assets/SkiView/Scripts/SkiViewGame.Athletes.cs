@@ -306,7 +306,7 @@ namespace SkiView
                         if (bm0 != null && bm0.HasProperty("_BaseColor"))
                         {
                             Color vc0 = VestChoiceColor(bm0.name.StartsWith("M_125_Vest_F") ? FVestColor10(at.name, at.vestA) : at.vestA);
-                            var vm0 = SrpVariantMaterialCache.GetOrCreate(bm0, "ath_vest0_" + idx + "_" + vestChoice, m => m.SetColor("_BaseColor", vc0));
+                            var vm0 = SrpVariantMaterialCache.GetOrCreate(bm0, "ath_vest0_" + idx + "_" + ColorUtility.ToHtmlStringRGB(vc0), m => m.SetColor("_BaseColor", vc0));
                             if (!ReferenceEquals(ms[0], vm0)) { ms[0] = vm0; vestChg = true; }
                         }
                     }
