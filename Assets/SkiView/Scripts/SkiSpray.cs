@@ -212,8 +212,8 @@ namespace SkiView
                 var sm = sheet.main;
                 sm.maxParticles = Mathf.Max(sm.maxParticles, 4800);
                 sm.startLifetime = new ParticleSystem.MinMaxCurve(0.68f, 1.06f);
-                sm.startSize = new ParticleSystem.MinMaxCurve(0.014f, 0.028f);   // separate droplets, large enough to read at chase distance
-                sm.startColor = new Color(0.97f, 0.99f, 1f, 0.36f);
+                sm.startSize = new ParticleSystem.MinMaxCurve(0.022f, 0.042f);   // separate droplets, large enough to read at chase distance
+                sm.startColor = new Color(0.97f, 0.99f, 1f, 0.62f);
                 sm.gravityModifier = 1.08f;
                 var slv = sheet.limitVelocityOverLifetime;
                 slv.enabled = false;
@@ -236,7 +236,7 @@ namespace SkiView
                     sr.lengthScale = 1f;
                     sr.velocityScale = 0f;
                     sr.lengthScale = 1f;
-                    sr.maxParticleSize = 0.038f;
+                    sr.maxParticleSize = 0.048f;
                     var dropTex = WallCoreTex125();
                     if (dropTex != null && sr.sharedMaterial != null && sr.sharedMaterial.HasProperty("_BaseMap"))
                     {
@@ -507,7 +507,7 @@ namespace SkiView
             ssh.randomDirectionAmount = sheetFix ? 0.18f : 0.065f;   // fan the droplets into a curved curtain off the rail
             var sem = sheet.emission;
             // Slalom keeps a thinner droplet fan; the turn wall carries the carve. Jump/trick keep the denser sheet.
-            float sheetRate = passLook125 ? 420f : 1600f;
+            float sheetRate = passLook125 ? 1400f : 1600f;
             sem.rateOverTime = sheetRate * Mathf.Min(sheetAmt, 2.25f) * SkiViewQuality.Spray;
 
             if (mist != null)

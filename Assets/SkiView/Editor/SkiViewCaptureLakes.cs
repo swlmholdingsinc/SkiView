@@ -776,6 +776,15 @@ public static partial class SkiViewCapture
         Debug.Log("[SkiView] realism pass shots done");
     }
 
+    /// <summary>Skier, trick, and home jump stills after a realism fix. Lake obliques stay on LakeShotsAll13.</summary>
+    public static void FinishPassShots()
+    {
+        RiderShots();
+        TrickShots();
+        JumpShots();
+        Debug.Log("[SkiView] finish pass shots done");
+    }
+
     /// <summary>One wrap capture: skier, lakes, trick, then the home jump ramp.</summary>
     public static void WrapFinishShots()
     {
@@ -810,19 +819,20 @@ public static partial class SkiViewCapture
         var cam = game.cam;
         var left = GameObject.Find("TrickEntryBuoyL");
         var right = GameObject.Find("TrickEntryBuoyR");
-        Debug.Log($"[SkiView] trick buoys L={(left != null ? left.transform.position.ToString("F2") : "missing")} R={(right != null ? right.transform.position.ToString("F2") : "missing")} mode={game.mode} trick={game.trickMode}");
+        Debug.Log($"[SkiView] trick buoys L={(left != null ? left.transform.position.ToString("F2") : "missing")} R={(right != null ? right.transform.position.ToString("F2") : "missing")} mode={game.mode} trick={game.trickMode} skierY={(game.skier != null ? game.skier.position.y : -9f):0.00} simY={game.SkierPos.y:0.00} air={game.TrickAirY:0.00}");
         Shot(cam, game, "trick_1_entry", () =>
         {
-            Vector3 mid = game.SkierPos;
-            if (left != null && right != null) mid = (left.transform.position + right.transform.position) * 0.5f;
+            Vector3 mid = game.skier != null ? game.skier.position : game.SkierPos;
             cam.fieldOfView = 42f;
-            cam.transform.position = mid + game.BoatFwd * -8f + Vector3.up * 2.4f + Vector3.Cross(Vector3.up, game.BoatFwd).normalized * 6f;
-            cam.transform.LookAt(mid + Vector3.up * 0.4f);
+            cam.transform.position = mid + game.BoatFwd * -7f + Vector3.up * 1.8f + Vector3.Cross(Vector3.up, game.BoatFwd).normalized * 4.5f;
+            cam.transform.LookAt(mid + Vector3.up * 0.7f);
         });
         Shot(cam, game, "trick_2_chase", () =>
         {
-            game.camMode = SkiViewGame.CamMode.SkierChase;
-            game.ApplyVisuals(true);
+            Vector3 mid = game.skier != null ? game.skier.position : game.SkierPos;
+            cam.fieldOfView = 48f;
+            cam.transform.position = mid - game.BoatFwd * 6.5f + Vector3.up * 2.1f + Vector3.Cross(Vector3.up, game.BoatFwd).normalized * 1.6f;
+            cam.transform.LookAt(mid + Vector3.up * 0.8f);
         });
         int guard = 0;
         while (game.mode != SkiViewGame.Mode.Trick && guard++ < 4000) game.SimulateFor(1f / 60f);

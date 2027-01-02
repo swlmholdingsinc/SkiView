@@ -353,12 +353,33 @@ namespace SkiView
             var finish = GameObject.Find("ShorelineEdgingFinish");
             if (finish != null)
             {
+                var ff = finish.GetComponent<MeshFilter>();
                 var fr = finish.GetComponent<Renderer>();
-                if (fr != null && fr.bounds.size.y > 0.55f)
+                if (ff != null && ff.sharedMesh != null)
                 {
-                    fr.enabled = false;
-                    Debug.Log($"[SkiView] lake finish shore: hid finish strip still {fr.bounds.size.y:0.00} m tall");
+                    var lip = ff.sharedMesh.vertices;
+                    var lipTf = finish.transform;
+                    int pulled = 0;
+                    for (int i = 0; i < lip.Length; i++)
+                    {
+                        Vector3 w = lipTf.TransformPoint(lip[i]);
+                        if (w.y <= 0.28f) continue;
+                        Vector3 inland = w - lakeCenter;
+                        inland.y = 0f;
+                        if (inland.sqrMagnitude > 1f) w += inland.normalized * Mathf.Min(2.4f, w.y * 1.4f);
+                        w.y = 0.05f;
+                        lip[i] = lipTf.InverseTransformPoint(w);
+                        pulled++;
+                    }
+                    if (pulled > 0)
+                    {
+                        ff.sharedMesh.vertices = lip;
+                        ff.sharedMesh.RecalculateNormals();
+                        ff.sharedMesh.RecalculateBounds();
+                        Debug.Log($"[SkiView] lake finish shore: pulled {pulled} lip vertices still above the water");
+                    }
                 }
+                if (fr != null) fr.enabled = true;
             }
             Debug.Log($"[SkiView] lake finish shore: eased {n} lip vertices");
         }
@@ -404,8 +425,10 @@ namespace SkiView
                     || name.IndexOf("Wall", System.StringComparison.OrdinalIgnoreCase) >= 0
                     || name.IndexOf("Edging", System.StringComparison.OrdinalIgnoreCase) >= 0;
                 if (!shoreName) continue;
-                if (b.size.y < 0.48f || b.min.y > 0.35f || b.max.y < 0.12f) continue;
-                if (b.size.x < 4f && b.size.z < 4f) continue;
+                if (b.size.y < 0.28f || b.min.y > 0.55f || b.max.y < 0.08f || b.max.y > 3.2f) continue;
+                // Riprap is a row of small rocks. Skipping anything under 4 m left that wall standing.
+                bool rockBank = name.IndexOf("Rock", System.StringComparison.OrdinalIgnoreCase) >= 0 && b.min.y < 0.45f;
+                if (!rockBank && b.size.x < 4f && b.size.z < 4f) continue;
                 r.enabled = false;
                 n++;
             }

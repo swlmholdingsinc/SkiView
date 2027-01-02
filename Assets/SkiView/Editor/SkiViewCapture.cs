@@ -535,7 +535,16 @@ public static partial class SkiViewCapture
                     });
                     // close side view square to the flight line (pose check: the body folds forward over the skis)
                     Vector3 v = game.JumpVel; v.y = 0f; v.Normalize(); Vector3 sv = Vector3.Cross(Vector3.up, v); if (Vector3.Dot(sv, side) > 0) sv = -sv;
-                    Shot(cam, game, "jump_5b_side", () => { Vector3 c = Sk(0.4f) + sv * 16f + Vector3.up * 1.4f; if (c.y < 1.2f) c.y = 1.2f; c = ClearSolidCam(c, Sk(0.5f)); cam.transform.position = c; cam.transform.LookAt(Sk(0.5f)); cam.fieldOfView = Fov(c, Sk(0.5f), 4.2f); });
+                    Shot(cam, game, "jump_5b_side", () =>
+                    {
+                        Vector3 at = game.skier != null ? game.skier.position + Vector3.up * 0.55f : Sk(0.5f);
+                        Vector3 c = at + sv * 9f + Vector3.up * 0.35f;
+                        if (c.y < at.y) c.y = at.y;
+                        cam.transform.position = c;
+                        cam.transform.LookAt(at);
+                        cam.fieldOfView = Fov(c, at, 3.4f);
+                        Debug.Log($"[SkiView] jump5b cam={c.ToString("F2")} at={at.ToString("F2")} skierY={(game.skier != null ? game.skier.position.y : -9f):0.00}");
+                    });
                 }
             }
             else Shot(cam, game, "jump_s_" + rc.name, null);

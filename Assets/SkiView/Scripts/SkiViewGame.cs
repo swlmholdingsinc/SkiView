@@ -1227,6 +1227,13 @@ namespace SkiView
                     handle != null ? handle.position : skierPos + Vector3.up);
             }
             SinkTrickBuoys();
+            // A trick entry that is not in the air belongs on the water. A leftover lift left the skier standing in the sky.
+            if (mode == Mode.Trick && skier != null && !TrickAirborne && skier.position.y > 1.15f)
+            {
+                Vector3 grounded = skier.position;
+                grounded.y = skierPos.y;
+                skier.position = grounded;
+            }
         }
 
         /// <summary>After the fall entry, lay the skier on the vest: spine along the water, face to the sky, chest clear.</summary>
@@ -1257,7 +1264,8 @@ namespace SkiView
             p.x = boots.x;
             p.z = boots.z;
             ski.SetPositionAndRotation(p, Quaternion.LookRotation(fwd) * Quaternion.Euler(-tip, 0f, 0f));
-            SeatSkiOnWater(ski);
+            // Chest-deep and the first pull keep the deck under the surface. Seating the tail on the water puts the boots in the air.
+            if (!(WaterPose && dd > 0.28f)) SeatSkiOnWater(ski);
             SinkChestDeepBindings();
             // Stance IK stands the pelvis back up over the ski. Lower the hips only, so the ski stays on the water,
             // then bend the knees until the boots are back in the bindings. A chest-deep sit keeps the head clear.
@@ -1283,7 +1291,7 @@ namespace SkiView
                 if (head != null && hips != null && head.position.y < 0.40f)
                     hips.position += Vector3.up * (0.40f - head.position.y);
                 rig.PlantFeetOnSki();
-                SeatSkiOnWater(ski);
+                if (!(WaterPose && dd > 0.28f)) SeatSkiOnWater(ski);
                 SinkChestDeepBindings();
                 rig.PlantFeetOnSki();
                 // Boots ride the ski. If the ankles are still above the bindings, plant again after the ski is seated.
@@ -1301,7 +1309,7 @@ namespace SkiView
                     skier.position += Vector3.down * (chest.position.y - wantChestSafe(dd));
                     // Keep the ski under the root. Following raised feet walked the ski off the body.
                     Vector3 sp = ski.position; sp.x = skier.position.x; sp.z = skier.position.z; ski.position = sp;
-                    SeatSkiOnWater(ski);
+                    if (!(WaterPose && dd > 0.28f)) SeatSkiOnWater(ski);
                     SinkChestDeepBindings();
                     rig.PlantFeetOnSki();
                     if (head != null && head.position.y < 0.38f) skier.position += Vector3.up * (0.38f - head.position.y);
@@ -1321,7 +1329,7 @@ namespace SkiView
         /// <summary>Keep both bindings under the surface while the skier is chest-deep. Seating the tail on the water leaves the boots in the air.</summary>
         void SinkChestDeepBindings()
         {
-            if (!WaterPose || WaterDepth <= 0.55f || ski == null) return;
+            if (!WaterPose || WaterDepth <= 0.28f || ski == null) return;
             float top = float.NegativeInfinity;
             var rs = ski.GetComponentsInChildren<Renderer>();
             for (int i = 0; i < rs.Length; i++)
@@ -1334,9 +1342,9 @@ namespace SkiView
                     && n.IndexOf("Plate", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
                 top = Mathf.Max(top, rs[i].bounds.max.y);
             }
-            if (float.IsNegativeInfinity(top) && rig != null && rig.frontBoot != null && rig.rearBoot != null)
-                top = Mathf.Max(rig.frontBoot.position.y, rig.rearBoot.position.y);
-            if (top > -0.02f) ski.position += Vector3.down * (top + 0.04f);
+            if (rig != null && rig.frontBoot != null && rig.rearBoot != null)
+                top = Mathf.Max(top, Mathf.Max(rig.frontBoot.position.y, rig.rearBoot.position.y));
+            if (top > -0.04f) ski.position += Vector3.down * (top + 0.06f);
         }
 
         static float SkiBottomY(Transform skiT)
