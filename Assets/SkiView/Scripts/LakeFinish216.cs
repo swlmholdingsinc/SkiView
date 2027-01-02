@@ -283,12 +283,23 @@ namespace SkiView
             mesh.hideFlags = HideFlags.HideAndDontSave;
             var verts = mesh.vertices;
             var tf = go.transform;
+            var terrain = Terrain.activeTerrain;
+            Vector3 lakeCenter = terrain != null && terrain.terrainData != null
+                ? terrain.transform.position + new Vector3(terrain.terrainData.size.x * 0.5f, 0f, terrain.terrainData.size.z * 0.5f)
+                : Vector3.zero;
             int n = 0;
             for (int i = 0; i < verts.Length; i++)
             {
-                // Work in world metres. A raised lip or a short vertical face reads as a retaining wall from the rider cameras.
+                // Work in world metres. Dropping height alone leaves a vertical face. Pull the high lip inland so the bank slopes.
                 Vector3 w = tf.TransformPoint(verts[i]);
                 if (w.y < -0.55f || w.y > 5.2f) continue;
+                if (w.y > 0.08f)
+                {
+                    Vector3 inland = w - lakeCenter;
+                    inland.y = 0f;
+                    if (inland.sqrMagnitude > 1f)
+                        w += inland.normalized * Mathf.Min(2.2f, (w.y - 0.08f) * 1.35f);
+                }
                 w.y = w.y > 0.02f ? Mathf.Lerp(w.y, 0.05f, 0.97f) : Mathf.Lerp(w.y, -0.04f, 0.45f);
                 verts[i] = tf.InverseTransformPoint(w);
                 n++;
@@ -473,7 +484,8 @@ namespace SkiView
 
         static void ShowLakeBed(string lakeId)
         {
-            float clarity = lakeId == "nightfire" ? 0.45f : lakeId == "marrowind" ? 0.85f : 1.35f;
+            // Shallows show the bed. A 1.35 m clarity made the whole 6 ft lake read as a dry bed from the rider cameras.
+            float clarity = lakeId == "nightfire" ? 0.40f : lakeId == "heronmarsh" ? 0.50f : 0.72f;
             foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
                 if (r == null) continue;

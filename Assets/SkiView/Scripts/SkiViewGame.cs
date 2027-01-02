@@ -690,9 +690,9 @@ namespace SkiView
             {
                 float dd = DwsDepth;
                 if (actionT < 0.9f) splash[3] = new Vector4(flat.x, flat.z, simTime - actionT, -0.8f);   // floating, waiting for the pull
-                if (!dwsPatchDone && actionT >= 0.9f) { dwsPatchDone = true; splash[4] = new Vector4(flat.x, flat.z, simTime, 0.28f); }   // small churn where he sat, not a white sheet
+                if (!dwsPatchDone && actionT >= 0.9f) { dwsPatchDone = true; splash[4] = new Vector4(flat.x, flat.z, simTime, 0.08f); }   // small churn where he sat, not a white sheet
                 // plowing: the ski and body push a bow wave until the ski planes
-                float plow = Mathf.Clamp01(Mathf.InverseLerp(1.1f, 1.8f, actionT)) * Mathf.Clamp01(dd * 1.1f) * Mathf.Clamp01(skierVel.magnitude / 4f);
+                float plow = Mathf.Clamp01(Mathf.InverseLerp(1.1f, 1.8f, actionT)) * Mathf.Clamp01(1f - dd) * Mathf.Clamp01(skierVel.magnitude / 4f);
                 plowAcc += plow * 900f * bdt * (fpShown ? 0.35f : 1f);   // first person: the eye is right over the chest spray
                 int n = Mathf.FloorToInt(plowAcc); plowAcc -= n;
                 if (n > 0)
@@ -700,8 +700,8 @@ namespace SkiView
                     Vector3 fwd = Flat(skierVel.sqrMagnitude > 0.5f ? skierVel : boatFwd);
                     Vector3 tip = ski != null ? ski.position + ski.forward * 0.75f : flat + fwd * 0.9f; tip.y = 0.05f;
                     Vector3 vel = skierVel * 0.7f; vel.y = 0f;
-                    EmitBurst(plowSpray, tip, n * 2 / 3, vel + fwd * 1.2f, 2.6f, 1.2f, 3.2f, 1f, fxRnd);           // off the ski tip
-                    if (!fpShown) EmitBurst(plowSpray, flat + fwd * 0.2f + Vector3.up * 0.05f, n / 3, vel, 2.0f, 0.8f, 2.2f, 1.2f, fxRnd);   // off the chest and knees (not under a first-person eye)
+                    EmitBurst(plowSpray, tip, Mathf.Max(1, n / 3), vel + fwd * 1.2f, 1.4f, 0.6f, 1.6f, 0.45f, fxRnd);           // off the ski tip
+                    if (!fpShown && dd < 0.35f) EmitBurst(plowSpray, flat + fwd * 0.2f + Vector3.up * 0.05f, Mathf.Max(1, n / 6), vel, 1.1f, 0.4f, 1.2f, 0.4f, fxRnd);   // light knee spray once he is rising
                 }
             }
             if (!Application.isPlaying && bdt > 0f)
@@ -860,7 +860,7 @@ namespace SkiView
                 {
                     if (!fallPresentLatched) LatchFallPresent(sim.message);
                     // pass 11 + FALLS-211: Mixamo fall (or typed clip when assigned) + interim pose lerps by type until authored clips land
-                    float sink = Mathf.Lerp(0.05f, 1.05f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.75f, 1.9f, actionT)));   // chest-deep, not shoulder-deep
+                    float sink = Mathf.Lerp(0.05f, 1.05f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.40f, 1.25f, actionT)));   // chest-deep, not shoulder-deep
                     float pitch = 0f, roll = 0f; float t = actionT;
                     // Interim root angles (Diego placeholders — phase times from DIEGO_RIG_ANIM; degrees not in spec)
                     switch (fallPresent)
@@ -1060,10 +1060,11 @@ namespace SkiView
                     if (rig != null) rig.RestoreSkiAfterFall();
                 }
                 KeepSkiOnWaterDuringStart();
-                // A settled vest float keeps the hips in the water. Lifting the head to 0.24 m puts the whole body back on the surface.
-                bool settledFloat = mode == Mode.Fallen && actionT >= 1.90f;
-                if (!settledFloat && (WaterPose || mode == Mode.Fallen) && skier != null && rig.HeadY < 0.24f)
+                // A settled vest float keeps the hips in the water. Lifting a falling skier's head to 0.24 m puts the body back on the surface.
+                if (WaterPose && skier != null && rig.HeadY < 0.24f)
                     skier.position += Vector3.up * (0.24f - rig.HeadY);   // rig rides the skier root; do not lift it twice
+                if (mode == Mode.Fallen && actionT < 1.90f && skier != null && rig.HeadY < 0.16f)
+                    skier.position += Vector3.up * (0.16f - rig.HeadY);
                 if (WaterPose && WaterDepth > 0.45f) SettleDeepSit();
                 RefreshSkierSkin();
                 if (mode == Mode.Pass && skier != null && rig != null && rig.animator != null)
@@ -1341,8 +1342,8 @@ namespace SkiView
             Transform head = anim.GetBoneTransform(HumanBodyBones.Head);
             Transform chest = anim.GetBoneTransform(HumanBodyBones.Chest) ?? anim.GetBoneTransform(HumanBodyBones.Hips);
             if (head == null || chest == null) return;
-            const float chestWant = -0.04f;
-            const float headMin = 0.17f;
+            const float chestWant = 0.10f;
+            const float headMin = 0.22f;
             if (chest.position.y > chestWant && head.position.y > headMin)
                 skier.position += Vector3.down * Mathf.Min(chest.position.y - chestWant, head.position.y - headMin);
             head = anim.GetBoneTransform(HumanBodyBones.Head);
@@ -1433,15 +1434,8 @@ namespace SkiView
                 else if (hips != null) coverAt = hips.position;
             }
             Shader.SetGlobalVector("_SVSkierCover", new Vector4(coverAt.x, coverAt.y, coverAt.z, coverR));
-            // Clip at the waterline left the deep-water sit reading as a body on top of the lake. Raise the cut to the vest, face still clear.
-            float clipY = 0.02f;
-            if (coverR > 0.05f && rig != null && rig.animator != null)
-            {
-                Transform chest = rig.animator.GetBoneTransform(HumanBodyBones.Chest) ?? rig.animator.GetBoneTransform(HumanBodyBones.Hips);
-                Transform head = rig.animator.GetBoneTransform(HumanBodyBones.Head);
-                if (chest != null && head != null)
-                    clipY = Mathf.Max(0.02f, Mathf.Min(chest.position.y + 0.22f, head.position.y - 0.10f));
-            }
+            // Cut at the waterline. A cut that follows the chest climbs with the rise and hides the vest.
+            float clipY = coverR > 0.05f ? 0.045f : 0.02f;
             Shader.SetGlobalFloat("_SVWaterClipY", clipY);
             SkierWaterClip216.Sync(skier, coverR > 0.05f);
         }
