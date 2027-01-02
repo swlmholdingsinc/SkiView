@@ -378,10 +378,23 @@ namespace SkiView
                       (todRemoved ? " timeofday=removed(nightfire is night-only)" : "") + (args != null ? " args=" + args : "") + " (render-only)");
         }
 
+        static bool quitting;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetQuitFlag() { quitting = false; }
+        void OnApplicationQuit() { quitting = true; }
+
         void OnDestroy()
         {
             if (live == this) live = null;
             if (!applied) return;
+            if (quitting || !gameObject.scene.isLoaded)
+            {
+                swaps.Clear();
+                buoyEdits.Clear();
+                owned.Clear();
+                clones.Clear();
+                return;
+            }
             foreach (var s in swaps) if (s.r != null) s.r.sharedMaterials = s.src;
             swaps.Clear();
             foreach (var b in buoyEdits) if (b.m != null) { b.m.SetColor("_EmissionColor", b.c); if (!b.kw) b.m.DisableKeyword("_EMISSION"); }

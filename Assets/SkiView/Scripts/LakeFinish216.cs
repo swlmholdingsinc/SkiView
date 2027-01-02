@@ -809,7 +809,10 @@ namespace SkiView
             var sky = RenderSettings.skybox;
             if (sky == null) return;
             if (sky.HasProperty("_Exposure") && sky.GetFloat("_Exposure") > 1.02f)
-                sky.SetFloat("_Exposure", 1.0f);
+            {
+                var inst = SrpVariantMaterialCache.GetOrCreate(sky, "lf216_sky_exp1", m => m.SetFloat("_Exposure", 1.0f));
+                if (inst != null) RenderSettings.skybox = inst;
+            }
         }
     }
 }
