@@ -19,7 +19,7 @@ namespace SkiView
     /// No renderer, material or draw is added (per-renderer mesh copies of Body/Gloves only; blendshapes on the body copy). Each switch logs its state.</summary>
     public static class SkierArmFix6n7
     {
-        static int sw = -1; static bool elbOn, clavOn, uaOn, deltSw; static float elbT1 = 0.15f, clavAmp = 0.025f, clavLo = 95f, clavHi = 130f;
+        static int sw = -1; static bool elbOn, clavOn, uaOn, deltSw, clavLog; static float elbT1 = 0.15f, clavAmp = 0.025f, clavLo = 95f, clavHi = 130f;
         static readonly float[] UaKn = { 0.10f, 0.45f, 0.85f }; const float UA_T0 = 0.15f, UA_T1 = 0.55f;
         static string E(string k) { return System.Environment.GetEnvironmentVariable(k); }
         static float EnvF(string k, float d, float lo, float hi) { float v; return float.TryParse(E(k) ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? Mathf.Clamp(v, lo, hi) : d; }
@@ -27,7 +27,7 @@ namespace SkiView
         static void Switches()
         {
             if (sw >= 0) return; sw = 1;
-            elbOn = E("SKIVIEW_SKIN6N7_ELBTIGHT") != "0"; clavOn = E("SKIVIEW_SKIN6N7_CLAVLIFT") != "0"; uaOn = E("SKIVIEW_SKIN6N7_UASPLIT") == "1";
+            elbOn = E("SKIVIEW_SKIN6N7_ELBTIGHT") != "0"; clavOn = E("SKIVIEW_SKIN6N7_CLAVLIFT") != "0"; clavLog = E("SKIVIEW_SKIN6N7_CLAVLOG") == "1"; uaOn = E("SKIVIEW_SKIN6N7_UASPLIT") == "1";
             deltSw = E("SKIVIEW_SKIN6N7_DELTSW") != null ? E("SKIVIEW_SKIN6N7_DELTSW") == "1" : uaOn;
             elbT1 = EnvF("SKIVIEW_SKIN6N7_ELBTIGHT_T1", 0.15f, 0.05f, 0.40f);
             clavAmp = EnvF("SKIVIEW_SKIN6N7_CLAVLIFT_AMP", 0.025f, 0f, 0.05f); clavLo = EnvF("SKIVIEW_SKIN6N7_CLAVLIFT_LO", 95f, 45f, 175f); clavHi = Mathf.Max(clavLo + 1f, EnvF("SKIVIEW_SKIN6N7_CLAVLIFT_HI", 130f, 46f, 180f));
@@ -38,7 +38,7 @@ namespace SkiView
             if (trip) Debug.LogWarning(msg); else Debug.Log(msg);
         }
 
-        class Side { public Transform arm, sh, fore, hand, delt, ua0, ua1; public Quaternion armBindLocal; public Vector3 armAx; public int bsIdx = -1; public float lastW = -1f; }
+        class Side { public Transform arm, sh, fore, hand, delt, ua0, ua1; public Quaternion armBindLocal; public Vector3 armAx; public int bsIdx = -1; public float lastW = -1f; public float smoothW = -1f; }
         class Rig { public Side L, R; public Transform neck, spine2; public readonly List<SkinnedMeshRenderer> bodies = new List<SkinnedMeshRenderer>(); public readonly List<int[]> bs = new List<int[]>(); }
         static readonly Dictionary<SkierForearmTwist, Rig> rigs = new Dictionary<SkierForearmTwist, Rig>();
         static readonly HashSet<Mesh> done = new HashSet<Mesh>();
@@ -68,9 +68,13 @@ namespace SkiView
             if (clavOn && r.neck != null && r.spine2 != null && s.fore != null)
             {
                 Vector3 u = s.fore.position - s.arm.position, dn = r.spine2.position - r.neck.position;
-                float ang = Vector3.Angle(u, dn), w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(clavLo, clavHi, ang));
+                float ang = Vector3.Angle(u, dn), rawW = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(clavLo, clavHi, ang));
+                float dt = Mathf.Clamp(Time.deltaTime, 0.001f, 0.05f);
+                if (s.smoothW < 0f) s.smoothW = rawW;
+                else if (Mathf.Abs(rawW - s.smoothW) > 0.04f) s.smoothW = Mathf.MoveTowards(s.smoothW, rawW, 6f * dt);
+                float w = s.smoothW;
                 for (int i = 0; i < r.bodies.Count; i++) { var b = r.bodies[i]; int bi = r.bs[i][side]; if (b != null && bi >= 0) b.SetBlendShapeWeight(bi, 100f * w); }
-                if (Mathf.Abs(w - s.lastW) > 0.25f || (w == 0f) != (s.lastW == 0f)) { s.lastW = w; Debug.Log($"[SkiView] 6d2n7 clavlift {(side == 0 ? "L" : "R")} raise={ang:0}deg w={w:0.00}"); }
+                if (clavLog && (Mathf.Abs(w - s.lastW) > 0.25f || (w == 0f) != (s.lastW == 0f))) { s.lastW = w; Debug.Log($"[SkiView] 6d2n7 clavlift {(side == 0 ? "L" : "R")} raise={ang:0}deg w={w:0.00}"); }
             }
         }
 
