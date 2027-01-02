@@ -1039,7 +1039,7 @@ public static partial class SkiViewBuilder
     }
     static GameObject BuildSkier(Transform root, out Transform body, out Transform ski, out Transform handle)
     {
-        var s = new GameObject("Skier_WadeCox"); s.transform.SetParent(root, false);
+        var s = new GameObject("Skier_SV_Skier"); s.transform.SetParent(root, false);
         // 67" slalom ski + double high-wrap boots (SkiViewRiderKit, Docs/SLALOM-SKIER-LOOK.md); ankle midpoint at the skier origin
         var skiT = SkiViewRiderKit.BuildSki(s.transform);
         skiT.localPosition = new Vector3(0, 0, -(SkiViewRiderKit.FRONT_ANKLE + SkiViewRiderKit.REAR_ANKLE) * 0.5f);
@@ -1063,7 +1063,7 @@ public static partial class SkiViewBuilder
         // Photo BaseColor/Normal/AO atlas; open vest + bare arms baked in the mesh (no Remy Reskin / procedural CompVest).
         bool useWade = SkiViewBranding.Flag.wadeLikenessEnabled;
         // Desktop V3 (4k BaseColor/Normal/AO) for photo face; Phone FBX stays imported for a later mobile LOD pass.
-        string wadeFbx = "Assets/SkiView/Skier/INTERNAL_ONLY_Felderpuss_V3_WadeCox.fbx";
+        string wadeFbx = "Assets/SkiView/Skier/INTERNAL_ONLY_SV_Skier_V3_SV_Skier.fbx";
         string riderFbx = useWade ? wadeFbx : (MIXAMO + "Remy.fbx");
         var remy = AssetDatabase.LoadAssetAtPath<GameObject>(riderFbx);
         Avatar avatar = null;
@@ -1071,7 +1071,7 @@ public static partial class SkiViewBuilder
         if (remy != null && avatar != null && avatar.isHuman)
         {
             var rider = (GameObject)PrefabUtility.InstantiatePrefab(remy, s.transform);
-            rider.name = useWade ? "Rider_WadeCox_V3" : "Rider_Remy";
+            rider.name = useWade ? "Rider_SV_Skier_V3" : "Rider_Remy";
             rider.transform.localPosition = Vector3.zero; rider.transform.localRotation = Quaternion.identity;
             var rends = rider.GetComponentsInChildren<Renderer>();
             if (rends.Length > 0)
@@ -1106,9 +1106,9 @@ public static partial class SkiViewBuilder
             if (useWade) { rig.leanTotalApexDeg = 58f; rig.stretchLeanDeg = 58f; rig.leanFwdShare = 0.08f; }
             // b10.10: Scott-cleared V3 leans (Christopher) on the live V3 body; V2 names kept for Remy path.
             // Lean58 FBX is imported under Skier/ but SkierRig has only leanL/leanR slots — 58° apex stays procedural (leanTotalApexDeg).
-            string stanceClip = useWade ? "INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance" : "WadeCox_V2@SlalomStance";
-            string leanLClip = useWade ? "INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance_LeanLeft" : "WadeCox_V2@SlalomStance_LeanLeft";
-            string leanRClip = useWade ? "INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance_LeanRight" : "WadeCox_V2@SlalomStance_LeanRight";
+            string stanceClip = useWade ? "INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance" : "SV_Skier_V2@SlalomStance";
+            string leanLClip = useWade ? "INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance_LeanLeft" : "SV_Skier_V2@SlalomStance_LeanLeft";
+            string leanRClip = useWade ? "INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance_LeanRight" : "SV_Skier_V2@SlalomStance_LeanRight";
             rig.idle = MixClip("Breathing Idle"); rig.pull = SkierClip(stanceClip) ?? MixClip("Pull Heavy Object") ?? MixClip("Pulling A Rope");
             rig.edge = MixClip("Edge Slip"); rig.leanL = SkierClip(leanLClip); rig.leanR = SkierClip(leanRClip); rig.fallen = MixClip("Treading Water");
             rig.start = MixClip("Pull Heavy Object Start"); rig.fall = MixClip("Falling Forward Death"); rig.standUp = MixClip("Stand Up");

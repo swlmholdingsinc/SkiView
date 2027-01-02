@@ -32,7 +32,7 @@ namespace SkiView
             return mh12PairState == 1;
         }
 
-        /// <summary>Head skin material (called from Mh12BuildMat for the Skin role, only when the master is on). Same Face125 prelude as r1, then EITHER the _N6 pair terms OR forced legacy.</summary>
+        /// <summary>Head skin material (called from Mh12BuildMat for the Skin role, only when the master is on). Same SV_Head prelude as r1, then EITHER the _N6 pair terms OR forced legacy.</summary>
         internal static void Mh12LookSkin(Material m)
         {
             if (m == null) return;
@@ -46,7 +46,7 @@ namespace SkiView
                 if (m.HasProperty("_Wetness")) m.SetFloat("_Wetness", 0f);   // dry until WET4E writes; Skin6nOptIn's static 0.60 baseline would show on a dry plate
             }
             else
-            {   // Holly's manifest ships _N6Wet = 1 (the A-channel path Justin rejected): force every _N6 term off = the legacy Face125 behaviour
+            {   // Holly's manifest ships _N6Wet = 1 (the A-channel path Justin rejected): force every _N6 term off = the legacy SV_Head behaviour
                 for (int i = 0; i < Mh12N6Off.Length; i++) if (m.HasProperty(Mh12N6Off[i])) m.SetFloat(Mh12N6Off[i], 0f);
             }
         }

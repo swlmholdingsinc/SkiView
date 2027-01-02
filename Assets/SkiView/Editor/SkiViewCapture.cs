@@ -1097,10 +1097,10 @@ public static partial class SkiViewCapture
     {
         AssetDatabase.Refresh();
         foreach (var f in new[] {
-            "INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance.fbx",
-            "INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance_LeanLeft.fbx",
-            "INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance_LeanRight.fbx",
-            "INTERNAL_ONLY_Felderpuss_V3_WadeCox@Lean58.fbx" })
+            "INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance.fbx",
+            "INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance_LeanLeft.fbx",
+            "INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance_LeanRight.fbx",
+            "INTERNAL_ONLY_SV_Skier_V3_SV_Skier@Lean58.fbx" })
             AssetDatabase.ImportAsset("Assets/SkiView/Skier/" + f, ImportAssetOptions.ForceUpdate);
         SkiViewBuilder.BuildAll();
         Directory.CreateDirectory(Path.Combine(OutDir, "wade_lean"));
@@ -1979,12 +1979,12 @@ public static partial class SkiViewCapture
     {
         AssetDatabase.Refresh();
         foreach (var f in new[] {
-            "INTERNAL_ONLY_Felderpuss_V3_WadeCox.fbx",
-            "INTERNAL_ONLY_Felderpuss_V3_WadeCox_Phone.fbx",
-            "INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance.fbx",
-            "INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance_LeanLeft.fbx",
-            "INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance_LeanRight.fbx",
-            "INTERNAL_ONLY_Felderpuss_V3_WadeCox@Lean58.fbx" })
+            "INTERNAL_ONLY_SV_Skier_V3_SV_Skier.fbx",
+            "INTERNAL_ONLY_SV_Skier_V3_SV_Skier_Phone.fbx",
+            "INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance.fbx",
+            "INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance_LeanLeft.fbx",
+            "INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance_LeanRight.fbx",
+            "INTERNAL_ONLY_SV_Skier_V3_SV_Skier@Lean58.fbx" })
             AssetDatabase.ImportAsset("Assets/SkiView/Skier/" + f, ImportAssetOptions.ForceUpdate);
         SkiViewSkierSetup.WadeV3();
         SkiViewBuilder.BuildAll();

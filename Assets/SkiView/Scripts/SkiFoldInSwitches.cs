@@ -36,7 +36,7 @@ namespace SkiView
             Debug.Log("[SkiView] foldin switches " + FOLDIN_ID
                 + " | 6e motion6e=" + B(On("SKIVIEW_MOTION6E")) + " j1=" + B(On("SKIVIEW_J1_CHAIN6E")) + " j2=" + B(On("SKIVIEW_J2_TRIANGLE6E"))
                 + " j3=" + B(On("SKIVIEW_J3_REGRAB6E")) + " j4=" + B(On("SKIVIEW_J4_KNEES6E")) + " lodweightfix=" + B(OptIn("SKIVIEW_LODWEIGHTFIX6E"))
-                + " face125lod2trim=" + B(OptIn("SKIVIEW_FACE125LOD2TRIM6E"))
+                + " SV_Headlod2trim=" + B(OptIn("SKIVIEW_SV_HeadLOD2TRIM6E"))
                 + " | audio a6loops=" + B(SkiFeatureFlags.A6Loops)
                 + " | w1 wave1=" + B(w1On) + " w1spec=\"" + (Env("SKIVIEW_W1") ?? "") + "\" w1cam=" + B(SkiFeatureFlags.W1CamFeel)
                 + " w1haptics=" + B(SkiHaptics.Enabled) + " w1handle=" + B(OptIn("SKIVIEW_W1HANDLE")) + " w1ropecolor=" + B(On("SKIVIEW_W1ROPECOLOR"))

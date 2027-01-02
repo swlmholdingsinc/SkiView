@@ -9,7 +9,7 @@ namespace SkiView
     public static class SkiMhWet12Core
     {
         public const int ScopeShownHeadOnly = 0, ScopeAllRosterBodies = 1;
-        /// <summary>Karthik 12:10 AM: "opt EVERY roster V5 body". ScopeShownHeadOnly would opt a body in only while a MetaHuman head is on it (no Face125 + _N6 body seam);
+        /// <summary>Karthik 12:10 AM: "opt EVERY roster V5 body". ScopeShownHeadOnly would opt a body in only while a MetaHuman head is on it (no SV_Head + _N6 body seam);
         /// flip this one constant to get that. Flagged for Karthik in the r2 notes.</summary>
         public const int BodyScope = ScopeAllRosterBodies;
 

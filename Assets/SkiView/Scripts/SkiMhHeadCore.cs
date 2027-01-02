@@ -11,7 +11,7 @@
 //   MHHEAD cell (table) < env SKIVIEW_MHHEAD < URL/CLI ?mhhead= / -mhhead   ("0"/"off"/"false" = off, any other explicit value = on; boolean flag)
 //   per-athlete kill list: env SKIVIEW_MHHEAD_OFF < URL/CLI ?mhhead_off= / -mhhead_off   (comma list: linnet,kestrel,harrier,driver,spotter, all)
 //   then the asset gates, each fail-closed to LEGACY: manifest present and valid, required roles named, rig = mixamorig, 32-vert neck ring on
-//   mixamorig:Neck, LOD tags 0..2 only, triangle budget per LOD, 1k textures on phones, no Face125 material left visible after the swap.
+//   mixamorig:Neck, LOD tags 0..2 only, triangle budget per LOD, 1k textures on phones, no SV_Head material left visible after the swap.
 using System;
 
 namespace SkiView
@@ -365,10 +365,10 @@ namespace SkiView
         /// optional per head (a head may bake them into another slot); a missing optional role is logged, not fatal.</summary>
         public static readonly bool[] RoleRequired = { true, true, false, false, false, true, false, false };
         // What each role re-arms. Tier applier r3 class (SkiTierLookTable.C_*; 0 = none) and wet-4e r2 driver kind (WetnessDriver.RoleSkin / RoleHair; 0 = none).
-        // Skin -> the "skin without 4c" class (C_Face125Skin write set: R4 only, never 4c; R4 is in Justin's SkinHold, so 0 writes today).
+        // Skin -> the "skin without 4c" class (C_SV_HeadSkin write set: R4 only, never 4c; R4 is in Justin's SkinHold, so 0 writes today).
         // Eye / EyeWet / Cornea -> the 5b eye class (writes _R5Eye / _R5EYE_ON only where the shader declares them; HasProperty gated in the applier).
         // Hair -> the hair class (statics FULLY LEGACY in r3: 0 writes) + the wet driver hair kind (_Wetness, and _HairClump only when armed, LOD0 only).
-        public const int Tier_None = 0, Tier_Skin = 3, Tier_Eye = 4, Tier_Hair = 5;          // = SkiTierLookTable.C_Face125Skin / C_Face125Eye / C_Hair (asserted in the tests)
+        public const int Tier_None = 0, Tier_Skin = 3, Tier_Eye = 4, Tier_Hair = 5;          // = SkiTierLookTable.C_SV_HeadSkin / C_SV_HeadEye / C_Hair (asserted in the tests)
         public const byte Wet_None = 0, Wet_Skin = 1, Wet_Hair = 3;                            // = WetnessDriver.RoleSkin (KHead) / RoleHair (KHair) (asserted in the tests)
         public static readonly int[] RoleTierClass = { Tier_Skin, Tier_Eye, Tier_Eye, Tier_None, Tier_None, Tier_Hair, Tier_None, Tier_Eye };
         public static readonly byte[] RoleWetKind = { Wet_Skin, Wet_None, Wet_None, Wet_None, Wet_None, Wet_Hair, Wet_None, Wet_None };
@@ -381,7 +381,7 @@ namespace SkiView
         }
 
         // ---- budgets ----------------------------------------------------------------------------------------------------------------------------------
-        // LOD0 / LOD1: Justin bar ac1bec7d l.27 "head + hair <= 41,590 tris at LOD0 and <= 7,996 at LOD1 (current Face125 numbers)".
+        // LOD0 / LOD1: Justin bar ac1bec7d l.27 "head + hair <= 41,590 tris at LOD0 and <= 7,996 at LOD1 (current SV_Head numbers)".
         // LOD2 3,260: Mateo munoz/rank3/RANK3-INVENTORY.md l.89 (measured OSPREY head spawn LOD2). Justin accepted and owns this cap at 10:05 PM CT
         // (bar 9edd6347 l.49): "The silhouette must read as hair and a real head, with no visible pop at the LOD1 to LOD2 switch on Phone-L."
         // LOD2 hair must be more than the cap (Holly is adding an alpha fringe or card stubs within budget).
@@ -397,12 +397,12 @@ namespace SkiView
         // ---- reasons ------------------------------------------------------------------------------------------------------------------------------------
         public const byte OK = 0, BuildLegacy = 1, MasterOff = 2, PlatformUnknown = 3, TierOff = 4, GlobalOff = 5, AthleteOff = 6, NotInRoster = 7,
             ManifestMissing = 8, RoleMissing = 9, NameInvalid = 10, BudgetLod0 = 11, BudgetLod1 = 12, BudgetLod2 = 13, LodTag = 14, RigMismatch = 15,
-            NeckRing = 16, Tex1kMissing = 17, Face125Left = 18, SlotUnmapped = 19, PrefabMissing = 20, JumpMode = 21, RosterHead = 22, PropForbidden = 23,
+            NeckRing = 16, Tex1kMissing = 17, SV_HeadLeft = 18, SlotUnmapped = 19, PrefabMissing = 20, JumpMode = 21, RosterHead = 22, PropForbidden = 23,
             AssetMissing = 24, ReasonCount = 25;
         public static readonly string[] ReasonName = { "OK", "build-define WebGL/legacy", "r12 master off", "platform/preset unknown", "tier cell 0",
             "mhhead=0", "athlete in mhhead_off", "not in the r12 roster", "manifest missing", "required role missing", "invalid material name",
             "LOD0 over budget", "LOD1 over budget", "LOD2 over budget", "renderer LOD tag not 0..2", "rig not mixamorig", "neck ring not 32 verts on mixamorig:Neck",
-            "1k textures missing (phone)", "Face125 material still visible", "FBX slot not in any role", "prefab missing",
+            "1k textures missing (phone)", "SV_Head material still visible", "FBX slot not in any role", "prefab missing",
             "jump mode (helmet; same rule as OSPREY MH)", "roster body has a built-in head", "property held / owned elsewhere", "texture / proto / shader not found" };
 
         // ---- explicit inputs (read ONCE at boot) ----------------------------------------------------------------------------------------------------------
@@ -477,12 +477,12 @@ namespace SkiView
             public string display_name;     // Holly LINNET r4: lineup display name ("HANNAH BROOKS"). Used for athlete matching. `athlete` stays the head / folder key.
         }
 
-        /// <summary>A material name that must never be registered for a new head: empty, Face125, the OSPREY / body / legacy-hair names the tier applier and
+        /// <summary>A material name that must never be registered for a new head: empty, SV_Head, the OSPREY / body / legacy-hair names the tier applier and
         /// the wet driver already own, or an Unreal export placeholder (M_GrayTexture_*, M_Hide*, seen in holly/r12-mh-roster/_work/LINNET/ue/*.fbx).</summary>
         public static bool NameForbidden(string n)
         {
             if (string.IsNullOrEmpty(n) || n.Trim().Length != n.Length) return true;
-            if (n.StartsWith("M_Face125_", StringComparison.Ordinal)) return true;
+            if (n.StartsWith("M_SV_Head_", StringComparison.Ordinal)) return true;
             if (n.StartsWith("M_OSPREY_", StringComparison.Ordinal) || n.StartsWith("INTERNAL_ONLY_mat_skierBase_", StringComparison.Ordinal)) return true;
             if (n.StartsWith("M_GrayTexture", StringComparison.Ordinal) || n.StartsWith("M_Hide", StringComparison.Ordinal)) return true;
             if (n.EndsWith(" (Instance)", StringComparison.Ordinal)) return true;
@@ -735,19 +735,19 @@ namespace SkiView
         }
 
         // ---- swap check -----------------------------------------------------------------------------------------------------------------------------------
-        /// <summary>Count Face125 materials among the VISIBLE renderers' material names of a swapped athlete (Athletes.cs:45 "M_Face125_" + tag, :67 M_Face125_Eye,
-        /// :83 M_Face125_Ponytail). Anything above 0 sends the athlete back to legacy (Face125Left).</summary>
-        public static int CountFace125(string[] names, int count)
+        /// <summary>Count SV_Head materials among the VISIBLE renderers' material names of a swapped athlete (Athletes.cs:45 "M_SV_Head_" + tag, :67 M_SV_Head_Eye,
+        /// :83 M_SV_Head_Ponytail). Anything above 0 sends the athlete back to legacy (SV_HeadLeft).</summary>
+        public static int CountSV_Head(string[] names, int count)
         {
             int c = 0; if (names == null) return 0;
-            for (int i = 0; i < count && i < names.Length; i++) if (names[i] != null && names[i].StartsWith("M_Face125_", StringComparison.Ordinal)) c++;
+            for (int i = 0; i < count && i < names.Length; i++) if (names[i] != null && names[i].StartsWith("M_SV_Head_", StringComparison.Ordinal)) c++;
             return c;
         }
 
-        /// <summary>Legacy renderer to switch OFF while a MetaHuman head shows: everything under Face125 male / female, the Face125 ponytail and Hair125
-        /// (OSPREY hides the first three, OspreyMH211.cs:228-231; the ponytail is added because it carries M_Face125_Ponytail, Athletes.cs:83), and any
-        /// other renderer still drawing a Face125 material. GameObjects stay ACTIVE (HeadHide211 / V5 eye hiding / Gaze keep their inputs, OspreyMH211.cs:4).</summary>
-        public static bool HideLegacy(bool underLegacyHeadOrHair, string[] matNames, int count) { return underLegacyHeadOrHair || CountFace125(matNames, count) > 0; }
+        /// <summary>Legacy renderer to switch OFF while a MetaHuman head shows: everything under SV_Head male / female, the SV_Head ponytail and Hair125
+        /// (OSPREY hides the first three, OspreyMH211.cs:228-231; the ponytail is added because it carries M_SV_Head_Ponytail, Athletes.cs:83), and any
+        /// other renderer still drawing a SV_Head material. GameObjects stay ACTIVE (HeadHide211 / V5 eye hiding / Gaze keep their inputs, OspreyMH211.cs:4).</summary>
+        public static bool HideLegacy(bool underLegacyHeadOrHair, string[] matNames, int count) { return underLegacyHeadOrHair || CountSV_Head(matNames, count) > 0; }
 
         // ---- neck ring (authoring check; the runtime meshes are not readable) ------------------------------------------------------------------------------
         /// <summary>Boundary loops of a triangle mesh after welding coincident positions (1e-5 m, exact quantised key); fills sizes / meanY in discovery order. Editor / box only.</summary>

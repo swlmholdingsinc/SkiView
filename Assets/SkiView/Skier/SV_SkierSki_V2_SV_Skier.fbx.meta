@@ -97,7 +97,67 @@ ModelImporter:
   humanDescription:
     serializedVersion: 3
     human: []
-    skeleton: []
+    skeleton:
+    - name: SV_SkierSki_V2_SV_Skier(Clone)
+      parentName: 
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: INTERNAL_ONLY_Ski_LOD0_V2
+      parentName: SV_SkierSki_V2_SV_Skier(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: INTERNAL_ONLY_Bindings_LOD0_V2
+      parentName: SV_SkierSki_V2_SV_Skier(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: INTERNAL_ONLY_Ski_LOD1_V2
+      parentName: SV_SkierSki_V2_SV_Skier(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: INTERNAL_ONLY_Bindings_LOD1_V2
+      parentName: SV_SkierSki_V2_SV_Skier(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: INTERNAL_ONLY_Ski_LOD2_V2
+      parentName: SV_SkierSki_V2_SV_Skier(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: INTERNAL_ONLY_Bindings_LOD2_V2
+      parentName: SV_SkierSki_V2_SV_Skier(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: FrontBoot
+      parentName: SV_SkierSki_V2_SV_Skier(Clone)
+      position: {x: -0, y: 0, z: 0.145}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: RearBoot
+      parentName: SV_SkierSki_V2_SV_Skier(Clone)
+      position: {x: -0, y: 0, z: -0.145}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: SprayEmitter
+      parentName: SV_SkierSki_V2_SV_Skier(Clone)
+      position: {x: -0, y: -0.02, z: -0.645}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: TrailEmitter
+      parentName: SV_SkierSki_V2_SV_Skier(Clone)
+      position: {x: -0, y: -0.03, z: -0.665}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: FinTip
+      parentName: SV_SkierSki_V2_SV_Skier(Clone)
+      position: {x: -0, y: -0.075, z: -0.525}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
     armTwist: 0.5
     foreArmTwist: 0.5
     upperLegTwist: 0.5

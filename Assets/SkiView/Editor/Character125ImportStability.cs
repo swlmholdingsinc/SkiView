@@ -38,10 +38,10 @@ public static class Character125ImportStability
             Directory.CreateDirectory(Root);
             AssetDatabase.Refresh();
 
-            CheckSet(Check, "Face125", 2048, "Head_BaseColor.png", expectAlpha: false, normal: false, mask: false, gearAniso: false);
-            CheckSet(Check, "Face125", 2048, "Head_Alpha.png", expectAlpha: true, normal: false, mask: false, gearAniso: false);
-            CheckSet(Check, "Face125", 2048, "Head_Normal.png", expectAlpha: false, normal: true, mask: false, gearAniso: false);
-            CheckSet(Check, "Face125", 2048, "Head_MaskMS.png", expectAlpha: false, normal: false, mask: true, gearAniso: false);
+            CheckSet(Check, "SV_Head", 2048, "Head_BaseColor.png", expectAlpha: false, normal: false, mask: false, gearAniso: false);
+            CheckSet(Check, "SV_Head", 2048, "Head_Alpha.png", expectAlpha: true, normal: false, mask: false, gearAniso: false);
+            CheckSet(Check, "SV_Head", 2048, "Head_Normal.png", expectAlpha: false, normal: true, mask: false, gearAniso: false);
+            CheckSet(Check, "SV_Head", 2048, "Head_MaskMS.png", expectAlpha: false, normal: false, mask: true, gearAniso: false);
             CheckSet(Check, "Gear125", 2048, "Vest_Normal.png", expectAlpha: false, normal: true, mask: false, gearAniso: true);
             CheckSet(Check, "Gear125", 2048, "Vest_MaskMS.png", expectAlpha: false, normal: false, mask: true, gearAniso: true);
             CheckSet(Check, "Hair125", 1024, "Hair_Alpha.png", expectAlpha: true, normal: false, mask: false, gearAniso: false);
@@ -62,7 +62,7 @@ public static class Character125ImportStability
     {
         foreach (var pair in new (string name, System.Func<string, TextureImporterFormat> fmt)[]
         {
-            ("Face125", Face125Import.PlatformFormat),
+            ("SV_Head", SV_HeadImport.PlatformFormat),
             ("Gear125", Gear125Import.PlatformFormat),
             ("Hair125", Hair125Import.PlatformFormat),
         })
@@ -75,9 +75,9 @@ public static class Character125ImportStability
             Check(pair.fmt("iPhone") == TextureImporterFormat.ASTC_6x6, $"{pair.name} iPhone stays ASTC_6x6");
             Check(pair.fmt("Android") == pair.fmt("Android"), $"{pair.name} Android format is stable across calls");
         }
-        Check(Face125Import.PlatformFormat("Standalone") == TextureImporterFormat.DXT5, "Face125 Standalone stays DXT5");
-        Check(Face125Import.PolicyVersion == 2 && Gear125Import.PolicyVersion == 2 && Hair125Import.PolicyVersion == 2
-            && Face125Import.PolicyVersion == Gear125Import.PolicyVersion, "importer policy version is 2 on all three and does not drift");
+        Check(SV_HeadImport.PlatformFormat("Standalone") == TextureImporterFormat.DXT5, "SV_Head Standalone stays DXT5");
+        Check(SV_HeadImport.PolicyVersion == 2 && Gear125Import.PolicyVersion == 2 && Hair125Import.PolicyVersion == 2
+            && SV_HeadImport.PolicyVersion == Gear125Import.PolicyVersion, "importer policy version is 2 on all three and does not drift");
     }
 
     static void CheckSet(System.Action<bool, string> Check, string folder, int maxSize, string file, bool expectAlpha, bool normal, bool mask, bool gearAniso)

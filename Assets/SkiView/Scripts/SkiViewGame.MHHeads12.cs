@@ -3,7 +3,7 @@
 //  * WHEN: SetAthlete() end (MhHeads12OnAthlete), crew bind once Crew12 made its seats, and a jump-mode change. Allocation happens only there.
 //  * PER FRAME (UpdateMhHeads12, after the OSPREY re-assert in UpdateCamera): bool / int compares, a re-hide pass over the cached legacy renderer
 //    array, and ForceLOD only when the wanted level changes. Zero allocation.
-//  * Pattern = OSPREY MH 6d2i (OspreyMH211.cs): Face125 / Hair125 GameObjects stay active, only their renderers go off; the head + hair renderers join
+//  * Pattern = OSPREY MH 6d2i (OspreyMH211.cs): SV_Head / Hair125 GameObjects stay active, only their renderers go off; the head + hair renderers join
 //    the skier ROOT LODGroup with MH_ROOT_LOD_H 0.99 / 0.30 / 0.01 (per-tier, overridable; applied at rebuild only), fadeMode from FadeModeOf
 //    (Phone-L wants CrossFade but the MH shaders do not compile LOD_FADE_CROSSFADE yet, so the effective mode is a hard cut; see holly-crossfade-review/).
 //    Face cam is ForceLOD(0) everywhere; close-chase uses the ChaseLod table (Phone-M/L = 1 as of Justin 12:07, other cells 0). Release APKs use the table + MhHeads12SetChaseOverride (CP1); env/URL are dev-only.
@@ -129,7 +129,7 @@ namespace SkiView
             string disagree; if (SkiMhHeadCore.BindManifestDisagree(display, a, mh12Man[a], out disagree)) Debug.LogError("[SkiView] " + SkiMhHeadCore.BindConflictLine(display, a, disagree));   // table wins
             Mh12Show(a);
             Mh12TexCheck(a, mh12Man[a], SkiMhHeadCore.NeedsTex1k(SkiR12Defaults.Platform));   // r4c mhtex: live sharedMaterials after SHOW, including Eye._UseEyeTex
-            why = Mh12Face125Check(a);
+            why = Mh12SV_HeadCheck(a);
             if (why != SkiMhHeadCore.OK) { mh12Reason[a] = why; Mh12HideCurrent(); Mh12BindLog(display, body, a, why, prov, src); return; }
             Mh12BindLog(display, body, a, SkiMhHeadCore.OK, prov, src);
         }
@@ -314,8 +314,8 @@ namespace SkiView
             mh12R.Clear(); mh12M.Clear();
         }
 
-        /// <summary>After the swap: no VISIBLE renderer on the skier may still draw a Face125 material (test 5c). Rebuild only.</summary>
-        byte Mh12Face125Check(int a)
+        /// <summary>After the swap: no VISIBLE renderer on the skier may still draw a SV_Head material (test 5c). Rebuild only.</summary>
+        byte Mh12SV_HeadCheck(int a)
         {
             if (rig == null || rig.animator == null) return SkiMhHeadCore.OK;
             rig.animator.GetComponentsInChildren(true, mh12R); int bad = 0;
@@ -325,10 +325,10 @@ namespace SkiView
                 var r = mh12R[i]; if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
                 r.GetSharedMaterials(mh12M); if (names.Length < mh12M.Count) names = new string[mh12M.Count];
                 for (int j = 0; j < mh12M.Count; j++) names[j] = mh12M[j] != null ? mh12M[j].name : null;
-                bad += SkiMhHeadCore.CountFace125(names, mh12M.Count);
+                bad += SkiMhHeadCore.CountSV_Head(names, mh12M.Count);
             }
             mh12R.Clear(); mh12M.Clear();
-            return bad == 0 ? SkiMhHeadCore.OK : SkiMhHeadCore.Face125Left;
+            return bad == 0 ? SkiMhHeadCore.OK : SkiMhHeadCore.SV_HeadLeft;
         }
 
         /// <summary>Put the shown head into the skier root LODGroup (OspreyMH211.cs:175-191 pattern) or take it out and restore the saved thresholds.</summary>

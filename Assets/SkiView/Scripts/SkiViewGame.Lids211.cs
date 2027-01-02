@@ -1,19 +1,19 @@
 // HOLLY-V5-LIDS-210m7 (Diego, Nov 14 2026). Two parts, one file:
-//  (1) V5 BODY: Holly's v5 skierBase meshes (INTERNAL_ONLY, in-build only) replace the legacy Body_LOD0/1/2 + Face125 overlay on the 4 current
+//  (1) V5 BODY: Holly's v5 skierBase meshes (INTERNAL_ONLY, in-build only) replace the legacy Body_LOD0/1/2 + SV_Head overlay on the 4 current
 //      athletes. M = INTERNAL_ONLY_skierBase_M_r5b_v5, F = INTERNAL_ONLY_skierBase_F_r5c_v5 (Resources/SkierV5). Skinned onto the live rig bones by
-//      name with the Face125/Gear125 Spawn(). Skin maps v5 (Resources/SkinV3: 2k on the PC tier, 1k on phones/WebGL), eye maps v6b
+//      name with the SV_Head/Gear125 Spawn(). Skin maps v5 (Resources/SkinV3: 2k on the PC tier, 1k on phones/WebGL), eye maps v6b
 //      (Resources/SkinV3/Eyes: 1k PC, 256 phone; iris A/C/D per skier letter, B = default brown). One skin material + one eye material:
 //      LOD0 = Body_LOD0 + Eye_L_LOD0 + Eye_R_LOD0 = 3 draws / 2 materials; LOD1, LOD2 = Body only.
 //      F is ON by default: Justin waived the F r5c lid clearance floor (rest 0.678 mm vs 0.68), Nov 14 8:57 AM CT, on condition that the F lids
 //      show no flicker / poke-through at blink 100 % in the in-engine close chase (gate build; dev SKIVIEW_IDLEBLINK211_FORCE=100 holds it closed).
-//  (2) LIDS: ONE lid driver for every head (v5 Body_LOD0 + both eye renderers, or the live Face125 SkiView_Face_Male_V1 Lids_L/R).
+//  (2) LIDS: ONE lid driver for every head (v5 Body_LOD0 + both eye renderers, or the live SV_Head SkiView_Face_Male_V1 Lids_L/R).
 //      Supersedes BLINK-210m6b + BLINK-210m6b-r2 (in 210m6b; their Athletes.cs code is removed): same r2 timing (close 0.10 s linear, hold
 //      0.03 s, open 0.175 s, 2-6 s apart), same r2 clamp (all blink-named shapes on one lid renderer sum to <= 100; here Squint and LidFollow
 //      share that budget too), same switches (SKIVIEW_IDLEBLINK211=0, dev-only SKIVIEW_IDLEBLINK211_FORCE / -idleblink211-force 0..100). Holly v5 spec L wiring: Blink_x + Squint_x <= 1 per side (blink wins), LidFollow_Up/Down = gaze pitch / 25 deg times
 //      (1 - (Blink_x + Squint_x)) (Body_LOD0 uses the larger side). Names looked up per renderer, missing ones skipped; "Blink" (combined) is
 //      never driven. LOD0 only: off LOD0 every lid shape is held at 0 and no blink starts. Gaze211 no longer blinks (this driver owns it).
-// Switches (environment, read once): SKIVIEW_V5=0 no v5 body (legacy body + Face125 as 210m6b) | SKIVIEW_V5F=0 pull F only (female athletes go
-//   back to legacy + Face125) | SKIVIEW_LIDS211=0 lid driver off (all lid shapes 0) | SKIVIEW_IDLEBLINK211=0 blink off (r2 switch kept) |
+// Switches (environment, read once): SKIVIEW_V5=0 no v5 body (legacy body + SV_Head as 210m6b) | SKIVIEW_V5F=0 pull F only (female athletes go
+//   back to legacy + SV_Head) | SKIVIEW_LIDS211=0 lid driver off (all lid shapes 0) | SKIVIEW_IDLEBLINK211=0 blink off (r2 switch kept) |
 //   dev/editor only (compiled out of Release): SKIVIEW_IDLEBLINK211_FORCE=0..100 or -idleblink211-force N holds Blink_L/R at N, ignoring LOD
 //   and the off switches (r2 force, for the F blink-100 % close-chase check), SKIVIEW_SQUINT211=0..1 constant squint.
 using System.Collections.Generic;
@@ -51,8 +51,8 @@ namespace SkiView
             return null;
         }
 
-        /// <summary>lookfix2-face125: when Face125 head is shown, disable V5 Eye_* SMRs (double/floating eyes). Re-enable when Face125 off.</summary>
-        void SyncV5EyesFace125_211()
+        /// <summary>lookfix2-SV_Head: when SV_Head head is shown, disable V5 Eye_* SMRs (double/floating eyes). Re-enable when SV_Head off.</summary>
+        void SyncV5EyesSV_Head_211()
         {
             bool faceOn = (faceMale125 != null && faceMale125.activeInHierarchy) || (faceFemale125 != null && faceFemale125.activeInHierarchy);
             var go = SkierV5Active211();
@@ -210,7 +210,7 @@ namespace SkiView
         public const float LIDS211_BLINK_MIN_S = 2f, LIDS211_BLINK_MAX_S = 6f, LIDS211_CLOSE_S = 0.10f, LIDS211_HOLD_S = 0.03f, LIDS211_OPEN_S = 0.175f, LIDS211_FOLLOW_DEG = 25f;
         public const float LIDS211_DUR_S = LIDS211_CLOSE_S + LIDS211_HOLD_S + LIDS211_OPEN_S;   // 0.305 s, = BLINK-210m6b-r2
         static readonly string[] LidNames211 = { "Blink_L", "Blink_R", "Squint_L", "Squint_R", "LidFollow_Up", "LidFollow_Down" };
-        class LidSlot211 { public SkinnedMeshRenderer smr; public int[] idx = new int[6]; public float[] last = new float[6]; public int[] oth = new int[0]; }   // oth: other blink-named shapes (e.g. Face125 "Blink"), never driven, counted in the r2 clamp
+        class LidSlot211 { public SkinnedMeshRenderer smr; public int[] idx = new int[6]; public float[] last = new float[6]; public int[] oth = new int[0]; }   // oth: other blink-named shapes (e.g. SV_Head "Blink"), never driven, counted in the r2 clamp
         [System.NonSerialized] LidSlot211[] lidSlots211 = new LidSlot211[0];
         [System.NonSerialized] GameObject lidHead211;
         [System.NonSerialized] readonly float[] lidW211 = new float[6];

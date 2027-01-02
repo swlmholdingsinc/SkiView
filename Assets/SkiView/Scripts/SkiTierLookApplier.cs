@@ -1,5 +1,5 @@
 // STAGED, NOT APPLIED. r12 tier look applier (Sol Park, Fri Dec 4 2026; Karthik ruling 8:28 PM CT): the missing RUNTIME READER for four look features that
-// exist only as shader properties today: R4 SSS (_R4SSS*), 4c thickness translucency (_N6Scatter*), 5b eyes (_R5Eye / _R5EYE_ON, Face125 ONLY) and hair
+// exist only as shader properties today: R4 SSS (_R4SSS*), 4c thickness translucency (_N6Scatter*), 5b eyes (_R5Eye / _R5EYE_ON, SV_Head ONLY) and hair
 // wet clump (_HairClump). Hair statics (_HairWetDarken / _HairWetSpecExpGain) are fully legacy in r3 (not written).
 // r3 (Justin 9:13 PM CT + Holly 9:14 PM CT): R4 and 4c are default OFF on every tier (SkinHold, held until the head/body fix passes Justin's grade);
 // hair statics are fully legacy on every tier (HairStaticsPcHM = false; dry idle hair is bit-exact legacy); _HairClump is never written to a material (this file only ARMS

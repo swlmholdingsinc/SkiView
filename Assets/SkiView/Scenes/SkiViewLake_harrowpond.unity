@@ -145542,7 +145542,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: cf57800d89e0d9c3c99c8ce154620f5b, type: 3}
       propertyPath: m_Name
-      value: Rider_WadeCox_V3
+      value: Rider_SV_Skier_V3
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: cf57800d89e0d9c3c99c8ce154620f5b, type: 3}
       propertyPath: m_Layer
@@ -153809,7 +153809,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1837489479}
   m_Layer: 29
-  m_Name: Skier_WadeCox
+  m_Name: Skier_SV_Skier
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

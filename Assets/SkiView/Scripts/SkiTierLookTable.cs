@@ -1,5 +1,5 @@
 // STAGED, NOT APPLIED. r12 tier look applier, PURE half (no UnityEngine): flags, tier table, values, caps, write lists.
-// Sol Park, Fri Dec 4 2026 (Karthik ruling 8:28 PM CT "(b) write the runtime tier applier for R4 SSS, 4c, 5b eyes (Face125-only) and hair-clump").
+// Sol Park, Fri Dec 4 2026 (Karthik ruling 8:28 PM CT "(b) write the runtime tier applier for R4 SSS, 4c, 5b eyes (SV_Head-only) and hair-clump").
 // Every number below carries its source in the comment on its line (file:line in TIERAPPLIER.md section 3). A value that was missing or in conflict is
 // written as legacy / off, never invented (TIERAPPLIER.md section 6).
 //
@@ -29,7 +29,7 @@ namespace SkiView
 
         // ---- default-on table, ONE LINE PER FEATURE (12 cells: Android L M H | iOS L M H | PC(Standalone) L M H | WebGL L M H) -----------------------------
         // Source of all four rows: justin/huge-update/r12/JUSTIN-R12-DEFAULT-ON-TABLE.md section B (md5 52788ff6d5c0d265c43566fbce15d664):
-        //   R4 SSS cap l.31 | 4c translucency OSPREY + V3 l.32 | 4c Face125 l.33 (L everywhere) | 5b eyes _R5Eye=1 l.34 : PC-H ON, PC-M ON, every other tier L.
+        //   R4 SSS cap l.31 | 4c translucency OSPREY + V3 l.32 | 4c SV_Head l.33 (L everywhere) | 5b eyes _R5Eye=1 l.34 : PC-H ON, PC-M ON, every other tier L.
         //   hair clump: JUSTIN-HOLLY-HAIR-WET-CLUMP-RULING.md l.3 (md5 6c70e13f, 8:00 PM): "ON in r12 on PC High/Med; legacy on every other tier".
         /// <summary>SKIN HOLD (Justin 8:52 PM CT, confirmed 9:13 PM CT: ALL of R4 plus 4c stays held on every tier until the head/body fix passes his grade).
         /// true = R4SSS and TRANS4C resolve to 0 (legacy) on EVERY tier by default; an explicit SKIVIEW_R4SSS=1 / ?r4sss / SKIVIEW_TRANS4C=1 / ?trans4c still turns them on for QA grading.
@@ -82,8 +82,8 @@ namespace SkiView
         };
 
         // ---- material classes, matched by EXACT material name (wet-4e WET-HOOK.md table + Athletes.cs:45 / :67) ---------------------------------------------
-        public const int C_None = 0, C_OspreyHead = 1, C_Body = 2, C_Face125Skin = 3, C_Face125Eye = 4, C_Hair = 5, ClassCount = 6;
-        public static readonly string[] ClassName = { "none", "OSPREY head", "body v5", "Face125 skin", "Face125 eye", "hair (OSPREY cards/cap)" };
+        public const int C_None = 0, C_OspreyHead = 1, C_Body = 2, C_SV_HeadSkin = 3, C_SV_HeadEye = 4, C_Hair = 5, ClassCount = 6;
+        public static readonly string[] ClassName = { "none", "OSPREY head", "body v5", "SV_Head skin", "SV_Head eye", "hair (OSPREY cards/cap)" };
         static readonly string[] BodyNames = { "INTERNAL_ONLY_mat_skierBase_Skin_v5_2k", "INTERNAL_ONLY_mat_skierBase_Skin_v5_1k", "INTERNAL_ONLY_mat_skierBase_Skin_v5_F_2k", "INTERNAL_ONLY_mat_skierBase_Skin_v5_F_1k" };   // Lids211.cs:161
         static readonly string[] HairNames = { "M_OSPREY_HairCards_Aniso6n", "M_OSPREY_HairCap_Aniso6n", "M_OSPREY_HairCap" };   // OspreyMH211.cs:652 / :639 / :119 (same set as wet-4e HairM)
         public static int ClassOf(string n)
@@ -91,16 +91,16 @@ namespace SkiView
             if (n == null) return C_None;
             if (n == "M_OSPREY_Skin") return C_OspreyHead;                              // OspreyMH211.cs:55
             for (int i = 0; i < BodyNames.Length; i++) if (n == BodyNames[i]) return C_Body;
-            if (n == "M_Face125_Male" || n == "M_Face125_Female") return C_Face125Skin; // Athletes.cs:45 ("M_Face125_" + tag)
-            if (n == "M_Face125_Eye") return C_Face125Eye;                              // Athletes.cs:67 (both eyes, male and female)
+            if (n == "M_SV_Head_Male" || n == "M_SV_Head_Female") return C_SV_HeadSkin; // Athletes.cs:45 ("M_SV_Head_" + tag)
+            if (n == "M_SV_Head_Eye") return C_SV_HeadEye;                              // Athletes.cs:67 (both eyes, male and female)
             for (int i = 0; i < HairNames.Length; i++) if (n == HairNames[i]) return C_Hair;
             for (int i = 0; i < roleN; i++) if (n == roleNames[i]) return roleCls[i];       // r12-mhheads role seam (exact names, registered at boot / rebuild)
             return C_None;
         }
 
-        // ---- r12-mhheads ROLE SEAM (Sol, Dec 4 2026; Holly 9:25 PM CT item 3: role-keyed material table instead of hard-coded Face125 names) -------------
+        // ---- r12-mhheads ROLE SEAM (Sol, Dec 4 2026; Holly 9:25 PM CT item 3: role-keyed material table instead of hard-coded SV_Head names) -------------
         // SkiMhHeads12 registers the EXACT material names of a swapped MetaHuman head (materials.json, role -> names) at boot / SetAthlete. They map onto
-        // EXISTING write sets only: skin -> C_Face125Skin (R4 only, never 4c; held by SkinHold), eye -> C_Face125Eye (5b, HasProperty gated), hair -> C_Hair
+        // EXISTING write sets only: skin -> C_SV_HeadSkin (R4 only, never 4c; held by SkinHold), eye -> C_SV_HeadEye (5b, HasProperty gated), hair -> C_Hair
         // (statics legacy in r3). No new class, no new value, no per-frame work. A legacy name or a forbidden class is ignored. Empty = r3 behaviour exactly.
         static string[] roleNames = new string[0]; static int[] roleCls = new int[0]; static int roleN;
         public static int RoleMaterialCount { get { return roleN; } }
@@ -111,9 +111,9 @@ namespace SkiView
             for (int i = 0; i < count; i++)
             {
                 string n = names[i]; int c = classes[i];
-                if (string.IsNullOrEmpty(n) || (c != C_Face125Skin && c != C_Face125Eye && c != C_Hair)) continue;
+                if (string.IsNullOrEmpty(n) || (c != C_SV_HeadSkin && c != C_SV_HeadEye && c != C_Hair)) continue;
                 int saved = roleN; roleN = 0; int legacy = ClassOf(n); roleN = saved;
-                if (legacy != C_None) continue;                                                   // never re-class a legacy (OSPREY / body / Face125 / hair) name
+                if (legacy != C_None) continue;                                                   // never re-class a legacy (OSPREY / body / SV_Head / hair) name
                 roleNames[roleN] = n; roleCls[roleN] = c; roleN++;
             }
         }
@@ -183,20 +183,20 @@ namespace SkiView
                 {
                     case C_OspreyHead:
                     case C_Body:
-                    case C_Face125Skin:
+                    case C_SV_HeadSkin:
                         if (R4 != 0)
                         {
                             buf[n++] = new Write { Prop = P_R4SSS, Kind = KFloat, X = 1f };
                             buf[n++] = new Write { Prop = P_R4MIX, Kind = KFloat, X = R4Mix };
                             buf[n++] = new Write { Prop = P_R4TINT, Kind = KFloat, X = R4Tint };
                         }
-                        if (Trans != 0 && cls != C_Face125Skin)   // Face125 stays legacy (Justin 4C-5B-RULINGS l.10: scalp band only reaches 1.41, no scalp G=0 mask delivered)
+                        if (Trans != 0 && cls != C_SV_HeadSkin)   // SV_Head stays legacy (Justin 4C-5B-RULINGS l.10: scalp band only reaches 1.41, no scalp G=0 mask delivered)
                         {
                             buf[n++] = new Write { Prop = P_N6TINT, Kind = KVector, X = TintR, Y = TintG, Z = TintB, NeedsN6 = true };
                             if (cls == C_OspreyHead) buf[n++] = new Write { Prop = P_N6GAIN, Kind = KFloat, X = HeadGain, NeedsN6 = true };
                         }
                         break;
-                    case C_Face125Eye:
+                    case C_SV_HeadEye:
                         if (Eyes != 0)
                         {
                             buf[n++] = new Write { Prop = P_R5EYE, Kind = KFloat, X = 1f };

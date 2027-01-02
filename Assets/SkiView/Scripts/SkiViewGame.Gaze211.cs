@@ -1,4 +1,4 @@
-// QAFIX-210m4 (Blake QA-210m3 D-04): FaceCloseUp eyes held a fixed stare. Face125 heads (SkiView_Face_Male_V1 / _Female_V1) have NO blend
+// QAFIX-210m4 (Blake QA-210m3 D-04): FaceCloseUp eyes held a fixed stare. SV_Head heads (SkiView_Face_Male_V1 / _Female_V1) have NO blend
 // shapes and NO eyelid bones: Eye_L/R_* and Lids_L/R_* are skinned 100% to mixamorig:Head (the LeftEye/RightEye bones carry no weights),
 // so the eye bones cannot move the eyes and nothing can close a lid. This file:
 //  * GAZE (all builds): swaps the Head slot of each eye renderer's bone array for a pivot (child of Head) that rotates about the eyeball
@@ -6,7 +6,7 @@
 //    toward the inside of the turn around the ball (-0.35..+0.30 s on Diego's real-time
 //    ball clock), toward the boat on the pull and outside the course, with small random saccades (0.35-1.4 s apart, +-3 deg yaw, +-1.5 pitch).
 //  * BLINK: drives a blend shape whose name contains "blink" / "eyesclosed" if the head has one (Holly's redesign heads), 3-6 s apart, 150 ms
-//    close-open. On Face125 none exists, so there is no blink and the log says so once. No fake lid geometry.
+//    close-open. On SV_Head none exists, so there is no blink and the log says so once. No fake lid geometry.
 // SKIVIEW_GAZE211=0 turns it all off. Cost: two Transform rotations per frame plus one SetBlendShapeWeight when a blink shape exists.
 using UnityEngine;
 
@@ -50,7 +50,7 @@ namespace SkiView
                 if (!n.StartsWith("eye_") || n.Contains("lid")) continue;
                 var bones = sm.bones; int hi = -1; for (int k = 0; k < bones.Length; k++) if (bones[k] == hb) { hi = k; break; }
                 if (hi < 0) { Debug.LogWarning($"[SkiView] gaze211: {sm.name} is not bound to the head bone; eye left static"); continue; }
-                // Face125 FBX: Eye_* verts are 100% mixamorig:Head (checked offline, README-QAFIX-210m4.md). The mesh is not readable, so the mesh
+                // SV_Head FBX: Eye_* verts are 100% mixamorig:Head (checked offline, README-QAFIX-210m4.md). The mesh is not readable, so the mesh
                 // and its bindposes are left alone: the Head slot of this renderer's bone array is swapped for a pivot whose world matrix is
                 // Head * T(c) * R * T(-c) (c = eyeball centre, head-local), i.e. localPosition = c - R c, localRotation = R. R = identity = rest.
                 Vector3 c = hb.InverseTransformPoint(sm.bounds.center);

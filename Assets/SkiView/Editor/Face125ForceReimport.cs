@@ -1,11 +1,11 @@
 using UnityEditor;
 using UnityEngine;
-public static class Face125ForceReimport {
+public static class SV_HeadForceReimport {
     public static void Run() {
-        string[] guids = AssetDatabase.FindAssets("t:Model", new[] { "Assets/SkiView/Resources/Face125" });
+        string[] guids = AssetDatabase.FindAssets("t:Model", new[] { "Assets/SkiView/Resources/SV_Head" });
         foreach (var g in guids) {
             string path = AssetDatabase.GUIDToAssetPath(g);
-            Debug.Log("[Face125] Reimport " + path);
+            Debug.Log("[SV_Head] Reimport " + path);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
         }
         // also shaders + mats
@@ -17,6 +17,6 @@ public static class Face125ForceReimport {
             }
         }
         AssetDatabase.SaveAssets();
-        Debug.Log("[Face125] ForceReimport done count=" + guids.Length);
+        Debug.Log("[SV_Head] ForceReimport done count=" + guids.Length);
     }
 }

@@ -50,8 +50,8 @@ namespace SkiView
                 ?? Resources.Load<Texture2D>("SkiViewUI/Roster/portrait_" + RosterIds[i]);
         }
 
-        /// <summary>True once a roster body with a built-in head is bound, so Face125 and the head cut stay off.</summary>
-        public bool RosterHeadOn => RosterBodyBound;   // lookfix2-face125: drop || SkierV5Bound211 so Nora neckfix headless V5 still gets Face125
+        /// <summary>True once a roster body with a built-in head is bound, so SV_Head and the head cut stay off.</summary>
+        public bool RosterHeadOn => RosterBodyBound;   // lookfix2-SV_Head: drop || SkierV5Bound211 so Nora neckfix headless V5 still gets SV_Head
 
         void BindRosterAssets(int i)
         {
@@ -80,7 +80,7 @@ namespace SkiView
                 if (r.transform.IsChildOf(rosterBodyGo.transform)) continue;
                 if (rosterGearGo != null && r.transform.IsChildOf(rosterGearGo.transform)) continue;
                 string n = r.name;
-                if (n.Contains("Body_LOD") || n.Contains("Face125") || n.StartsWith("SkiView_Face")) r.enabled = false;
+                if (n.Contains("Body_LOD") || n.Contains("SV_Head") || n.StartsWith("SkiView_Face")) r.enabled = false;
             }
         }
 

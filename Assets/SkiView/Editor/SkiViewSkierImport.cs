@@ -1,7 +1,7 @@
 using UnityEditor;
 using UnityEngine;
 
-// T8: skier import (Assets/SkiView/Skier; the Felderpuss rider is archived in _archive/Felderpuss, Wade Cox is the only skier). Rider FBXs are Humanoid (same 67 mixamorig bones as Remy,
+// T8: skier import (Assets/SkiView/Skier; the SV_Skier rider is archived in _archive/SV_Skier, Wade Cox is the only skier). Rider FBXs are Humanoid (same 67 mixamorig bones as Remy,
 // so the Remy@ clips retarget); the ski is a plain static model. Textures capped for phone.
 class SkiViewSkierImport : AssetPostprocessor
 {
@@ -11,7 +11,7 @@ class SkiViewSkierImport : AssetPostprocessor
         if (!assetPath.StartsWith(DIR)) return;
         var mi = (ModelImporter)assetImporter;
         mi.globalScale = 1f; mi.useFileScale = true; mi.importCameras = false; mi.importLights = false;
-        bool skinned125 = assetPath.Contains("Felderpuss_V3_WadeCox") && !assetPath.Contains("@");  // body + (later) gear with SK_ keys
+        bool skinned125 = assetPath.Contains("SV_Skier_V3_SV_Skier") && !assetPath.Contains("@");  // body + (later) gear with SK_ keys
         bool lidKeys211 = IsRedesignLidKeyFbx(assetPath);
         mi.importBlendShapes = skinned125 || lidKeys211;
         if (skinned125) { mi.importBlendShapeNormals = ModelImporterNormals.Calculate; mi.importBlendShapeDeformPercent = true; mi.skinWeights = ModelImporterSkinWeights.Standard; }
@@ -19,18 +19,18 @@ class SkiViewSkierImport : AssetPostprocessor
         {
             // Unity's default for importNormals and importBlendShapeNormals is Calculate.
             // importNormals is left untouched (that default). Blendshape normals are set to Calculate
-            // to match the default and the Felderpuss branch above. Deform-percent is on so lid keys can be driven.
+            // to match the default and the SV_Skier branch above. Deform-percent is on so lid keys can be driven.
             mi.importBlendShapeNormals = ModelImporterNormals.Calculate;
             mi.importBlendShapeDeformPercent = true;
         }
         mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
-        if (assetPath.Contains("FelderpussSki") || assetPath.Contains("TrickSki") || assetPath.Contains("JumpSki") || assetPath.Contains("/Ramp/")) { mi.animationType = ModelImporterAnimationType.None; mi.importAnimation = false; return; }
+        if (assetPath.Contains("SV_SkierSki") || assetPath.Contains("TrickSki") || assetPath.Contains("JumpSki") || assetPath.Contains("/Ramp/")) { mi.animationType = ModelImporterAnimationType.None; mi.importAnimation = false; return; }
         mi.animationType = ModelImporterAnimationType.Human; mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         mi.importAnimation = assetPath.Contains("@");
     }
 
     // Holly lid-key heads (*_v4b.fbx) and Nora LOD v3 skier base bodies (redesignLOD_v3, including the lidLOD0only alt).
-    // Everything else keeps the existing importBlendShapes policy (on only for Felderpuss_V3_WadeCox, off otherwise).
+    // Everything else keeps the existing importBlendShapes policy (on only for SV_Skier_V3_SV_Skier, off otherwise).
     static bool IsRedesignLidKeyFbx(string path)
     {
         if (path.Contains("@")) return false;
@@ -44,7 +44,7 @@ class SkiViewSkierImport : AssetPostprocessor
     {
         if (!assetPath.StartsWith(DIR)) return;
         var ti = (TextureImporter)assetImporter;
-        bool v3Body = assetPath.Contains("Felderpuss_V3_WadeCox") && (assetPath.Contains("BaseColor") || assetPath.Contains("Normal") || assetPath.Contains("_AO_"));
+        bool v3Body = assetPath.Contains("SV_Skier_V3_SV_Skier") && (assetPath.Contains("BaseColor") || assetPath.Contains("Normal") || assetPath.Contains("_AO_"));
         bool ski = assetPath.Contains("Ski_Skin");
         bool nrm = assetPath.Contains("Normal") || assetPath.Contains("_normal");
         ti.textureType = nrm ? TextureImporterType.NormalMap : TextureImporterType.Default;
@@ -65,7 +65,7 @@ public static class SkiViewSkierSetup
         const string D = "Assets/SkiView/Skier/", M = D + "Materials/";
         AssetDatabase.Refresh(); if (!AssetDatabase.IsValidFolder(M.TrimEnd('/'))) AssetDatabase.CreateFolder("Assets/SkiView/Skier", "Materials");
         var lit = Shader.Find("Universal Render Pipeline/Lit");
-        foreach (var fbx in new[] { D + "WadeCox_V2.fbx", D + "WadeCox_V2_Phone.fbx" })
+        foreach (var fbx in new[] { D + "SV_Skier_V2.fbx", D + "SV_Skier_V2_Phone.fbx" })
         {
             var imp = (ModelImporter)AssetImporter.GetAtPath(fbx); if (imp == null) { Debug.LogError("[SkiView] missing " + fbx); continue; }
             foreach (var o in AssetDatabase.LoadAllAssetsAtPath(fbx))
@@ -73,14 +73,14 @@ public static class SkiViewSkierSetup
                 if (!(o is Material src)) continue;
                 string p = M + src.name + ".mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p);
                 if (m == null) { m = new Material(lit) { name = src.name }; m.SetColor("_BaseColor", src.HasProperty("_Color") ? src.GetColor("_Color") : Color.white); if (src.mainTexture != null) m.SetTexture("_BaseMap", src.mainTexture); AssetDatabase.CreateAsset(m, p); }
-                if (fbx.EndsWith("_Phone.fbx")) m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(D + "T_WadeCox_V2_PhoneAtlas.png"));
+                if (fbx.EndsWith("_Phone.fbx")) m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(D + "T_SV_Skier_V2_PhoneAtlas.png"));
                 if (src.name.Contains("mat_hair_v2"))
                 {
-                    m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(D + "T_WadeCox_V2_Hair_Diffuse.png"));
+                    m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(D + "T_SV_Skier_V2_Hair_Diffuse.png"));
                     m.SetFloat("_AlphaClip", 1f); m.SetFloat("_Cutoff", 0.5f); m.EnableKeyword("_ALPHATEST_ON"); m.SetFloat("_Surface", 0f);
                     m.SetFloat("_Cull", 0f); m.doubleSidedGI = true; m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest; m.SetOverrideTag("RenderType", "TransparentCutout");
                 }
-                if (src.name.Contains("mat_eye_v2")) { m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(D + "T_WadeCox_V2_Eye.png")); m.SetFloat("_Smoothness", 0.85f); }
+                if (src.name.Contains("mat_eye_v2")) { m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(D + "T_SV_Skier_V2_Eye.png")); m.SetFloat("_Smoothness", 0.85f); }
                 EditorUtility.SetDirty(m); imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), src.name), m);
             }
             imp.SaveAndReimport();
@@ -88,11 +88,11 @@ public static class SkiViewSkierSetup
         AssetDatabase.SaveAssets(); Debug.Log("[SkiView] Wade V2 materials set up");
     }
 
-    /// <summary>Slalom ski V2 (Christopher, Oct 23, INTERNAL ONLY): URP Lit materials for FelderpussSki_V2_WadeCox.fbx; the ski skin gets
+    /// <summary>Slalom ski V2 (Christopher, Oct 23, INTERNAL ONLY): URP Lit materials for SV_SkierSki_V2_SV_Skier.fbx; the ski skin gets
     /// the bright V2 texture. Run: -executeMethod SkiViewSkierSetup.SlalomSkiV2 (also called from the builder).</summary>
     public static void SlalomSkiV2()
     {
-        const string D = "Assets/SkiView/Skier/", M = D + "Materials/", F = D + "FelderpussSki_V2_WadeCox.fbx";
+        const string D = "Assets/SkiView/Skier/", M = D + "Materials/", F = D + "SV_SkierSki_V2_SV_Skier.fbx";
         if (!AssetDatabase.IsValidFolder(M.TrimEnd('/'))) AssetDatabase.CreateFolder("Assets/SkiView/Skier", "Materials");
         var imp = (ModelImporter)AssetImporter.GetAtPath(F); if (imp == null) { Debug.LogWarning("[SkiView] no " + F); return; }
         var lit = Shader.Find("Universal Render Pipeline/Lit"); bool changed = false;
@@ -102,7 +102,7 @@ public static class SkiViewSkierSetup
             string p = M + "SkiV2_" + src.name + ".mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p);
             if (m == null) { m = new Material(lit) { name = "SkiV2_" + src.name }; AssetDatabase.CreateAsset(m, p); }
             m.SetColor("_BaseColor", src.HasProperty("_Color") ? src.GetColor("_Color") : Color.white);
-            if (src.name.Contains("ski_skin")) { m.SetColor("_BaseColor", Color.white); m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(D + "T_Ski_Skin_V2_WadeCox_Bright.png")); m.SetFloat("_Smoothness", 0.55f); }
+            if (src.name.Contains("ski_skin")) { m.SetColor("_BaseColor", Color.white); m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(D + "T_Ski_Skin_V2_SV_Skier_Bright.png")); m.SetFloat("_Smoothness", 0.55f); }
             else { if (src.mainTexture != null) m.SetTexture("_BaseMap", src.mainTexture); m.SetFloat("_Smoothness", 0.35f); }
             EditorUtility.SetDirty(m); imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), src.name), m); changed = true;
         }
@@ -178,7 +178,7 @@ public static class SkiViewSkierSetup
     }
 
 
-    /// <summary>b10.8 Wade V3 FINAL (INTERNAL ONLY): URP Lit remap for INTERNAL_ONLY_Felderpuss_V3_WadeCox (+ Phone).
+    /// <summary>b10.8 Wade V3 FINAL (INTERNAL ONLY): URP Lit remap for INTERNAL_ONLY_SV_Skier_V3_SV_Skier (+ Phone).
     /// Body atlas gets BaseColor/Normal/AO; hair cutout; eye glossy. Photo face on V3 body; open vest baked in mesh.
     /// Run: -executeMethod SkiViewSkierSetup.WadeV3</summary>
     public static void WadeV3()
@@ -186,7 +186,7 @@ public static class SkiViewSkierSetup
         const string D = "Assets/SkiView/Skier/", M = D + "Materials/";
         AssetDatabase.Refresh();
         if (!AssetDatabase.IsValidFolder(M.TrimEnd('/'))) AssetDatabase.CreateFolder("Assets/SkiView/Skier", "Materials");
-        foreach (var tex in System.IO.Directory.GetFiles(D, "INTERNAL_ONLY_T_Felderpuss_V3_WadeCox*.png"))
+        foreach (var tex in System.IO.Directory.GetFiles(D, "INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier*.png"))
         {
             if (AssetImporter.GetAtPath(tex.Replace('\\', '/')) is TextureImporter ti)
             {
@@ -200,8 +200,8 @@ public static class SkiViewSkierSetup
         }
         var lit = Shader.Find("Universal Render Pipeline/Lit");
         foreach (var (fbx, phone) in new[] {
-            (D + "INTERNAL_ONLY_Felderpuss_V3_WadeCox.fbx", false),
-            (D + "INTERNAL_ONLY_Felderpuss_V3_WadeCox_Phone.fbx", true) })
+            (D + "INTERNAL_ONLY_SV_Skier_V3_SV_Skier.fbx", false),
+            (D + "INTERNAL_ONLY_SV_Skier_V3_SV_Skier_Phone.fbx", true) })
         {
             var imp = (ModelImporter)AssetImporter.GetAtPath(fbx);
             if (imp == null) { Debug.LogError("[SkiView] missing " + fbx); continue; }
@@ -211,19 +211,19 @@ public static class SkiViewSkierSetup
             if (!phone) { imp.importBlendShapes = true; imp.importBlendShapeNormals = ModelImporterNormals.Calculate; imp.importBlendShapeDeformPercent = true; imp.skinWeights = ModelImporterSkinWeights.Standard; }
             imp.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
             string baseMap = phone
-                ? D + "INTERNAL_ONLY_T_Felderpuss_V3_WadeCox_Phone_BaseColor_2k.png"
-                : D + "INTERNAL_ONLY_T_Felderpuss_V3_WadeCox_BaseColor_4k.png";
+                ? D + "INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_Phone_BaseColor_2k.png"
+                : D + "INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_BaseColor_4k.png";
             string nrmMap = phone
-                ? D + "INTERNAL_ONLY_T_Felderpuss_V3_WadeCox_Phone_Normal_2k.png"
-                : D + "INTERNAL_ONLY_T_Felderpuss_V3_WadeCox_Normal_4k.png";
+                ? D + "INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_Phone_Normal_2k.png"
+                : D + "INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_Normal_4k.png";
             string aoMap = phone
-                ? D + "INTERNAL_ONLY_T_Felderpuss_V3_WadeCox_Phone_AO_2k.png"
-                : D + "INTERNAL_ONLY_T_Felderpuss_V3_WadeCox_AO_4k.png";
+                ? D + "INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_Phone_AO_2k.png"
+                : D + "INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_AO_4k.png";
             var alb = AssetDatabase.LoadAssetAtPath<Texture2D>(baseMap);
             var nrm = AssetDatabase.LoadAssetAtPath<Texture2D>(nrmMap);
             var ao = AssetDatabase.LoadAssetAtPath<Texture2D>(aoMap);
-            var eye = AssetDatabase.LoadAssetAtPath<Texture2D>(D + "INTERNAL_ONLY_T_Felderpuss_V2_WadeCox_Eye.png");
-            var hair = AssetDatabase.LoadAssetAtPath<Texture2D>(D + "INTERNAL_ONLY_T_Felderpuss_V2_WadeCox_Hair_Diffuse.png");
+            var eye = AssetDatabase.LoadAssetAtPath<Texture2D>(D + "INTERNAL_ONLY_T_SV_Skier_V2_SV_Skier_Eye.png");
+            var hair = AssetDatabase.LoadAssetAtPath<Texture2D>(D + "INTERNAL_ONLY_T_SV_Skier_V2_SV_Skier_Hair_Diffuse.png");
             foreach (var o in AssetDatabase.LoadAllAssetsAtPath(fbx))
             {
                 if (!(o is Material src)) continue;
@@ -247,7 +247,7 @@ public static class SkiViewSkierSetup
                 }
                 bool isHair = src.name.Contains("mat_hair");
                 bool isEye = src.name.Contains("mat_eye");
-                bool isAtlas = src.name.Contains("atlas") || src.name.Contains("Phone") || src.name.Contains("Felderpuss_V3");
+                bool isAtlas = src.name.Contains("atlas") || src.name.Contains("Phone") || src.name.Contains("SV_Skier_V3");
                 if (isHair)
                 {
                     if (hair != null) m.SetTexture("_BaseMap", hair);
@@ -264,7 +264,7 @@ public static class SkiViewSkierSetup
                     m.SetColor("_BaseColor", Color.white);
                     m.SetFloat("_Smoothness", 0.85f); m.SetFloat("_Metallic", 0f);
                 }
-                else if (isAtlas || src.name.Contains("Skin") || src.name.Contains("Merged") || src.name.StartsWith("INTERNAL_ONLY_mat_Felderpuss"))
+                else if (isAtlas || src.name.Contains("Skin") || src.name.Contains("Merged") || src.name.StartsWith("INTERNAL_ONLY_mat_SV_Skier"))
                 {
                     if (alb != null) m.SetTexture("_BaseMap", alb);
                     m.SetColor("_BaseColor", Color.white);

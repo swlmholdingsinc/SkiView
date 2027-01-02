@@ -50,7 +50,7 @@ namespace SkiView
         int[,] idx;   // [renderer, key] -1 = missing
         bool inited, warned;
         // 6e-C (Karthik 11:04/11:30, redesign changelog 6e-C): body corrective write DISABLED. The 8 SK_* keys are zero-delta on d3r3w/d3r4/d3r5 and the bound
-        // bodies are the disabled legacy Rider_WadeCox_V3 Body_LOD0-2 (visible body = SkierV5 LOD0, never in bodies[]). Drivers still run so Last[] (Gear125) is unchanged.
+        // bodies are the disabled legacy Rider_SV_Skier_V3 Body_LOD0-2 (visible body = SkierV5 LOD0, never in bodies[]). Drivers still run so Last[] (Gear125) is unchanged.
         public static bool BodyWriteDisabled6e = true;
         bool zeroed6e;
         bool rank3CorrLogged;

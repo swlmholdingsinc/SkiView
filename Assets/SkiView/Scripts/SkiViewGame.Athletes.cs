@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 namespace SkiView
 {
-    // r6b3: 4 selectable athletes + Face125 male/female UV-exact maps + zero-lag co-moving ATHLETE CLOSE-UP portrait camera
+    // r6b3: 4 selectable athletes + SV_Head male/female UV-exact maps + zero-lag co-moving ATHLETE CLOSE-UP portrait camera
     public partial class SkiViewGame
     {
         public struct Athlete { public string name; public bool female; public float height, shoulderX, hipX; public Color vestA, vestB, hair; }
@@ -66,12 +66,12 @@ namespace SkiView
         Vector3 faceCamVel, faceCamOff;
         Transform leftEyeBone, rightEyeBone;
         GameObject faceMale125, faceFemale125, ponytail125;
-        bool face125Tried;
+        bool SV_HeadTried;
 
-        void EnsureFace125()
+        void EnsureSV_Head()
         {
-            if (face125Tried) return;
-            face125Tried = true;
+            if (SV_HeadTried) return;
+            SV_HeadTried = true;
             if (rig == null || rig.animator == null) return;
             EnsureHair125();
             var root = rig.animator.transform;
@@ -83,28 +83,28 @@ namespace SkiView
                 var tag = female ? "Female" : "Male";
                 var proto = Resources.Load<Material>("Materials125/HumanSkin125");
                 var m = proto != null ? new Material(proto) : new Material(lit);
-                m.name = "M_Face125_" + tag;
+                m.name = "M_SV_Head_" + tag;
                 // r6b6 claimed this albedo was pre-matched to the body neck (dE2000<2). Justin's SEAM_AND_SKIN_PLAN
                 // measured texture-level ΔE2000 of 20.9 (male) / 23.7 (female) vs Set A body — the comment was wrong.
-                // Face125 is a lighter, separate map. 210 ships Nora's built-in head when the roster body is bound, and
+                // SV_Head is a lighter, separate map. 210 ships Nora's built-in head when the roster body is bound, and
                 // leaves this overlay off in that path.
                 var skin = Color.white;
                 m.SetColor("_BaseColor", skin);
-                var alb = Resources.Load<Texture2D>("Face125/T_Face125_" + tag + "_BaseColor_2k");
+                var alb = Resources.Load<Texture2D>("SV_Head/T_SV_Head_" + tag + "_BaseColor_2k");
                 if (alb != null) m.SetTexture("_BaseMap", alb);
                 else m.SetTexture("_BaseMap", Texture2D.whiteTexture);
-                var nrm = Resources.Load<Texture2D>("Face125/T_Face125_" + tag + "_Normal_2k");
+                var nrm = Resources.Load<Texture2D>("SV_Head/T_SV_Head_" + tag + "_Normal_2k");
                 if (nrm != null) { m.SetTexture("_BumpMap", nrm); if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.50f); }
-                var ms = Resources.Load<Texture2D>("Face125/T_Face125_" + tag + "_MaskMS_2k");
+                var ms = Resources.Load<Texture2D>("SV_Head/T_SV_Head_" + tag + "_MaskMS_2k");
                 if (ms != null) m.SetTexture("_MetallicGlossMap", ms);
                 ApplySkinRedesign125(m, ms);   // redesign D1: _Smoothness 1.0 (was 0.25), wet rest 0.45, WET-01 sheet; _PoreStrength 0 kept from 210 (Justin+Colin: baked pores replace procedural)
                 if (m.HasProperty("_ClipHeadUV")) m.SetFloat("_ClipHeadUV", 0f);
                 // r12 PROPOSAL headbody (Justin, NOT APPLIED, A/B ONLY, Holly owns the look). Both env keys unset = no-op = bit-exact r11.
-                //  SKIVIEW_FACE125_SMOOTH (0.40..1.00): Face125 MaskMS has no alpha (A = 1 everywhere, MEASURED) -> head smoothBase 1.00 vs V3 body 0.95 x 0.633 = 0.60.
-                //  SKIVIEW_FACE125_BUMP (0.25..1.00): line ~53 sets _BumpScale 0.50 but ApplySkinRedesign125 then writes 1.0 (MEASURED in source order); rendered face micro-detail is ~4x the chest.
-                { var fsRaw = System.Environment.GetEnvironmentVariable("SKIVIEW_FACE125_SMOOTH"); float fsV;
+                //  SKIVIEW_SV_Head_SMOOTH (0.40..1.00): SV_Head MaskMS has no alpha (A = 1 everywhere, MEASURED) -> head smoothBase 1.00 vs V3 body 0.95 x 0.633 = 0.60.
+                //  SKIVIEW_SV_Head_BUMP (0.25..1.00): line ~53 sets _BumpScale 0.50 but ApplySkinRedesign125 then writes 1.0 (MEASURED in source order); rendered face micro-detail is ~4x the chest.
+                { var fsRaw = System.Environment.GetEnvironmentVariable("SKIVIEW_SV_Head_SMOOTH"); float fsV;
                   if (!string.IsNullOrEmpty(fsRaw) && float.TryParse(fsRaw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out fsV) && m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", Mathf.Clamp(fsV, 0.40f, 1.00f));
-                  var fbRaw = System.Environment.GetEnvironmentVariable("SKIVIEW_FACE125_BUMP"); float fbV;
+                  var fbRaw = System.Environment.GetEnvironmentVariable("SKIVIEW_SV_Head_BUMP"); float fbV;
                   if (!string.IsNullOrEmpty(fbRaw) && float.TryParse(fbRaw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out fbV) && m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", Mathf.Clamp(fbV, 0.25f, 1.00f)); }
                 return m;
             }
@@ -112,13 +112,13 @@ namespace SkiView
             {
                 var proto = Resources.Load<Material>("Materials125/EyeCornea125");
                 var m = proto != null ? new Material(proto) : new Material(lit);
-                m.name = "M_Face125_Eye";
+                m.name = "M_SV_Head_Eye";
                 if (m.HasProperty("_IrisColor")) m.SetColor("_IrisColor", iris);
                 // r6b5: 11.5mm iris on 22.4mm globe -> UV radius 0.27 (uv = 0.5 +- n*0.52); natural pupil + thin dark limbal ring
                 if (m.HasProperty("_IrisRadius")) m.SetFloat("_IrisRadius", 0.27f); if (m.HasProperty("_PupilRadius")) m.SetFloat("_PupilRadius", 0.10f); if (m.HasProperty("_LimbalWidth")) m.SetFloat("_LimbalWidth", 0.032f);   // EYE-IRIS-0p27 (Holly V3 eye maps): was 0.36 / 0.135 / 0.042
                 if (m.HasProperty("_ScleraColor")) m.SetColor("_ScleraColor", new Color(0.95f,0.96f,0.98f));
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.95f,0.96f,0.98f));
-                var eyeTex = Resources.Load<Texture2D>("Face125/T_Eye125") ?? Resources.Load<Texture2D>("Face125/T_WadeCox_V2_Eye");
+                var eyeTex = Resources.Load<Texture2D>("SV_Head/T_Eye125") ?? Resources.Load<Texture2D>("SV_Head/T_SV_Skier_V2_Eye");
                 if (eyeTex != null && m.HasProperty("_EyeTex")) { m.SetTexture("_EyeTex", eyeTex); if (m.HasProperty("_UseEyeTex")) m.SetFloat("_UseEyeTex", 0f); }
                 return m;
             }
@@ -128,12 +128,12 @@ namespace SkiView
             var ponyProto = Resources.Load<Material>("Materials125/AnisoHair125");
             var mPony = ponyProto != null ? new Material(ponyProto) : new Material(lit);
             { var pt = Resources.Load<Texture2D>("HairStrands125/T_HairCap_Strands_1k"); /* r6b21: moved out of Hair125 (ponytail only) */ if (pt != null) mPony.SetTexture("_BaseMap", pt); if (mPony.HasProperty("_Wetness")) mPony.SetFloat("_Wetness", 0.42f); if (mPony.HasProperty("_SpecExp1")) mPony.SetFloat("_SpecExp1", 84f); }
-            if (mPony.HasProperty("_MaskMS")) mPony.SetTexture("_MaskMS", Texture2D.whiteTexture); if (ponyProto != null) mPony.SetTexture("_BumpMap", null);   /* r6b21: proto now carries the cap maps; ponytail keeps its pre-r6b21 look */ mPony.name = "M_Face125_Ponytail"; mPony.SetColor("_BaseColor", Athletes[1].hair);
+            if (mPony.HasProperty("_MaskMS")) mPony.SetTexture("_MaskMS", Texture2D.whiteTexture); if (ponyProto != null) mPony.SetTexture("_BumpMap", null);   /* r6b21: proto now carries the cap maps; ponytail keeps its pre-r6b21 look */ mPony.name = "M_SV_Head_Ponytail"; mPony.SetColor("_BaseColor", Athletes[1].hair);
             if (mPony.HasProperty("_AlphaClip")) mPony.SetFloat("_AlphaClip", 0f);
             if (mPony.HasProperty("_SpecIntensity")) mPony.SetFloat("_SpecIntensity", 0.16f);
-            faceMale125 = Spawn("Face125/SkiView_Face_Male_V1", root, bones, r => { var n=r.name.ToLowerInvariant(); return n.Contains("eye") ? mEyeMale : mMale; });
-            faceFemale125 = Spawn("Face125/SkiView_Face_Female_V1", root, bones, r => { var n=r.name.ToLowerInvariant(); return n.Contains("eye") ? mEyeFemale : mFemale; });
-            ponytail125 = Spawn("Face125/SkiView_Hair_Ponytail_V1", root, bones, _ => mPony);
+            faceMale125 = Spawn("SV_Head/SkiView_Face_Male_V1", root, bones, r => { var n=r.name.ToLowerInvariant(); return n.Contains("eye") ? mEyeMale : mMale; });
+            faceFemale125 = Spawn("SV_Head/SkiView_Face_Female_V1", root, bones, r => { var n=r.name.ToLowerInvariant(); return n.Contains("eye") ? mEyeFemale : mFemale; });
+            ponytail125 = Spawn("SV_Head/SkiView_Hair_Ponytail_V1", root, bones, _ => mPony);
             if (ponytail125 != null && ponytail125.GetComponent<PonytailSpring125>() == null) ponytail125.AddComponent<PonytailSpring125>();
             void Prep(GameObject go)
             {
@@ -149,7 +149,7 @@ namespace SkiView
             Prep(faceMale125); Prep(faceFemale125); Prep(ponytail125);
             if (faceMale125 != null && faceFemale125 != null)
             {
-                // Discard Body_LOD0/1/2 head/neck UV island [0.505..0.892, >0.505] so zero old jaw/buzzcut vertices poke through Face125
+                // Discard Body_LOD0/1/2 head/neck UV island [0.505..0.892, >0.505] so zero old jaw/buzzcut vertices poke through SV_Head
                 var hc = root.gameObject.GetComponent<SkierHeadClip>(); if (hc == null) hc = root.gameObject.AddComponent<SkierHeadClip>();   // r6b7: no ?? on UnityEngine.Object
                 hc.neck = bones.TryGetValue("mixamorig:Neck", out var nb) ? nb : null; hc.head = bones.TryGetValue("mixamorig:Head", out var hb) ? hb : null;
                 foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -166,14 +166,14 @@ namespace SkiView
             if (faceMale125 != null) faceMale125.SetActive(false);
             if (faceFemale125 != null) faceFemale125.SetActive(false);
             if (ponytail125 != null) ponytail125.SetActive(false);
-            Debug.Log($"[SkiView] r6b3 Face125 male={(faceMale125!=null)} female={(faceFemale125!=null)} pony={(ponytail125!=null)}");
+            Debug.Log($"[SkiView] r6b3 SV_Head male={(faceMale125!=null)} female={(faceFemale125!=null)} pony={(ponytail125!=null)}");
         }
 
         static int vestTintSkip6i = -1;
         static bool VestTintSkipOn6i { get { if (vestTintSkip6i < 0) { vestTintSkip6i = System.Environment.GetEnvironmentVariable("SKIVIEW_VESTTINTSKIP") == "0" ? 0 : 1; Debug.Log("[SkiView] vesttintskip (OSPREY hero 125 vest keeps white tint; others keep vestA) " + (vestTintSkip6i == 1 ? "ON" : "OFF") + " (SKIVIEW_VESTTINTSKIP), 6d2i"); } return vestTintSkip6i == 1; } }
 
-        static int face125Lod2Trim6e = -1;   // 6e: default OFF (Holly to confirm the far-camera look); SKIVIEW_FACE125LOD2TRIM6E=1 drops Lids_L/R (3,456 tris) from LOD2 only
-        static bool Face125Lod2Trim6e { get { if (face125Lod2Trim6e < 0) { face125Lod2Trim6e = System.Environment.GetEnvironmentVariable("SKIVIEW_FACE125LOD2TRIM6E") == "1" ? 1 : 0; Debug.Log("[SkiView] face125lod2trim6e (Lids_L/R off LOD2) " + (face125Lod2Trim6e == 1 ? "ON" : "OFF") + " (SKIVIEW_FACE125LOD2TRIM6E=1 enables), 6e"); } return face125Lod2Trim6e == 1; } }
+        static int svHeadLod2Trim6e = -1;   // 6e: default OFF (Holly to confirm the far-camera look); SKIVIEW_SV_HeadLOD2TRIM6E=1 drops Lids_L/R (3,456 tris) from LOD2 only
+        static bool SV_HeadLod2Trim6e { get { if (svHeadLod2Trim6e < 0) { svHeadLod2Trim6e = System.Environment.GetEnvironmentVariable("SKIVIEW_SV_HeadLOD2TRIM6E") == "1" ? 1 : 0; } return svHeadLod2Trim6e == 1; } }
         void RebuildSkierLodWithFaces(Transform root)
         {
             var lg = root.gameObject.GetComponent<LODGroup>();
@@ -197,7 +197,7 @@ namespace SkiView
             }
             var l2 = (lods != null && lods.Length >= 3) ? new System.Collections.Generic.List<Renderer>(lods[2].renderers) : new System.Collections.Generic.List<Renderer>();
             foreach (var go in new[] { faceMale125, faceFemale125, ponytail125 })   // r6b7 A5: far cameras keep the face
-                if (go != null) foreach (var r in go.GetComponentsInChildren<Renderer>(true)) if (!l2.Contains(r) && !(Face125Lod2Trim6e && r.name.StartsWith("Lids_"))) l2.Add(r);   // 6e SKIVIEW_FACE125LOD2TRIM6E=1: no eyelid shells (2 x 1,728 tris) at LOD2
+                if (go != null) foreach (var r in go.GetComponentsInChildren<Renderer>(true)) if (!l2.Contains(r) && !(SV_HeadLod2Trim6e && r.name.StartsWith("Lids_"))) l2.Add(r);   // 6e SKIVIEW_SV_HeadLOD2TRIM6E=1: no eyelid shells (2 x 1,728 tris) at LOD2
             lg.fadeMode = LODFadeMode.None;
             lg.SetLODs(new[] {
                 new LOD(0.15f, l0.ToArray()),
@@ -225,7 +225,7 @@ namespace SkiView
             else RosterBodyBound = false;
             EnsureHair125(); FGearSync10(); EnsureGear125();   /* dev10: respawn gear when M/F slalom set must change */
             if (!RosterBodyBound) BindSkierV5_211(idx, Athletes[idx].female); else UnbindSkierV5_211();   // 211m1-wire
-            if (!RosterHeadOn) EnsureFace125(); else HideLegacyHeadOverlay();
+            if (!RosterHeadOn) EnsureSV_Head(); else HideLegacyHeadOverlay();
             var at = Athletes[idx];
             rig.transform.localScale = Vector3.one * at.height;   // uniform only (HANDOFF / PLAN: no non-uniform bone scale)
             var anim = rig.GetComponentInChildren<Animator>();
@@ -237,7 +237,7 @@ namespace SkiView
             }
             if (faceMale125 != null) faceMale125.SetActive(!RosterHeadOn && !at.female);
             if (faceFemale125 != null) faceFemale125.SetActive(!RosterHeadOn && at.female);
-            SyncV5EyesFace125_211();   // lookfix2: hide V5 Eye_* when Face125 active (prevent floating eyes)
+            SyncV5EyesSV_Head_211();   // lookfix2: hide V5 Eye_* when SV_Head active (prevent floating eyes)
             Color iris = at.name == "LINNET" || at.name.Contains("HANNAH") ? new Color(0.28f, 0.42f, 0.18f)
                 : at.name == "HARRIER" ? new Color(0.42f, 0.50f, 0.58f)
                 : at.name.Contains("COLE") ? new Color(0.28f,0.13f,0.045f)
@@ -267,7 +267,7 @@ namespace SkiView
                 string n = r.name.ToLowerInvariant();
                 bool isLiveHair = (hair125 != null && r.transform.IsChildOf(hair125.transform)) || (ponytail125 != null && r.transform.IsChildOf(ponytail125.transform)) || IsMhHair211(r);   /* 6d2i: OSPREY MH crop hair is live hair */
                 if (n.Contains("hair") && !isLiveHair) { r.enabled = false; continue; }
-                if ((n.Contains("head_v2") || n.Contains("fp_head") || (n.Contains("head") && n.Contains("wadecox"))) && !isLiveHair) { r.enabled = false; continue; }
+                if ((n.Contains("head_v2") || n.Contains("fp_head") || (n.Contains("head") && n.Contains("SV_Skier"))) && !isLiveHair) { r.enabled = false; continue; }
                 if (isLiveHair)
                 {
                     var ms = r.materials;
@@ -316,7 +316,7 @@ namespace SkiView
                     if (RosterHeadOn) hcx.enabled = false;
                 }
             }
-            ApplyHeadHide211();   // FACE-ZFIGHT-210m6c: one surface in the head region (body head removed under Face125)
+            ApplyHeadHide211();   // FACE-ZFIGHT-210m6c: one surface in the head region (body head removed under SV_Head)
             SkiView.SkiTierLookApplier.OnSkierRebuilt(skier);   // r12 tier applier: re-run on the rebuilt skier (Karthik 10:41 PM hook ruling)
             MhHeads12OnAthlete(idx);   // r12-mhheads: bind by body key at the END of SetAthlete (SkiViewGame.MHHeads12.cs); always logs; legacy unless the head resolves
         }
@@ -378,7 +378,7 @@ namespace SkiView
                 var lg = rig.animator.GetComponent<LODGroup>();
                 if (lg != null)
                 {
-                    int f = 0; // face cam: Justin 12:07 / Mateo 12:13 -- MH heads keep ForceLOD(0) on every tier. Rank3 maximumLODLevel (Phone-M 1 / Phone-L 2) still clamps Face125 / OSPREY when no r12 MH head is shown.
+                    int f = 0; // face cam: Justin 12:07 / Mateo 12:13 -- MH heads keep ForceLOD(0) on every tier. Rank3 maximumLODLevel (Phone-M 1 / Phone-L 2) still clamps SV_Head / OSPREY when no r12 MH head is shown.
                     if (mh12Shown < 0 && f >= 0) f = Mathf.Max(f, QualitySettings.maximumLODLevel);
                     lg.ForceLOD(f);
                 }
@@ -388,7 +388,7 @@ namespace SkiView
         // Drives ONLY Blink_L on Lids_L_* and Blink_R on Lids_R_* (never "Blink": same delta, and Unity blend shapes add, so both would double-close;
         // this also matches the planned per-eye lid wiring). Shape index looked up by name; a missing shape or renderer is skipped (Female_V1 has none).
         // Random interval 2-6 s, 0.15 s close-hold-open. LOD0 only: when the skier LODGroup is not at LOD0 the lids are held open and no blink starts.
-        // Owns the Face125 blink: Gaze211 skips its own name-match blink on a face this driver owns. 210m6c: OFF by default (shapes stay 0); env SKIVIEW_IDLEBLINK211=1 = blink on.
+        // Owns the SV_Head blink: Gaze211 skips its own name-match blink on a face this driver owns. 210m6c: OFF by default (shapes stay 0); env SKIVIEW_IDLEBLINK211=1 = blink on.
         // BLINK-210m6b-r2 (Justin): close ~0.10 s (linear, no slow close), short hold, open 0.175 s; gaps 2-6 s; Blink_L/Blink_R only;
         // the summed blink weight on each lid renderer (Blink + Blink_L/R) is clamped at 100. Dev/editor only: SKIVIEW_IDLEBLINK211_FORCE=0..100
         // (or -idleblink211-force N) holds Blink_L/Blink_R at N for lid/eye poke-through checks (ignores LOD and the off switch).

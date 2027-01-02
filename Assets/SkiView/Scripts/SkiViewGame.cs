@@ -1615,7 +1615,7 @@ namespace SkiView
             if (DebugSideCam211()) return;   // REF211-POSE-FIX: F8 debug side camera (SkiViewGame.SideCam211.cs), dev/editor only
 #endif
             if (camMode != camModeLast) { bool wasFace = camModeLast == CamMode.FaceCloseUp; BeginCamBlend(); camModeLast = camMode; if (camMode == CamMode.FaceCloseUp) { faceCamOff = Vector3.zero; camBlend = 1f; } if (wasFace || camMode == CamMode.FaceCloseUp) SetHair125(jumpMode); }
-            if (mhShown211) UpdateOspreyMH211();   // 6d2i: re-assert the Face125/Hair125 renderer hide after a SetHair125 on a face-cam switch (no one-frame Hair125 flash)
+            if (mhShown211) UpdateOspreyMH211();   // 6d2i: re-assert the SV_Head/Hair125 renderer hide after a SetHair125 on a face-cam switch (no one-frame Hair125 flash)
             bool jc = camMode != CamMode.FirstPerson && UpdateJumpCamera(snap);   // pass 14: shore camera through the ramp, flight and ride-out
             if (jc != jcLast) { if (!jc) BeginCamBlend(); jcLast = jc; }
             if (!jc)

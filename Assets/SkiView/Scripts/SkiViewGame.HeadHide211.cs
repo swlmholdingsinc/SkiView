@@ -1,23 +1,23 @@
 // FACE-ZFIGHT-210m6c (Justin, Nov 14 2026 11:53 AM CT, ship blocker): the face close-up showed blotchy two-tone skin over the whole head and
-// neck = z-fighting between the Face125 head overlay (SkiView_Face_Male_V1 / _Female_V1) and the legacy body's own head, which sits on the
-// same surface (INTERNAL_ONLY_125_Body_LOD0/1/2: material slot 0 = head submesh; slot 1 = body, whose neck runs up under Face125's neck).
-// Fix at the source, no depth/render-queue offset: while a Face125 head is shown, every Body_LOD renderer draws a runtime copy of its mesh
-// with the head region REMOVED, so only Face125 draws there:
+// neck = z-fighting between the SV_Head head overlay (SkiView_Face_Male_V1 / _Female_V1) and the legacy body's own head, which sits on the
+// same surface (INTERNAL_ONLY_125_Body_LOD0/1/2: material slot 0 = head submesh; slot 1 = body, whose neck runs up under SV_Head's neck).
+// Fix at the source, no depth/render-queue offset: while a SV_Head head is shown, every Body_LOD renderer draws a runtime copy of its mesh
+// with the head region REMOVED, so only SV_Head draws there:
 //  (1) the head submesh (mean neck-local height > 8 cm) loses all its triangles (the slot is kept so the materials stay aligned);
-//  (2) body-submesh triangles whose 3 vertices all lie inside Face125's neck tube are removed: neck-local height above Face125's open neck
-//      edge at that azimuth + 4 mm AND radius inside Face125's neck radius at that azimuth + 4 mm. Tables below come from the Face125 M and F
+//  (2) body-submesh triangles whose 3 vertices all lie inside SV_Head's neck tube are removed: neck-local height above SV_Head's open neck
+//      edge at that azimuth + 4 mm AND radius inside SV_Head's neck radius at that azimuth + 4 mm. Tables below come from the SV_Head M and F
 //      FBX bind geometry (36 x 10 deg, mirror-symmetric, conservative over M and F). Offline check on the raw FBX: every removed vertex lies
-//      within 10.1 mm of BOTH Face125 heads' surface (nothing outside the face is cut, so no hole); LOD0 2860 head + 65 neck tris,
-//      LOD1 2639 + 46, LOD2 1001 + 19. The mesh must be readable (INTERNAL_ONLY_Felderpuss_V3_WadeCox.fbx isReadable 1); if not, nothing changes.
+//      within 10.1 mm of BOTH SV_Head heads' surface (nothing outside the face is cut, so no hole); LOD0 2860 head + 65 neck tris,
+//      LOD1 2639 + 46, LOD2 1001 + 19. The mesh must be readable (INTERNAL_ONLY_SV_Skier_V3_SV_Skier.fbx isReadable 1); if not, nothing changes.
 // Revert: env SKIVIEW_HEADHIDE211=0 or arg -headhide211 0 puts the original meshes back (210m6b behaviour). Roster bodies (built-in head) are
-// never cut, and the original mesh is restored whenever no Face125 head is shown.
+// never cut, and the original mesh is restored whenever no SV_Head head is shown.
 using System.Collections.Generic;
 using UnityEngine;
 namespace SkiView
 {
     public partial class SkiViewGame
     {
-        // Face125 neck-tube tables in mixamorig:Neck bind space (metres; theta = atan2(x, z), bin k = k*10 deg, z = face forward).
+        // SV_Head neck-tube tables in mixamorig:Neck bind space (metres; theta = atan2(x, z), bin k = k*10 deg, z = face forward).
         static readonly float[] HEADHIDE211_EDGE = {
             -0.0209f, -0.0183f, -0.0157f, -0.0112f, -0.0073f, -0.0044f, -0.0014f, -0.0047f, -0.0079f, -0.0110f, -0.0127f, -0.0263f,
             -0.0495f, -0.0720f, -0.0791f, -0.0857f, -0.0879f, -0.0901f, -0.0908f, -0.0901f, -0.0879f, -0.0857f, -0.0791f, -0.0720f,
@@ -64,9 +64,9 @@ namespace SkiView
                 if (!headHideCut211.TryGetValue(orig, out var cut)) { cut = BuildHeadCut211(smr, orig); headHideCut211[orig] = cut; if (cut != null) headHideMade211.Add(cut); }
                 if (cut != null) { if (cur != cut) smr.sharedMesh = cut; nCut++; } else nOrig++;
             }
-            // active Face125 heads (diagnostic: exactly one should be active for the current athlete)
+            // active SV_Head heads (diagnostic: exactly one should be active for the current athlete)
             int nFaces = (faceMale125 != null && faceMale125.activeInHierarchy ? 1 : 0) + (faceFemale125 != null && faceFemale125.activeInHierarchy ? 1 : 0);
-            string st = $"{(HeadHide211On ? "ON" : "OFF (SKIVIEW_HEADHIDE211=0)")}, face {(face != null ? face.name : "none")}{(want ? "" : " (not shown)")}, active Face125 heads {nFaces}, body renderers cut {nCut} / original {nOrig}";
+            string st = $"{(HeadHide211On ? "ON" : "OFF (SKIVIEW_HEADHIDE211=0)")}, face {(face != null ? face.name : "none")}{(want ? "" : " (not shown)")}, active SV_Head heads {nFaces}, body renderers cut {nCut} / original {nOrig}";
             if (st != headHideLast211) { headHideLast211 = st; Debug.Log("[SkiView] headhide211: " + st + ", 210m6c"); }
         }
 
@@ -121,7 +121,7 @@ namespace SkiView
                 }
                 kept += keep.Count / 3; m.SetTriangles(keep, k, false);
             }
-            Debug.Log($"[SkiView] headhide211 {tag}: head submesh {headSub} removed ({rmHead} tris, mean height {bestY:0.000} m), neck tris removed {rmNeck} (verts in Face125 tube {nCov}), kept {kept}; scale {s:0.000}, front z {(zs > 0 ? "+" : "-")}");
+            Debug.Log($"[SkiView] headhide211 {tag}: head submesh {headSub} removed ({rmHead} tris, mean height {bestY:0.000} m), neck tris removed {rmNeck} (verts in SV_Head tube {nCov}), kept {kept}; scale {s:0.000}, front z {(zs > 0 ? "+" : "-")}");
             return m;
         }
     }

@@ -9,10 +9,10 @@ namespace SkiView
 
         bool colinGearDone;
 
-        // redesign-20261113 (Colin, D1/D4/D5/WET-01): one setup for every SkiView/HumanSkin material (body _sss clones, Face125, Body_LOD resync).
+        // redesign-20261113 (Colin, D1/D4/D5/WET-01): one setup for every SkiView/HumanSkin material (body _sss clones, SV_Head, Body_LOD resync).
         // MaskMS (D4): R metallic 0, G detail/pore weight, B thickness/transmission, A smoothness. _Smoothness 1.0 so MaskMS.A is the authored value.
         public const float SKIN125_WET_REST = 0.80f;   // lookfix6 Holly v2: 0.80 with wet-env shader patch (was 0.65). WET-01 rest wetSpec (fall 1.0, decay 0.08/s: driver not in this patch). lookfix6 Holly Skin III-IV: 0.65 (was 0.45)
-        public const float SKIN125_SSS = 0.60f, SKIN125_BODY_SMOOTH = 0.95f;   // lookfix6 Holly: SSS 0.60 (was 0.90); v5 body _Smoothness 0.95 (Face125 stays 1.0)
+        public const float SKIN125_SSS = 0.60f, SKIN125_BODY_SMOOTH = 0.95f;   // lookfix6 Holly: SSS 0.60 (was 0.90); v5 body _Smoothness 0.95 (SV_Head stays 1.0)
         public static bool Skin125NoHeadClip = false;  // redesign 7: true only on the redesigned rigs (Justin S-3); 208 rig keeps its cranium clip
         // Tier gate for the one extra sample (WET-01 sheet). PROPOSED for Mateo: on for PC and high phones, off on WebGL and mid/low phones (<6 GB RAM proxy).
         static int skin125DetailState = -1;   // lazy: no Unity API calls in static initializers
@@ -40,7 +40,7 @@ namespace SkiView
             if (sm == null) return;
             if (Skin125PcTier) Shader.EnableKeyword("SV_SKIN_PC"); else Shader.DisableKeyword("SV_SKIN_PC");
             if (maskMS != null && sm.HasProperty("_MetallicGlossMap")) sm.SetTexture("_MetallicGlossMap", maskMS);
-            // rev2: MaskMS.R = cavity x AO on Holly's V3 pack (phoneAO / cavAO maps); legacy SetA/Face125 maps keep R unused (occlusion 1)
+            // rev2: MaskMS.R = cavity x AO on Holly's V3 pack (phoneAO / cavAO maps); legacy SetA/SV_Head maps keep R unused (occlusion 1)
             var boundMask = sm.HasProperty("_MetallicGlossMap") ? sm.GetTexture("_MetallicGlossMap") : null;
             bool cavPack = boundMask != null && (boundMask.name.Contains("phoneAO") || boundMask.name.Contains("cavAO"));
             if (sm.HasProperty("_CavityFromR")) sm.SetFloat("_CavityFromR", cavPack ? 1f : 0f);
@@ -160,7 +160,7 @@ namespace SkiView
                     {
                         string n = r.name.ToLowerInvariant();
                         if (!(n.Contains("skin") || n.Contains("body") || n.Contains("arm") || n.Contains("leg") || n.Contains("calf") || n.Contains("neck"))) continue;
-                        if (n.Contains("rash") || n.Contains("vest") || n.Contains("short") || n.Contains("glove") || n.Contains("boot") || n.Contains("hair") || n.Contains("helmet") || n.Contains("face125")) continue;
+                        if (n.Contains("rash") || n.Contains("vest") || n.Contains("short") || n.Contains("glove") || n.Contains("boot") || n.Contains("hair") || n.Contains("helmet") || n.Contains("SV_Head")) continue;
                         var mats = r.materials;
                         for (int i = 0; i < mats.Length; i++)
                         {
@@ -172,7 +172,7 @@ namespace SkiView
                             CopyWetSkinMaps(src, sm);   // 210: also copy MaskMS / _MetallicGlossMap (wet-skin smoothness)
                             // redesign D1 (rev2-on210): MaskMS is already bound by CopyWetSkinMaps (210); _Smoothness 1.0 (was 0.25, effective 0.36 = near-matte), wet rest 0.45 (was 0.25), _PoreStrength 0 (210)
                             ApplySkinRedesign125(sm, null);
-                            // 210: when Nora's roster body (built-in head) is bound, do not clip the cranium. Legacy 125 + Face125 still clips.
+                            // 210: when Nora's roster body (built-in head) is bound, do not clip the cranium. Legacy 125 + SV_Head still clips.
                             // rev2: redesigned rigs (Skin125NoHeadClip) do not clip either.
                             if (r.name.Contains("Body_LOD") && sm.HasProperty("_ClipHeadUV"))
                             {

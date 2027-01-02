@@ -105,8 +105,8 @@ namespace SkiView
                 {
                     var m = ms[i]; if (m == null || m.shader == null) continue;
                     if (m.shader.name != "SkiView/HumanSkin") continue;
-                    // 6d2n Diego reconcile: Face125 is NOT the OSPREY head. Matching it here wrote _TransMaskG 1 + head params onto Face125 (shared
-                    //   by the roster), against "Face125 unchanged". It now takes the wet-A/B-only branch below.
+                    // 6d2n Diego reconcile: SV_Head is NOT the OSPREY head. Matching it here wrote _TransMaskG 1 + head params onto SV_Head (shared
+                    //   by the roster), against "SV_Head unchanged". It now takes the wet-A/B-only branch below.
                     bool head = m.name.IndexOf("OSPREY_Skin", System.StringComparison.OrdinalIgnoreCase) >= 0;
                     bool body = m.name.StartsWith("INTERNAL_ONLY_mat_skierBase_Skin_v5")
                              || m.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0
@@ -156,7 +156,7 @@ namespace SkiView
             }
             else
             {
-                // Face125 / other athletes: only the wet A/B, leave authored maps and tints alone.
+                // SV_Head / other athletes: only the wet A/B, leave authored maps and tints alone.
                 if (m.HasProperty("_Wetness"))
                 {
                     float rest;
@@ -168,7 +168,7 @@ namespace SkiView
             if (m.HasProperty("_WetAge")) m.SetFloat("_WetAge", N6WetAge());
         }
 
-        // Legacy (non-_N6) materials, i.e. Face125 / roster / SKIN6N=0: relative A/B on the authored rest value, unchanged from 6d2n
+        // Legacy (non-_N6) materials, i.e. SV_Head / roster / SKIN6N=0: relative A/B on the authored rest value, unchanged from 6d2n
         //   (dry 0, t0 / no key = rest, t6 = rest x 0.30). Only OSPREY _N6 materials take Justin's absolute values.
         static string WetKeyScaleTxt() => Wet == "dry" ? "x0" : Wet == "t6" ? "x0.30" : "x1";
         static float WetValue(float t0)

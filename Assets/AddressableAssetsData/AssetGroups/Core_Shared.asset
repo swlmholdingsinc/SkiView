@@ -196,7 +196,7 @@ MonoBehaviour:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0969b5ad7d30571ae858c58cc9fe2f42
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_Felderpuss_V3_WadeCox_Normal_4k.png
+    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_Normal_4k.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -340,7 +340,7 @@ MonoBehaviour:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 1361de2efd2ec387ab1579c77e088253
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_Felderpuss_V3_WadeCox_AO_4k.png
+    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_AO_4k.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -880,7 +880,7 @@ MonoBehaviour:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 36817089ebb3dc3a19da9f536d6b1712
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_Felderpuss_V2_WadeCox_Eye.png
+    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_SV_Skier_V2_SV_Skier_Eye.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -1162,7 +1162,7 @@ MonoBehaviour:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 4bf3ff63708ec6f4f837863409cd788c
-    m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_Felderpuss_V3_WadeCox_atlas.mat
+    m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_SV_Skier_V3_SV_Skier_atlas.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -1564,7 +1564,7 @@ MonoBehaviour:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 68c9b100ee4d5bfa4bfb964ab1a85f61
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance.fbx
+    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance.fbx
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -2626,7 +2626,7 @@ MonoBehaviour:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ae8a6d4e30a545407a17831c3b6c6914
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance_LeanRight.fbx
+    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance_LeanRight.fbx
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -2818,7 +2818,7 @@ MonoBehaviour:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b9675118ccdbfcb418204a3b565dfcf1
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_Felderpuss_V2_WadeCox_Hair_Diffuse.png
+    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_SV_Skier_V2_SV_Skier_Hair_Diffuse.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -3238,7 +3238,7 @@ MonoBehaviour:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cf57800d89e0d9c3c99c8ce154620f5b
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_Felderpuss_V3_WadeCox.fbx
+    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_SV_Skier_V3_SV_Skier.fbx
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -3424,7 +3424,7 @@ MonoBehaviour:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: de44effb7d36b4025aaf196e8a17fc79
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_Felderpuss_V3_WadeCox_BaseColor_4k.png
+    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_BaseColor_4k.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -3826,7 +3826,7 @@ MonoBehaviour:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fb628d2ddea18599f99cbb6adaf5e15e
-    m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_Felderpuss_V3_WadeCox_atlas.001.mat
+    m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_SV_Skier_V3_SV_Skier_atlas.001.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -3874,7 +3874,7 @@ MonoBehaviour:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: febd6dacff475cbcca2ecb222b113a89
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_Felderpuss_V3_WadeCox@SlalomStance_LeanLeft.fbx
+    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance_LeanLeft.fbx
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0

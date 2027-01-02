@@ -1,7 +1,7 @@
 // OSPREY-MH-6d2i (Diego, Nov 20 2026; Karthik approved 18:56 CT). Holly's MetaHuman OSPREY head (holly/211-metahuman-hero v3, LOD0/1/2 in one FBX)
-// + the OSPREYcrop hair (Cap LOD0/1/2, Cards LOD0/1) replace Face125 + Hair125 for the OSPREY hero only (athlete index 2, letter C). Every other
-// athlete keeps Face125/Hair125 untouched. No SkierRig/SkierSim change, Blink stays OFF (no blendshapes on the MH head).
-//  - Face125/Hair125 GameObjects stay ACTIVE (HeadHide211, V5-eye hiding and Gaze211 keep their inputs); only their renderers are switched off while MH shows.
+// + the OSPREYcrop hair (Cap LOD0/1/2, Cards LOD0/1) replace SV_Head + Hair125 for the OSPREY hero only (athlete index 2, letter C). Every other
+// athlete keeps SV_Head/Hair125 untouched. No SkierRig/SkierSim change, Blink stays OFF (no blendshapes on the MH head).
+//  - SV_Head/Hair125 GameObjects stay ACTIVE (HeadHide211, V5-eye hiding and Gaze211 keep their inputs); only their renderers are switched off while MH shows.
 //  - ONE LODGroup = the skier root group (parent steering 19:15): body + gear + MH head + crop hair at every level, head and hair always at the same LOD
 //    (LOD0 = head LOD0 + Cap/Cards LOD0, LOD1 = head LOD1 + Cap/Cards LOD1, LOD2 = head LOD2 + Cap LOD2). While OSPREY MH shows, the root thresholds are
 //    0.99 / 0.30 / 0.01 (LOD0 reachable only by ForceLOD(0) at FaceCloseUp / CloseChase; other cameras LOD1 >= 0.30, LOD2 0.30-0.01, cull < 0.01; untested
@@ -9,7 +9,7 @@
 //  - Diag only: SKIVIEW_FORCELOD211=<0|1|2> pins the root group at that LOD on every camera (collar-gap LOD1 plate).
 //  - Materials: skin = SkiView HumanSkin (HumanSkin125 proto) with T_OSPREY_Skin_BaseColor_2k (v2d body) / Normal 1.0 / MaskMS, _PoreStrength 0, _ClipHeadUV 0,
 //    _Smoothness = body (SKIN125_BODY_SMOOTH); eyes URP Lit smoothness 0.97; lashes/brows URP Lit alpha clip 0.30 (6d2n7 v4h; was 0.35), both faces, ShadowCaster pass off; hair = Hair125 mats.
-//  - Off switch: SKIVIEW_OSPREYMH=0 (= 6d2h Face125/Hair125 for OSPREY).
+//  - Off switch: SKIVIEW_OSPREYMH=0 (= 6d2h SV_Head/Hair125 for OSPREY).
 //  - Budget log (diag): "[SkiView] 6d2i budget cam=..." per camera: skier tris / draws as rendered (LOD chosen per group), plus the MH head share.
 using System.Collections.Generic;
 using UnityEngine;
@@ -71,9 +71,9 @@ namespace SkiView
             if (mSkin.HasProperty("_PoreStrength")) mSkin.SetFloat("_PoreStrength", 0f);
             if (mSkin.HasProperty("_Wetness")) mSkin.SetFloat("_Wetness", OSPREY_WET_6K);   // 6d2k Holly v3b: OSPREY-only wet sun lobe 0.80 -> 0.40 (forehead/lip gloss); shared SKIN125 consts untouched
             if (mSkin.HasProperty("_ClipHeadUV")) mSkin.SetFloat("_ClipHeadUV", 0f);
-            if (mSkin.HasProperty("_TransMaskG")) mSkin.SetFloat("_TransMaskG", 1f);   // 6d2m Holly v3e scalptint: OSPREY-only, transmittance x MaskMS.G (G=0 under the hairline); shader default 0 leaves Face125/other athletes unchanged
+            if (mSkin.HasProperty("_TransMaskG")) mSkin.SetFloat("_TransMaskG", 1f);   // 6d2m Holly v3e scalptint: OSPREY-only, transmittance x MaskMS.G (G=0 under the hairline); shader default 0 leaves SV_Head/other athletes unchanged
             Debug.Log("[SkiView] 6d2m osprey skin _TransMaskG " + (mSkin.HasProperty("_TransMaskG") ? mSkin.GetFloat("_TransMaskG").ToString("0") : "absent"));
-            Skin6nOptIn(mSkin, true);   // 6d2n: OSPREY head opt-in (default ON; SKIVIEW_SKIN6N=0 off), unified wetness; Face125/roster untouched
+            Skin6nOptIn(mSkin, true);   // 6d2n: OSPREY head opt-in (default ON; SKIVIEW_SKIN6N=0 off), unified wetness; SV_Head/roster untouched
             var mEyes = new Material(lit) { name = "M_OSPREY_Eyes" };
             var et = Resources.Load<Texture2D>("OSPREY211/T_OSPREY_Eyes_BaseColor_1k"); if (et != null) mEyes.SetTexture("_BaseMap", et);
             mEyes.SetColor("_BaseColor", Color.white); mEyes.SetFloat("_Metallic", 0f); mEyes.SetFloat("_Smoothness", 0.97f);
@@ -135,7 +135,7 @@ namespace SkiView
             mhHair211 = Spawn("OSPREY211/SkiView_HeadHair_OSPREYcrop_InGameOnly", root, bones, r => r.name.Contains("Cards") ? mCardsH : mCapO);
             if (mhHead211 == null || mhHair211 == null)
             {
-                Debug.LogWarning($"[SkiView] 6d2i ospreymh: missing asset head={(mhHead211 != null)} hair={(mhHair211 != null)} -> OSPREY keeps Face125/Hair125");
+                Debug.LogWarning($"[SkiView] 6d2i ospreymh: missing asset head={(mhHead211 != null)} hair={(mhHair211 != null)} -> OSPREY keeps SV_Head/Hair125");
                 if (mhHead211 != null) Destroy(mhHead211); if (mhHair211 != null) Destroy(mhHair211); mhHead211 = mhHair211 = null; return;
             }
             foreach (var go in new[] { mhHead211, mhHair211 })
@@ -215,7 +215,7 @@ namespace SkiView
         /// <summary>Per frame (next to UpdateGaze211): route OSPREY to MH, force LOD0 only at face-cam / close chase, budget log per camera.</summary>
         void UpdateOspreyMH211()
         {
-            if (OspreyMhOn && !mhTried211 && rig != null && face125Tried) EnsureOspreyMH211();
+            if (OspreyMhOn && !mhTried211 && rig != null && SV_HeadTried) EnsureOspreyMH211();
             bool want = OspreyMhActive211;
             var rlg = rig != null && rig.animator != null ? rig.animator.GetComponent<LODGroup>() : null;
             if (want != mhShown211)
@@ -226,7 +226,7 @@ namespace SkiView
                 Body6n(want);   // 6d2n OSPREYBODY6N
                 SkiView.SkiTierLookApplier.OnSkierRebuilt(skier);   // r12 tier applier: re-run after the OSPREY body swap (Karthik 10:41 PM hook ruling)
                 if (!want) { foreach (var r in mhOffR211) if (r != null) r.enabled = true; mhOffR211.Clear(); SetHair125(jumpMode); }
-                Debug.Log($"[SkiView] 6d2i ospreymh {(want ? "SHOW (Face125 + Hair125 renderers off incl. Face125 eyes/lids; MH in the root LODGroup at 0.99/0.30/0.01)" : "HIDE (Face125 + Hair125 restored, root LODGroup restored)")} athlete={AthleteIdx}");
+                Debug.Log($"[SkiView] 6d2i ospreymh {(want ? "SHOW (SV_Head + Hair125 renderers off incl. SV_Head eyes/lids; MH in the root LODGroup at 0.99/0.30/0.01)" : "HIDE (SV_Head + Hair125 restored, root LODGroup restored)")} athlete={AthleteIdx}");
             }
             if (want)
             {
@@ -852,7 +852,7 @@ namespace SkiView
                 int cur = CurLod211(lg, c, lods);
                 if (lg.transform == root) { if (mhForced211 >= 0) cur = mhForced211; else if (camMode == CamMode.FaceCloseUp) cur = 0; }   // ForceLOD is not readable back; mirror what we/the face cam forced
                 lodInfo += $" {lg.name}=L{cur}";
-                for (int i = 0; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (r != null) inLg[r] = (inLg.TryGetValue(r, out var was6e) && was6e) || i == cur;   // 6e LODBUDGET6E: a renderer shared by several LOD levels (Face125 head/lids/eyes, ponytail, gear) counts if it is in the CURRENT level (was: last level wins -> LOD1 under-counted, LOD2 > LOD1)
+                for (int i = 0; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (r != null) inLg[r] = (inLg.TryGetValue(r, out var was6e) && was6e) || i == cur;   // 6e LODBUDGET6E: a renderer shared by several LOD levels (SV_Head head/lids/eyes, ponytail, gear) counts if it is in the CURRENT level (was: last level wins -> LOD1 under-counted, LOD2 > LOD1)
             }
             foreach (var r in root.GetComponentsInChildren<Renderer>(false))
             {

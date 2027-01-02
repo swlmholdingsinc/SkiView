@@ -1,9 +1,9 @@
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>r6 Face125: male/female sculpted heads + 2k PBR. NormalMap linear, MaskMS linear.
+/// <summary>r6 SV_Head: male/female sculpted heads + 2k PBR. NormalMap linear, MaskMS linear.
 /// WebGL and Standalone use DXT5 (S3TC). Android and iPhone stay ASTC_6x6. Max 2048.</summary>
-public class Face125Import : AssetPostprocessor
+public class SV_HeadImport : AssetPostprocessor
 {
     public const uint PolicyVersion = 2;
     /// <summary>v2: WebGL is DXT5, not ASTC. Bump only when the platform policy changes.</summary>
@@ -19,7 +19,7 @@ public class Face125Import : AssetPostprocessor
 
     void OnPreprocessModel()
     {
-        if (!assetPath.Contains("/Resources/Face125/")) return;
+        if (!assetPath.Contains("/Resources/SV_Head/")) return;
         var mi = (ModelImporter)assetImporter;
         mi.globalScale = 1f;
         mi.useFileScale = true;
@@ -34,7 +34,7 @@ public class Face125Import : AssetPostprocessor
 
     void OnPreprocessTexture()
     {
-        if (!assetPath.Contains("/Resources/Face125/")) return;
+        if (!assetPath.Contains("/Resources/SV_Head/")) return;
         ApplyTexture((TextureImporter)assetImporter, assetPath);
     }
 
