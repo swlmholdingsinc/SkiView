@@ -143,7 +143,7 @@ namespace SkiView
         static Slot ClassifyMat(Material m, string rendererName)
         {
             string n = ((m != null ? m.name : "") + " " + rendererName).ToLowerInvariant();
-            if (n.Contains("interior") || n.Contains("seat") || n.Contains("carpet") || n.Contains("upholster")
+            if (n.Contains("cockpithw") || n.Contains("atlas") || n.Contains("shared") || n.Contains("interior") || n.Contains("seat") || n.Contains("carpet") || n.Contains("upholster")
                 || n.Contains("vinyl") || n.Contains("teak") || n.Contains("seadek") || n.Contains("dash") || n.Contains("liner"))   // skis-r1 BOATLOOK (Nora W2, liner confirmed 8:46 PM): M_Vinyl A0.32 / M_Teak+SeaDek A0.18 / M_Dash / M_Liner keep their own finish
                 return Slot.Interior;
             if (n.Contains("windshield") || n.Contains("windscreen") || n.Contains("glass") || n.Contains("canopy"))

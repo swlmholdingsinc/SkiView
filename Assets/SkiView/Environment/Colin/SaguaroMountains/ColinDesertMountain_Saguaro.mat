@@ -29,9 +29,9 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _RockDetail: 0.55
-    - _StrataContrast: 0.5
-    - _StrataScale: 0.065
+    - _RockDetail: 1
+    - _StrataContrast: 0.6
+    - _StrataScale: 0.13
     m_Colors:
     - _CliffColor: {r: 0.64, g: 0.34, b: 0.2, a: 1}
     - _FarHazeColor: {r: 0.62, g: 0.72, b: 0.86, a: 1}

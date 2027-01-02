@@ -275,6 +275,21 @@ namespace SkiView
             if (wasOn210b && !on) ResetJumpTrickState210b();   // jumptrick-210b (a): leaving trick mode
         }
 
+        int trickSkiStyledK = -1;
+        bool prewarmedGear;
+
+        void PrewarmTrickAndJumpGear()
+        {
+            if (prewarmedGear || ski == null) return;
+            prewarmedGear = true;
+            ApplyTrickSki(true);
+            ApplyTrickSki(false);
+            EnsureTrickBuoys();
+            HideTrickBuoys();
+            BuildJumpBuoys();
+            if (jbRoot != null) jbRoot.SetActive(false);
+        }
+
         void ApplyTrickSki(bool on)
         {
             if (ski == null) return;
@@ -313,35 +328,43 @@ namespace SkiView
                         else if (r.name.StartsWith("TrickRearBoot")) r.enabled = SetupTrickBind == 1 && ski.Find("RearBoot") == null; // rig rear boot wins if present
                     }
                     int k = SetupTrickSki;
-                    var alb = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_albedo");
-                    var nrm = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_normal");
-                    var ms = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_ms");
-                    foreach (var r in ts.GetComponentsInChildren<Renderer>(true))
+                    if (trickSkiStyledK != k)
                     {
-                        if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
-                        if (SprayPart211(r)) continue;   // 210: SkiSpray sits on the ski root (same ski-colour skip as slalom)
-                        string rn = r.name.ToLowerInvariant();
-                        if (rn.Contains("boot") || rn.Contains("bind") || rn.Contains("strap")) continue;
-                        var mats = r.materials;
+                        trickSkiStyledK = k;
+                        var alb = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_albedo");
+                        var nrm = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_normal");
+                        var ms = Resources.Load<Texture2D>("Skis/TrickV2/trick_" + k + "_ms");
                         var coat = Resources.Load<Material>("Materials125/ClearCoatSki125");
-                        for (int i = 0; i < mats.Length; i++)
+                        string vkey = "trick_ski_" + k;
+                        foreach (var r in ts.GetComponentsInChildren<Renderer>(true))
                         {
-                            var m = mats[i]; if (m == null) continue;
-                            if (coat != null && (m.shader == null || m.shader.name != "SkiView/ClearCoatSki"))
-                                m = new Material(coat) { name = m.name + "_coat" };
-                            if (alb != null) m.SetTexture("_BaseMap", alb);
-                            m.SetColor("_BaseColor", Color.white);
-                            if (nrm != null) { m.SetTexture("_BumpMap", nrm); if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1f); else m.EnableKeyword("_NORMALMAP"); }
-                            if (ms != null) {
-                                m.SetTexture("_MetallicGlossMap", ms);
-                                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.88f);
-                                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.65f);
-                                if (m.HasProperty("_ClearCoat")) m.SetFloat("_ClearCoat", 1f);
-                                m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                            if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                            if (SprayPart211(r)) continue;
+                            string rn = r.name.ToLowerInvariant();
+                            if (rn.Contains("boot") || rn.Contains("bind") || rn.Contains("strap")) continue;
+                            var mats = r.sharedMaterials;
+                            bool chg = false;
+                            for (int i = 0; i < mats.Length; i++)
+                            {
+                                var srcMat = mats[i]; if (srcMat == null) continue;
+                                var proto = (coat != null && (srcMat.shader == null || srcMat.shader.name != "SkiView/ClearCoatSki")) ? coat : SrpVariantMaterialCache.ResolveBase(srcMat);
+                                var vm = SrpVariantMaterialCache.GetOrCreate(proto, vkey, m =>
+                                {
+                                    if (alb != null) m.SetTexture("_BaseMap", alb);
+                                    m.SetColor("_BaseColor", Color.white);
+                                    if (nrm != null) { m.SetTexture("_BumpMap", nrm); if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1f); else m.EnableKeyword("_NORMALMAP"); }
+                                    if (ms != null) {
+                                        m.SetTexture("_MetallicGlossMap", ms);
+                                        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.88f);
+                                        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.65f);
+                                        if (m.HasProperty("_ClearCoat")) m.SetFloat("_ClearCoat", 1f);
+                                        m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                                    }
+                                });
+                                if (!ReferenceEquals(mats[i], vm)) { mats[i] = vm; chg = true; }
                             }
-                            mats[i] = m;
+                            if (chg) r.sharedMaterials = mats;
                         }
-                        r.materials = mats;
                     }
                 }
             }

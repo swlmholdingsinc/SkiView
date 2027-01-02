@@ -45,7 +45,7 @@ Material:
     - _NormalScaleB: 0.217
     - _NormalStrength: 0.78
     - _ReflBlur: 0.05
-    - _ReflDistort: 0.22
+    - _ReflDistort: 0.15
     - _ReflMax: 0.46
     - _RippleStrength: 0.08
     - _ShoreFade: 0.5

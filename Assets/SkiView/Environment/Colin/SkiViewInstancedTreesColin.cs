@@ -341,7 +341,7 @@ public class SkiViewInstancedTreesColin : MonoBehaviour
             {
                 var mat = mats[s];
                 if (mat == null) continue;
-                if (!mat.enableInstancing) mat.enableInstancing = true;
+                if (!mat.enableInstancing) mat = SkiView.SrpVariantMaterialCache.GetOrCreate(mat, "colin_inst_tree", m => m.enableInstancing = true);
                 dst.Add(new SubMeshDraw { mesh = mesh, subMeshIndex = s, material = mat, matId = mat.GetInstanceID(), castsShadows = castSh });
             }
         }

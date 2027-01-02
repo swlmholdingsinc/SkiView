@@ -111,7 +111,7 @@ Shader "SkiView/ColinDesertMountain"
 
                 // Natural sedimentary geology: gentle regional dip + irregular thick/thin sandstone beds (no uniform siding)
                 float dip = i.positionWS.x * 0.012 - i.positionWS.z * 0.008;
-                float warp = (fbm(i.positionWS.xz * 0.0045) - 0.5) * 18.0;
+                float warp = (fbm(i.positionWS.xz * 0.0045) - 0.5) * 7.0;
                 float yStrat = (i.positionWS.y + dip + warp) * _StrataScale;
                 float bedBroad = vnoise(float2(yStrat * 0.55, 3.1));
                 float bedFine = vnoise(float2(yStrat * 2.1, i.positionWS.x * 0.006));
@@ -149,6 +149,18 @@ Shader "SkiView/ColinDesertMountain"
                 float crack = smoothstep(0.22, 0.10, rockLum);
                 rockCol *= lerp(1.0, rockMod, _RockDetail * (0.55 + 0.45 * cliffMask));
                 rockCol *= 1.0 - crack * 0.35 * _RockDetail * cliffMask;
+                // Run 14: sharper horizontal beds and vertical fracture seams from the same in-repo shore_strip_rock sample
+                float bedEdge = abs(frac(yStrat * 2.6) - 0.5);
+                float bedLine = smoothstep(0.38, 0.50, bedEdge);
+                rockCol *= 1.0 - bedLine * 0.78 * cliffMask;
+                float seam = vnoise(float2(horiz * 0.11, i.positionWS.y * 0.028 + rockVar * 3.0));
+                float fracture = smoothstep(0.58, 0.74, seam) * cliffMask;
+                rockCol *= 1.0 - fracture * 0.85 * _RockDetail;
+                float3 rC = SAMPLE_TEXTURE2D(_RockTex, sampler_RockTex, float2(horiz * 1.7 + 0.31, 0.47 + frac(i.positionWS.y * 0.055) * 0.10)).rgb;
+                float rCLum = dot(rC, float3(0.30, 0.59, 0.11));
+                rockCol *= lerp(1.0, clamp(rCLum / 0.30, 0.55, 1.45), 0.45 * _RockDetail * cliffMask);
+                float ledge = smoothstep(0.18, 0.02, abs(frac(yStrat * 1.3) - 0.22));
+                rockCol *= 1.0 + ledge * 0.36 * cliffMask;
                 float thinBed = smoothstep(0.62, 0.80, vnoise(float2(yStrat * 4.3, 7.7)));
                 rockCol *= 1.0 - thinBed * 0.16 * cliffMask;
 

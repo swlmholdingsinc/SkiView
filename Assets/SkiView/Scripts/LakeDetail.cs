@@ -161,7 +161,7 @@ namespace SkiView
             terrain.terrainData = td;
             var col = terrain.GetComponent<TerrainCollider>(); if (col != null) col.terrainData = td;
             if (tier <= 0) { LastKept = keep.Count; LastTotal = all.Length; if (perfTreeKeep >= 0f || densT6 < 0.999f) Debug.Log($"[perf] {name}: tier 0 trees kept {keep.Count}/{all.Length} (far keep {farKeep:0.00})"); return; }   // T6: desktop Low/Med only thin; draw distance and LOD stay
-            terrain.treeDistance = tier == 1 ? webTreeDistance : mobileTreeDistance;
+            var instTreesLd = terrain.GetComponent<SkiViewInstancedTreesColin>(); if (instTreesLd == null || !instTreesLd.enabled) terrain.treeDistance = tier == 1 ? webTreeDistance : mobileTreeDistance;
             terrain.treeLODBiasMultiplier = tier == 1 ? webLodBias : mobileLodBias;
             if (tier == 2) Shader.EnableKeyword("SV_WIND_OFF");
             if (tier == 2)
