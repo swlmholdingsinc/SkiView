@@ -80,7 +80,19 @@ namespace SkiView
         public float WaterClearance { get; private set; } = 1f;
         public float HeadY => head ? head.position.y : 9f;   // world head height, used to keep a chest-deep sit from putting the face under
         public float KneeDeg { get; private set; } = 180f;
-        public string LowestBone { get; private set; } = ""; public string Debug_ { get; private set; } = ""; public float RootY { get; private set; }   // lowest body point above the water (m), read by SkiViewGame   // pass 3: ski buried tail-down, extra edge in carves
+        public string LowestBone { get; private set; } = ""; public float RootY { get; private set; }   // lowest body point above the water (m), read by SkiViewGame   // pass 3: ski buried tail-down, extra edge in carves
+        public string Debug_
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (hips == null || lLL == null || rLL == null || lF == null || rF == null || lH == null || rH == null || lUL == null) return "";
+                return $"hipsY={hips.position.y:F2} kneeL={lLL.position.y:F2} kneeR={rLL.position.y:F2} footL={lF.position.y:F2} footR={rF.position.y:F2} handL={lH.position.y:F2} handR={rH.position.y:F2} headY={(head ? head.position.y : 0):F2} legLen={(Vector3.Distance(lUL.position, lLL.position) + Vector3.Distance(lLL.position, lF.position)):F2}";
+#else
+                return "";
+#endif
+            }
+        }
         public float headPitchDownDeg = 6f, gazeToBoat = 0.2f;
         Transform ski; Vector3 skiBasePos; bool skiBaseSet; Transform neck, head, spine2;
         float skiPitchApplied; [System.NonSerialized] public float SkiEdgeRollDeg;
@@ -981,9 +993,10 @@ namespace SkiView
             RiderAction action = RiderAction.None, float actionT = 0f, float depth = 0f,
             int buoy = 0, int reachToward = 0, float lateral01 = 0f, float inbound = 0f)
         {
+            SkiViewGcTrace.Begin("SkiView.Rig.Setup");
             Build(); p4n7AdvDone = false; P4N8Restore125();
             if (!reachEnvInit125) { reachEnvInit125 = true; passId125 = ++passCtr125; string ev = System.Environment.GetEnvironmentVariable("SKIVIEW_REACHARM125"); if (ev == "0") reachHandleOn = false; else if (ev == "1") reachHandleOn = true; string ec = System.Environment.GetEnvironmentVariable("SKIVIEW_CLEARBODY125"); if (ec == "0") clearBodyOnly125 = false; else if (ec == "1") clearBodyOnly125 = true; Debug.Log("[REACH125] reachHandleOn=" + reachHandleOn + " clearBodyOnly125=" + clearBodyOnly125); }   /* v2-r3b: run-time switches by env (no code edit between new base and Run 3) */
-            if (!built) return;
+            if (!built) { SkiViewGcTrace.End("SkiView.Rig.Setup"); return; }
             if (poses == null) poses = new SkierPoses();
             if (!ref211PullApplied) { poses.ApplyRef211Pull(); poses.wakeLean = Mathf.Max(poses.wakeLean, 34f); ref211PullApplied = true; }   // REF211 pull, and wake lean held at the top of the 30-35 deg footage band (scenes serialize 32)
             { float fs125 = Mathf.Clamp(dt * 60f, 0.25f, 4f); elbowLimDt125 = elbowMaxDegPerFrame125 * fs125; wristLimDt125 = wristMaxPerFrame125 * fs125; kneeShiftDt125 = kneeRateMaxShift * fs125; }   // P1a: per-frame limits authored at 60 fps -> per second (x dt*60)
@@ -1078,8 +1091,10 @@ namespace SkiView
             }
             graph.Evaluate(Mathf.Max(0f, dt));
             if (lUA) clipLUA = lUA.localRotation; if (rUA) clipRUA = rUA.localRotation; if (lLA) clipLLA = lLA.localRotation; if (rLA) clipRLA = rLA.localRotation;
+            SkiViewGcTrace.End("SkiView.Rig.Setup");
+            SkiViewGcTrace.Begin("SkiView.Rig.Pose");
             var root = transform.parent != null ? transform.parent : transform;   // skier root (on the water, +Z = ski direction)
-            if (action == RiderAction.Fall || frontBoot == null || rearBoot == null) { if (clavicle) clavicle.ApplyFollow(noArms ??= NoArms); if (correctives) correctives.Apply(); if (forearmTwist) forearmTwist.Apply(); HandsFromBones(); MeasureClearance(root); return; }
+            if (action == RiderAction.Fall || frontBoot == null || rearBoot == null) { if (clavicle) clavicle.ApplyFollow(noArms ??= NoArms); if (correctives) correctives.Apply(); if (forearmTwist) forearmTwist.Apply(); HandsFromBones(); MeasureClearance(root); SkiViewGcTrace.End("SkiView.Rig.Pose"); return; }
             dwsDepth = action == RiderAction.DeepStart ? Mathf.Clamp01(depth) : 0f;
 
             stanceW = Mathf.Lerp(stanceW, Mathf.Clamp01(load), k);
@@ -1463,7 +1478,7 @@ namespace SkiView
                     Vector3 oT = (sLp + sRp) * 0.5f, xT = sRp - sLp; xT = xT.sqrMagnitude > 1e-6f ? xT.normalized : chestRight4i(bar); Vector3 yT = Vector3.ProjectOnPlane(oT - hipC, xT); yT = yT.sqrMagnitude > 1e-6f ? yT.normalized : up; Vector3 zT = Vector3.Cross(xT, yT);   /* p4i A2: torso frame - origin = predicted shoulder midpoint, X = L->R shoulder, Y = hip-centre->shoulder-mid (orthogonalised), Z = X x Y */
                     wkOT = oT; wkXT = xT; wkYT = yT; wkZT = zT;
                     if (!off4gInit) { off4g = WakeTQ(lead125 + bo); off4gInit = true; } else if (dt > 0f && !holdAll) { Vector3 p0 = off4g, pb = p0; float pv = WakeSc4g(WakeTW(p0)); for (int ix = -4; ix <= 4; ix++) for (int iy = -4; iy <= 4; iy++) for (int iz = -4; iz <= 4; iz++) { Vector3 dd = new Vector3(ix, iy, iz) * 0.005f; if (dd.magnitude > 0.02f) continue; Vector3 o = p0 + dd; if ((WakeTW(o) - lead125).magnitude > rad4g) continue; float v = WakeSc4g(WakeTW(o)) + 20000f * dd.sqrMagnitude; if (v < pv) { pv = v; pb = o; } } off4g = pb; }   /* p4i A2: HARD 0.02 m/frame step measured in the torso frame */   /* p4h 1: HARD 0.02 m/frame step - search inside the reachable neighbourhood + continuity cost; seeded at the global optimum */
-                    
+
                     WakeSc4g(WakeTW(off4g));   /* p4k2 LOG: components of the chosen spot (ct4Ch/hd4Ch); pure */
                     best = WakeTW(off4g); bestL4f = best; n4g++; { Vector3 g4 = best - bar * handHalf; gL4h = g4 - handleGrip.SeatOffset(true, bar, sLp, g4); act4h = true; }   /* p4h 4: coupling target = the spot's seated L wrist */
                     { dgSp125 = best; dgOpt125 = lead125 + bo; dgSc125 = bs; dgScS125 = WakeSc4g(best); dgHip125 = (best - lead125).magnitude;   /* p4i: spot to lead L hip */ dgHipO125 = bo.magnitude; Vector3 gl = best - bar * handHalf, gr = best + bar * handHalf; gl -= handleGrip.SeatOffset(true, bar, sLp, gl); gr -= handleGrip.SeatOffset(false, bar, sRp, gr); dgPL125 = WakeFx(aL4, bL4, Vector3.Distance(sLp, gl)); dgPR125 = WakeFx(aR4, bR4, Vector3.Distance(sRp, gr)); dgGL125 = gl; dgGR125 = gr; dgOn125 = true; }   /* p4g-diag LOG ONLY (read-only SeatOffset) */ }
@@ -1664,7 +1679,10 @@ namespace SkiView
             DgStage125(8, d8TL, d8TR); DgLog125(buoy, J); act4h = false;
             W3Measure();   // Wave 3 probe values (read-only; fold-in: after the 6d2m/6d2n/6e late arm passes so the probe sees the final pose)
             PullCalmEnd();   /* PULLCALM-w2dev3: commit the final elbow bend */
+            SkiViewGcTrace.End("SkiView.Rig.Pose");
+            SkiViewGcTrace.Begin("SkiView.Rig.Clearance");
             MeasureClearance(root);
+            SkiViewGcTrace.End("SkiView.Rig.Clearance");
             ArmDbg125(armDbgLen125);
             PoseLog6c(buoy, ballTau, dt, J);
         }
@@ -2227,9 +2245,6 @@ namespace SkiView
             }
             WaterClearanceArms125 = mA;
             RootY = root.position.y;
-#if UNITY_EDITOR
-            Debug_ = $"hipsY={hips.position.y:F2} kneeL={lLL.position.y:F2} kneeR={rLL.position.y:F2} footL={lF.position.y:F2} footR={rF.position.y:F2} handL={lH.position.y:F2} handR={rH.position.y:F2} headY={(head ? head.position.y : 0):F2} legLen={(Vector3.Distance(lUL.position, lLL.position) + Vector3.Distance(lLL.position, lF.position)):F2}";
-#endif
             if (!holdAll) {   /* #125 DT0-HOLD-v1: holds never rewrite the measured pose state */
             KneeDeg = Vector3.Angle(lUL.position - lLL.position, lF.position - lLL.position);
             KneeRDeg = Vector3.Angle(rUL.position - rLL.position, rF.position - rLL.position); if (!holdAll) KneeLoopR = rollPreR >= 0f ? Mathf.Max(rollPreR, KneeRDeg) : KneeRDeg;

@@ -518,7 +518,7 @@ namespace SkiView
         //   (min(_Smoothness, smoothMax) = upper bound) and flags it against the 0.35-0.45 band. Wet: wetness = _Wetness x lerp(1, wetTail, saturate(age / fadeS)).
         //   Log-only (no material write). SKIVIEW_SKIN6N7_SKINSTATE=0 silences it.
         static readonly List<Material> body6n7Mats = new List<Material>();
-        [System.NonSerialized] string skinState6n7 = null;
+        [System.NonSerialized] int skinState6n7 = int.MinValue;
         void SkinState6n7Log()
         {
             if (body6n7Mats.Count == 0 || SkinStateEnvOff6n7) return;
@@ -528,8 +528,10 @@ namespace SkiView
             float a01 = m.GetFloat("_N6S6") > 0.5f ? Mathf.Clamp01(age / fadeS) : 0f, fac = Mathf.Lerp(1f, m.GetFloat("_N6S6WetTail"), a01), eff = wet * fac;
             string phase = wet <= 0.001f ? "dry" : a01 <= 0.001f ? "wet-fresh" : a01 < 0.999f ? "wet-fading" : "wet-tail";
             string band = dry < 0.35f ? "LOW" : dry > 0.45f ? "HIGH" : "OK";
-            string key = $"{phase}|{dry:0.00}|{wet:0.00}|{Mathf.Round(fac * 10f):0}|{m.GetFloat("_N6S6"):0}";
-            if (key == skinState6n7) return; bool first = skinState6n7 == null; skinState6n7 = key;
+            int key = (phase == "dry" ? 0 : phase == "wet-fresh" ? 1 : phase == "wet-fading" ? 2 : 3)
+                    ^ (Mathf.RoundToInt(dry * 100f) << 3) ^ (Mathf.RoundToInt(wet * 100f) << 12)
+                    ^ (Mathf.RoundToInt(fac * 10f) << 21) ^ (Mathf.RoundToInt(m.GetFloat("_N6S6")) << 26);
+            if (key == skinState6n7) return; bool first = skinState6n7 == int.MinValue; skinState6n7 = key;
             Debug.Log($"[SkiView] 6d2n7 skinstate {(first ? "startup" : "change")} mat={m.name} N6S6={m.GetFloat("_N6S6"):0} dryArmSmooth<=min(_Smoothness {sm:0.00}, smoothMax {cap:0.00})={dry:0.00} target 0.35-0.45 {band} | wet phase={phase} _Wetness={wet:0.00} wetKey={SkinUnify6d2n.WetKey} age={age:0.0}s fadeS={fadeS:0.0} fade={a01:0.00} factor={fac:0.00} effWet={eff:0.00} coat={Mathf.Lerp(m.GetFloat("_N6S6CoatT0"), m.GetFloat("_N6S6CoatSoft"), a01):0.00} (SKIVIEW_SKIN6N7_SKINSTATE=0 off)");
         }
 

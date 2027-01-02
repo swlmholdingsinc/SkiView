@@ -22,7 +22,7 @@ namespace SkiView
             new Color(0.95f, 0.40f, 0.62f),   // 41 off  pink  (IWWF 5.09e)
             new Color(0.08f, 0.08f, 0.08f),   // 43 off  black (IWWF 5.09e)
         };
-        Material ropeMatRt; int ropeColorIdx = -1;
+        Material ropeMatRt; int ropeColorIdx = -1; int ropeShaderId; bool ropeShaderBroken = true;
         static Shader ropeUnlit211; static bool ropeUnlitTried, ropeFixLogged;
 
         static Shader FindRopeUnlit211()
@@ -115,7 +115,12 @@ namespace SkiView
             // Still swap the error shader so jump is not magenta either.
             EnsureRopeUnlit211();
             if (jumpMode) return;
-            if (i == ropeColorIdx && ropeMatRt != null && !RopeShaderBroken211(ropeMatRt.shader)) return;
+            if (ropeMatRt != null)
+            {
+                var sh = ropeMatRt.shader; int sid = sh != null ? sh.GetInstanceID() : 0;
+                if (sid != ropeShaderId) { ropeShaderId = sid; ropeShaderBroken = RopeShaderBroken211(sh); }   // shader.name allocates; only re-read when the shader changes
+            }
+            if (i == ropeColorIdx && ropeMatRt != null && !ropeShaderBroken) return;
             Color c = RopeColorW1(i, RopeColors[i]);   // fold-in W1: IWWF colours (SKIVIEW_W1ROPECOLOR=0 = legacy)
             rope.startColor = rope.endColor = c;
             if (rope.colorGradient != null)

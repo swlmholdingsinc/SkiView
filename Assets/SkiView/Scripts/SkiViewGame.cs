@@ -358,6 +358,7 @@ namespace SkiView
         public void FeedSteer(float s) { steerInput = Mathf.Clamp(s, -1f, 1f); }
         void ReadInputAndStep(float dt)
         {
+            SkiViewGcTrace.Begin("SkiView.Input.Sample");
             SkiFeatureFlags.EnsureLoaded();   // Wave 2/3 switches: one bool check after the first frame
             float s = 0;
             if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A)) s += 1;
@@ -380,7 +381,9 @@ namespace SkiView
             if (activeTouchSteer > 0) s += SkiFeatureFlags.W2TouchBuffer ? carveInput.ResolveTouchSteer(touchSum, activeTouchSteer) : touchSum;   // switch off = pre-Wave-2 summing
             if (Input.GetMouseButtonDown(0)) mouseOnUi = Input.mousePosition.y > Screen.height * strip || SkiView.UI.SkiViewUI.Blocks(Input.mousePosition);
             if (!Input.GetMouseButton(0) && !Input.GetMouseButtonUp(0)) mouseOnUi = false;
-            bool mouseFree = !mouseOnUi && !SkiView.UI.SkiViewUI.Blocks(Input.mousePosition);
+            // panel.Pick allocates. Skip it on frames with no mouse button, where mouseFree cannot change steer or tap.
+            bool mouseBusy = Input.GetMouseButton(0) || Input.GetMouseButtonDown(0) || Input.GetMouseButtonUp(0);
+            bool mouseFree = !mouseBusy || (!mouseOnUi && !SkiView.UI.SkiViewUI.Blocks(Input.mousePosition));
             if (Input.touchCount == 0 && Input.GetMouseButton(0) && Input.mousePosition.y < Screen.height * strip && mouseFree)
                 s += Input.mousePosition.x < Screen.width * 0.5f ? 1 : -1;
             DropKeys();
@@ -404,7 +407,10 @@ namespace SkiView
             s = A11ySteer(s, activeTouchSteer > 0 ? (SkiFeatureFlags.W2TouchBuffer ? carveInput.ResolveTouchSteer(touchSum, activeTouchSteer) : touchSum) : 0f, dt);   // W3-09 pad / touch-sensitivity bridge
 #endif
             steerInput = Mathf.Clamp(s, -1, 1);
+            SkiViewGcTrace.End("SkiView.Input.Sample");
+            SkiViewGcTrace.Begin("SkiView.Input.Advance");
             Advance(dt);
+            SkiViewGcTrace.End("SkiView.Input.Advance");
         }
 
         /// <summary>Advance the simulation by dt seconds of real time (fixed 60 Hz substeps).</summary>
@@ -841,6 +847,7 @@ namespace SkiView
             SkiViewGcTrace.End("SkiView.BuoyVis");
             snapCamera |= snapCamNext; snapCamNext = false;
             if (path == null || boat == null) return;
+            SkiViewGcTrace.Begin("SkiView.Apply.Boat");
             // boat: slight bow-up trim, banked into turns
             float curv = Vector3.Cross(path.Tangent(boatS - 6f), path.Tangent(boatS + 6f)).y;
             float bob = Mathf.Sin(simTime * 2.1f) * 0.02f;
@@ -872,6 +879,8 @@ namespace SkiView
                 }
             }
 
+            SkiViewGcTrace.End("SkiView.Apply.Boat");
+            SkiViewGcTrace.Begin("SkiView.Apply.Skier");
             Vector3 pyl = boatTow != null ? boatTow.position : Pylon() + Vector3.up * SkierSim.PYLON_Y;   // rope on the TowPoint empty
             Vector3 vel = skierVel; vel.y = 0;
             Vector3 face = vel.sqrMagnitude > 1f ? vel.normalized : boatFwd;
@@ -1223,6 +1232,7 @@ namespace SkiView
                 ApplyToeRope125(pyl);
             }
 
+            SkiViewGcTrace.End("SkiView.Apply.Skier");
             SkiViewGcTrace.Begin("SkiView.WaterFx");
             WaterFx();
             SkiViewGcTrace.End("SkiView.WaterFx");
@@ -1241,6 +1251,7 @@ namespace SkiView
             Shader.SetGlobalFloat(ID_WakeAmp, trickMode ? WakeAmpToday : WakeAmpToday * WakeAmpSkiScale);
             PublishSkierWaterCover();
 
+            SkiViewGcTrace.Begin("SkiView.Apply.WaterGlobals");
             if (cam != null && cameraFollow) { SkiViewGcTrace.Begin("SkiView.UpdateCamera"); UpdateCamera(snapCamera); FirstPersonRig(); SkiViewGcTrace.End("SkiView.UpdateCamera"); }
             // COLIN-OCC210: spray view corridor from the player camera to the skier (high chase / close chase, slalom pass only)
             if (spray != null)
@@ -1265,6 +1276,7 @@ namespace SkiView
                 grounded.y = skierPos.y;
                 skier.position = grounded;
             }
+            SkiViewGcTrace.End("SkiView.Apply.WaterGlobals");
         }
 
         /// <summary>After the fall entry, lay the skier on the vest: spine along the water, face to the sky, chest clear.</summary>
@@ -1680,14 +1692,17 @@ namespace SkiView
         void UpdateCamera(bool snap)
         {
             // pass 17: switchable cameras with smooth blends; the jump shore camera still takes over unless first person is on
+            SkiViewGcTrace.Begin("SkiView.Cam.Face");
             UpdateGaze211();   // QAFIX-210m4: eye gaze + blink (SkiViewGame.Gaze211.cs), every camera
             UpdateOspreyMH211();   // 6d2i OSPREY MH routing + LOD force + budget log (SkiViewGame.OspreyMH211.cs); SKIVIEW_OSPREYMH=0 -> no-op except the budget log
             UpdateCrew12();   // r12 crew seat sockets + placeholder bodies (SkiViewGame.Crew12.cs)
             UpdateLids211();   // HOLLY-V5-LIDS-210m7 / 211m1-wire: one lid driver (Blink OFF via SKIVIEW_IDLEBLINK211=0)
+            SkiViewGcTrace.End("SkiView.Cam.Face");
             if (DebugTopCam()) return;   // b9.1e: cam=top debug overhead
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if (DebugSideCam211()) return;   // REF211-POSE-FIX: F8 debug side camera (SkiViewGame.SideCam211.cs), dev/editor only
 #endif
+            SkiViewGcTrace.Begin("SkiView.Cam.Mode");
             if (camMode != camModeLast) { bool wasFace = camModeLast == CamMode.FaceCloseUp; BeginCamBlend(); camModeLast = camMode; if (camMode == CamMode.FaceCloseUp) { faceCamOff = Vector3.zero; camBlend = 1f; } if (wasFace || camMode == CamMode.FaceCloseUp) SetHair125(jumpMode); }
             if (mhShown211) UpdateOspreyMH211();   // 6d2i: re-assert the SV_Head/Hair125 renderer hide after a SetHair125 on a face-cam switch (no one-frame Hair125 flash)
             bool jc = camMode != CamMode.FirstPerson && UpdateJumpCamera(snap);   // pass 14: shore camera through the ramp, flight and ride-out
@@ -1702,7 +1717,10 @@ namespace SkiView
             }
             UpdateMhHeads12();   // r12-mhheads r4: AFTER UpdateFaceCamera so MH ForceLOD is not left at Athletes/Osprey maximumLODLevel clamp (Phone-M/L); re-hide / crew / rebuild; 0 B per frame
             ApplyCamBlend(snap);
+            SkiViewGcTrace.End("SkiView.Cam.Mode");
+            SkiViewGcTrace.Begin("SkiView.Cam.Trees");
             KeepCameraOutOfTrees();
+            SkiViewGcTrace.End("SkiView.Cam.Trees");
         }
 
         /// <summary>Pull the gameplay camera back over the water if the lens enters the shore, a bank, or a tree.</summary>
