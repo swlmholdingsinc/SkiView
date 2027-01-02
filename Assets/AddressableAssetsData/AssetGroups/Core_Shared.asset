@@ -195,12 +195,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 0969b5ad7d30571ae858c58cc9fe2f42
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_Normal_4k.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 096e5d37ea8d492f7b1b499c9127e42b
     m_Address: Assets/SkiView/Skier/SkiV3/Materials/SkiV3_mat_ski_v3_plate.mat
     m_ReadOnly: 0
@@ -335,12 +329,6 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 128ddfadb2eeb3ce9a32c2218ab6a63a
     m_Address: Assets/SkiView/Boat/textures/T_Gelcoat_Normal.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 1361de2efd2ec387ab1579c77e088253
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_AO_4k.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -879,12 +867,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 36817089ebb3dc3a19da9f536d6b1712
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_SV_Skier_V2_SV_Skier_Eye.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 36d426ccfc1ef27788041c5b1ff0205c
     m_Address: Assets/SkiView/Environment/Textures/grime_streaks.png
     m_ReadOnly: 0
@@ -1095,12 +1077,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 43ed25f46663413db4517f8047d62437
-    m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_125_Body_WetSkin.mat
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 43eefe28ee93f24b183ac6bcb9e77901
     m_Address: Assets/SkiView/Skier/SkiV3/Materials/SkiV3_mat_ski_v3_hardware.mat
     m_ReadOnly: 0
@@ -1157,12 +1133,6 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 4af95d0d9aafdf648887360f8fa1fd66
     m_Address: Assets/SkiView/Kits/newlakes-tex/T_CAL_BambooTeak_BaseColor.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 4bf3ff63708ec6f4f837863409cd788c
-    m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_SV_Skier_V3_SV_Skier_atlas.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -1289,12 +1259,6 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 54d65dbac69fe8967a500f4f5a9ecec8
     m_Address: Assets/SkiView/Kits/Materials/kit_gulf_estate_1s_glass.mat
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-1
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 54f57a2e0578b1b8db08672e2924c4b9
-    m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_eye_v2.001.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
@@ -1563,12 +1527,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 68c9b100ee4d5bfa4bfb964ab1a85f61
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance.fbx
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-1
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 68cf597f1339c10a6b8402b3e67eaa17
     m_Address: Assets/SkiView/Environment/Materials/CanopyImpostor.mat
     m_ReadOnly: 0
@@ -1709,12 +1667,6 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 70e161f6a415b12138c76a6f911f4534
     m_Address: Assets/SkiView/Environment/Textures/shore_normal.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 711141f7b8daff3ad9bdf4b352c679de
-    m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_eye_v2.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -2625,12 +2577,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: ae8a6d4e30a545407a17831c3b6c6914
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance_LeanRight.fbx
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-1
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: af6470fc23af2d50590a52609d15905b
     m_Address: Assets/SkiView/Kits/tournament/textures/kit_tour_judges_tower_albedo.jpg
     m_ReadOnly: 0
@@ -2817,12 +2763,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: b9675118ccdbfcb418204a3b565dfcf1
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_SV_Skier_V2_SV_Skier_Hair_Diffuse.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-1
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ba63b5e8a4829b946a8e656da8dc2980
     m_Address: Assets/SkiView/Environment/Prefabs/BlackCottonwood.prefab
     m_ReadOnly: 0
@@ -3008,12 +2948,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-1
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c37eeac3bee091aa5829a3d870930010
-    m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_hair_v2.001.mat
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c39559e2c1014c445a5329c5f61d4e8f
     m_Address: Assets/SkiView/Environment/Prefabs/SlashPine.prefab
@@ -3237,12 +3171,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: cf57800d89e0d9c3c99c8ce154620f5b
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_SV_Skier_V3_SV_Skier.fbx
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-1
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cf7db19878c7d1dbb9f78d40dd2446b5
     m_Address: Assets/SkiView/Ramp/Textures/T_Ramp_V1_Frame_Normal.png
     m_ReadOnly: 0
@@ -3369,12 +3297,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-1
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: d965a314f5df8cfcb8a1082473eebc67
-    m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_hair_v2.mat
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d975f6dc21fd6b843b4c884db5a6a378
     m_Address: Assets/SkiView/Environment/Prefabs/RedAlder.prefab
     m_ReadOnly: 0
@@ -3419,12 +3341,6 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ddd8608b660055e4c83e752b624f328e
     m_Address: Assets/SkiView/Kits/newlakes-tex/T_ALP_CedarStone_BaseColor.png
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: de44effb7d36b4025aaf196e8a17fc79
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_T_SV_Skier_V3_SV_Skier_BaseColor_4k.png
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
@@ -3825,12 +3741,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - shared-0
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: fb628d2ddea18599f99cbb6adaf5e15e
-    m_Address: Assets/SkiView/Skier/Materials/INTERNAL_ONLY_mat_SV_Skier_V3_SV_Skier_atlas.001.mat
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fba43bbd924af63b695da733c094c259
     m_Address: Assets/SkiView/Kits/Materials/kit_tour_start_dock_body.mat
     m_ReadOnly: 0
@@ -3869,12 +3779,6 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fdf4b053fac80d0db81f0ad9aa451f27
     m_Address: Assets/SkiView/Environment/Materials/PalmTrunkGrey.mat
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - shared-0
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: febd6dacff475cbcca2ecb222b113a89
-    m_Address: Assets/SkiView/Skier/INTERNAL_ONLY_SV_Skier_V3_SV_Skier@SlalomStance_LeanLeft.fbx
     m_ReadOnly: 0
     m_SerializedLabels:
     - shared-0
