@@ -897,7 +897,7 @@ PlayerSettings:
   scriptingDefineSymbols:
     Android: SKIVIEW_NEW_LAKES
     Standalone: SKIVIEW_NEW_LAKES
-    iPhone: SKIVIEW_NEW_LAKES
+    iPhone: SKIVIEW_NEW_LAKES SKIVIEW_PERFLOG
   additionalCompilerArguments: {}
   platformArchitecture:
     iPhone: 1
