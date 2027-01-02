@@ -17,7 +17,8 @@ namespace SkiView
     /// 2.0.8 Perf Logger + per-frame mixamorig joint_world.csv + Deterministic Headless Bench Autopilot.
     /// Compiled in UNITY_EDITOR and when SKIVIEW_PERFLOG is defined; gated at runtime on -skiviewBench (or SKIVIEW_BENCH=1 in Editor).
     /// Renders offscreen at 2868x1320 in headless Editor Bench mode (no visible Game window).
-    /// Zero getenv calls in shipping builds. Hot-path CSV uses a preallocated char buffer (no per-frame string formatting).
+    /// -skiviewGpuPass (UNITY_EDITOR, no -batchmode) renders to the screen/backbuffer, samples FrameTimingManager with lag,
+    /// and writes per-lake GPU p50/p95/worst. Zero getenv calls in shipping builds. Hot-path CSV uses a preallocated char buffer (no per-frame string formatting).
     /// </summary>
     public static class SkiViewPerfLog
     {
@@ -120,6 +121,56 @@ namespace SkiView
         static int gpuValidSamples, submitValidSamples;
         static bool batchModeTimingUnavailable;
 
+        // -skiviewGpuPass: backbuffer FrameTimingManager capture (editor, non-batchmode).
+        const float GPU_PASS_SLALOM_S = 30.0f;
+        const float GPU_PASS_WARMUP_S = 5.0f;
+        const int GPU_PASS_FRAME_CAP = 32768;
+        const int GPU_SRC_FTM = 1, GPU_SRC_UNAVAILABLE = 2;
+        static readonly string[] GpuPassLakeIds = {
+            "skiview", "cedarbend", "saltwhite", "villaserena", "tallpine", "heronmarsh",
+            "harrowpond", "gulfwind", "saguaro", "marrowind", "nightfire", "glaciermirror", "calderacove"
+        };
+        static readonly string[] GpuPassLakeScenes = {
+            "Assets/SkiView/Scenes/SkiViewLake.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_cedarbend.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_saltwhite.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_villaserena.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_tallpine.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_heronmarsh.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_harrowpond.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_gulfwind.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_saguaro.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_marrowind.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_nightfire.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_glaciermirror.unity",
+            "Assets/SkiView/Scenes/SkiViewLake_calderacove.unity",
+        };
+        static bool gpuPassArmed;
+        static bool gpuPassActive;
+        static bool gpuPassCompleted;
+        static bool gpuPassFailed;
+        static bool gpuPassInitialized;
+        static bool gpuPassSceneLoading;
+        static int gpuPassLakeIdx;
+        static int gpuPassFrameIndex;
+        static int gpuPassLakeFrames;
+        static float gpuPassLakeT;
+        static double gpuPassStartTime;
+        static StreamWriter gpuPassFramesW;
+        static StreamWriter gpuPassSummaryW;
+        static readonly FrameTiming[] gpuPassTimings = new FrameTiming[TIMING_CAP];
+        static readonly int[] gpFrame = new int[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpTS = new float[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpLakeT = new float[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpDtMs = new float[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpGpuMs = new float[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpCpuRenderMs = new float[GPU_PASS_FRAME_CAP];
+        static readonly byte[] gpGpuSrc = new byte[GPU_PASS_FRAME_CAP];
+        static readonly byte[] gpCpuSrc = new byte[GPU_PASS_FRAME_CAP];
+        static readonly uint[] gpFtSamples = new uint[GPU_PASS_FRAME_CAP];
+        static readonly byte[] gpWarmup = new byte[GPU_PASS_FRAME_CAP];
+        static readonly float[] gpGpuValid = new float[GPU_PASS_FRAME_CAP];
+
         // Cached scene counters (refreshed on scene load and every 60 frames to avoid per-frame allocations)
         static int cachedRealtimeLights;
         static int cachedTransparentDraws;
@@ -166,6 +217,8 @@ namespace SkiView
 
         public static bool BenchActive => benchActive;
         public static bool BenchCompleted => benchCompleted;
+        public static bool GpuPassCompleted => gpuPassCompleted;
+        public static bool GpuPassFailed => gpuPassFailed;
         public static string OutputDir => outDir;
 
         static string GetCliArg(string flag)
@@ -191,6 +244,8 @@ namespace SkiView
             enabledChecked = true;
             runtimeEnabled = benchArmed || HasCliFlag("-skiviewBench") || HasCliFlag("-skiviewPerfLog");
 #if UNITY_EDITOR
+            if (!runtimeEnabled && (gpuPassArmed || HasCliFlag("-skiviewGpuPass")))
+                runtimeEnabled = true;
             if (!runtimeEnabled && (Environment.GetEnvironmentVariable("SKIVIEW_BENCH") == "1" ||
                 Environment.GetEnvironmentVariable("SKIVIEW_PERFLOG") == "1"))
                 runtimeEnabled = true;
@@ -214,6 +269,17 @@ namespace SkiView
             if (trickS >= 0f) trickDurationS = trickS;
             if (jumpS >= 0f) jumpDurationS = jumpS;
             if (maxLakes > 0) benchMaxLakes = Mathf.Clamp(maxLakes, 1, All13LakeScenes.Length);
+        }
+
+        public static void ArmGpuPass(string customOutDir, string customPrefix)
+        {
+            gpuPassArmed = true;
+            gpuPassCompleted = false;
+            gpuPassFailed = false;
+            runtimeEnabled = true;
+            enabledChecked = true;
+            if (!string.IsNullOrEmpty(customOutDir)) outDir = customOutDir;
+            if (!string.IsNullOrEmpty(customPrefix)) prefix = customPrefix;
         }
 
         static void EnsureBenchRt()
@@ -1062,7 +1128,15 @@ namespace SkiView
 
         public static void Tick(SkiViewGame game)
         {
-            if (game == null || benchCompleted || !IsRuntimeEnabled()) return;
+            if (game == null) return;
+#if UNITY_EDITOR
+            if (IsGpuPassRequested())
+            {
+                TickGpuPass(game);
+                return;
+            }
+#endif
+            if (benchCompleted || !IsRuntimeEnabled()) return;
             EnsureInit(game);
             if (!initialized) return;
 
@@ -1376,8 +1450,292 @@ namespace SkiView
             File.WriteAllText(Path.Combine(outDir, $"{prefix}_{sessionId}_summary.json"), j.ToString(), Encoding.UTF8);
         }
 
+#if UNITY_EDITOR
+        static bool IsGpuPassRequested()
+        {
+            if (gpuPassCompleted || gpuPassFailed) return true;
+            return gpuPassArmed || gpuPassActive || HasCliFlag("-skiviewGpuPass");
+        }
+
+        static void FailGpuPass(string why)
+        {
+            gpuPassFailed = true;
+            gpuPassActive = false;
+            Debug.LogError("[SkiViewGpuPass] " + why);
+#if UNITY_EDITOR
+            SessionState.SetBool("SkiViewGpuPass_Failed", true);
+#endif
+            if (gpuPassInitialized)
+            {
+                FlushGpuPassLake();
+                WriteGpuPassSummaryFooter();
+                FlushGpuPassClose();
+            }
+        }
+
+        static void EnsureGpuPassInit()
+        {
+            if (gpuPassInitialized) return;
+            gpuPassInitialized = true;
+            gpuPassActive = true;
+            gpuPassCompleted = false;
+            gpuPassFailed = false;
+            Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+            Application.runInBackground = true;
+
+            if (string.IsNullOrEmpty(outDir))
+            {
+                outDir = GetCliArg("-skiviewPerfDir");
+                if (!string.IsNullOrEmpty(outDir) && outDir[0] == '-') outDir = null;
+                if (string.IsNullOrEmpty(outDir)) outDir = Path.Combine(Application.persistentDataPath, "PerfLogs");
+            }
+            if (string.IsNullOrEmpty(prefix))
+            {
+                prefix = GetCliArg("-skiviewPerfPrefix");
+                if (!string.IsNullOrEmpty(prefix) && prefix[0] == '-') prefix = null;
+                if (string.IsNullOrEmpty(prefix)) prefix = "gpupass";
+            }
+            Directory.CreateDirectory(outDir);
+
+            sessionId = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+            gpuPassStartTime = Time.realtimeSinceStartupAsDouble;
+            gpuPassFrameIndex = 0;
+            gpuPassLakeIdx = 0;
+            gpuPassLakeFrames = 0;
+            gpuPassLakeT = 0f;
+            gpuPassSceneLoading = false;
+            cachedLakeName = GpuPassLakeIds[0];
+
+            FrameTimingManager.CaptureFrameTimings();
+
+            gpuPassFramesW = new StreamWriter(Path.Combine(outDir, prefix + "_" + sessionId + "_gpupass_frames.csv"), false, Encoding.UTF8);
+            gpuPassFramesW.WriteLine("frame,t_s,lake_t_s,dt_ms,gpu_ms,gpu_src,cpu_render_ms,cpu_render_src,ft_samples,lake,warmup");
+            gpuPassSummaryW = new StreamWriter(Path.Combine(outDir, prefix + "_" + sessionId + "_gpupass_summary.csv"), false, Encoding.UTF8);
+            gpuPassSummaryW.WriteLine("lake,gpu_p50_ms,gpu_p95_ms,gpu_worst_ms,gpu_valid_samples,status");
+
+            SceneManager.sceneLoaded += OnGpuPassSceneLoaded;
+            Application.quitting += FlushAndClose;
+        }
+
+        static void OnGpuPassSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            bool wasLoading = gpuPassSceneLoading;
+            gpuPassSceneLoading = false;
+            if (wasLoading)
+            {
+                gpuPassLakeT = 0f;
+                gpuPassLakeFrames = 0;
+            }
+            if (gpuPassLakeIdx >= 0 && gpuPassLakeIdx < GpuPassLakeIds.Length)
+                cachedLakeName = GpuPassLakeIds[gpuPassLakeIdx];
+        }
+
+        static void BindGpuPassBackbuffer(SkiViewGame game)
+        {
+            if (game == null || game.cam == null) return;
+            if (game.cam.targetTexture != null) game.cam.targetTexture = null;
+            if (!game.cam.enabled) game.cam.enabled = true;
+        }
+
+        static void SampleGpuPassFtm(out double gpuMs, out double cpuRenderMs, out int gpuSrc, out int cpuSrc, out uint ftSamples)
+        {
+            FrameTimingManager.CaptureFrameTimings();
+            uint n = FrameTimingManager.GetLatestTimings((uint)gpuPassTimings.Length, gpuPassTimings);
+            ftSamples = n;
+            gpuMs = TIMING_MISSING;
+            cpuRenderMs = TIMING_MISSING;
+            gpuSrc = GPU_SRC_UNAVAILABLE;
+            cpuSrc = GPU_SRC_UNAVAILABLE;
+            if (n > 0)
+            {
+                if (gpuPassTimings[0].gpuFrameTime > 0.0)
+                {
+                    gpuMs = gpuPassTimings[0].gpuFrameTime;
+                    gpuSrc = GPU_SRC_FTM;
+                }
+                if (gpuPassTimings[0].cpuRenderThreadFrameTime > 0.0)
+                {
+                    cpuRenderMs = gpuPassTimings[0].cpuRenderThreadFrameTime;
+                    cpuSrc = GPU_SRC_FTM;
+                }
+            }
+        }
+
+        static void BufferGpuPassFrame(double tS, float lakeT, double dtMs, double gpuMs, int gpuSrc, double cpuRenderMs, int cpuSrc, uint ftSamples, bool warmup)
+        {
+            if (gpuPassLakeFrames >= GPU_PASS_FRAME_CAP) return;
+            int i = gpuPassLakeFrames++;
+            gpFrame[i] = gpuPassFrameIndex;
+            gpTS[i] = (float)tS;
+            gpLakeT[i] = lakeT;
+            gpDtMs[i] = (float)dtMs;
+            gpGpuMs[i] = (float)gpuMs;
+            gpCpuRenderMs[i] = (float)cpuRenderMs;
+            gpGpuSrc[i] = (byte)gpuSrc;
+            gpCpuSrc[i] = (byte)cpuSrc;
+            gpFtSamples[i] = ftSamples;
+            gpWarmup[i] = warmup ? (byte)1 : (byte)0;
+        }
+
+        static void LSrcGpuPass(int src)
+        {
+            if (src == GPU_SRC_FTM) LStr("ftm");
+            else LStr("unavailable");
+        }
+
+        static void FlushGpuPassLake()
+        {
+            if (gpuPassFramesW == null) return;
+            string lake = (gpuPassLakeIdx >= 0 && gpuPassLakeIdx < GpuPassLakeIds.Length) ? GpuPassLakeIds[gpuPassLakeIdx] : cachedLakeName;
+            int validN = 0;
+            float worst = (float)TIMING_MISSING;
+            for (int i = 0; i < gpuPassLakeFrames; i++)
+            {
+                LClear();
+                LInt(gpFrame[i]); LComma();
+                LFixed(gpTS[i], 4); LComma();
+                LFixed(gpLakeT[i], 4); LComma();
+                LFixed(gpDtMs[i], 3); LComma();
+                LFixed(gpGpuMs[i], 3); LComma();
+                LSrcGpuPass(gpGpuSrc[i]); LComma();
+                LFixed(gpCpuRenderMs[i], 3); LComma();
+                LSrcGpuPass(gpCpuSrc[i]); LComma();
+                LInt(gpFtSamples[i]); LComma();
+                LStr(lake); LComma();
+                LInt(gpWarmup[i]);
+                gpuPassFramesW.WriteLine(lineBuf, 0, lp);
+
+                if (gpWarmup[i] == 0 && gpGpuSrc[i] == GPU_SRC_FTM && gpGpuMs[i] > 0f)
+                {
+                    gpGpuValid[validN++] = gpGpuMs[i];
+                    if (worst < 0f || gpGpuMs[i] > worst) worst = gpGpuMs[i];
+                }
+            }
+            gpuPassFramesW.Flush();
+
+            float p50 = (float)TIMING_MISSING;
+            float p95 = (float)TIMING_MISSING;
+            string status = "UNMEASURED";
+            if (validN > 0)
+            {
+                System.Array.Sort(gpGpuValid, 0, validN);
+                int i50 = Mathf.Clamp((int)Math.Floor((validN - 1) * 0.50), 0, validN - 1);
+                int i95 = Mathf.Clamp((int)Math.Floor((validN - 1) * 0.95), 0, validN - 1);
+                p50 = gpGpuValid[i50];
+                p95 = gpGpuValid[i95];
+                status = "OK";
+            }
+            if (gpuPassSummaryW != null)
+            {
+                LClear();
+                LStr(lake); LComma();
+                LFixed(p50, 3); LComma();
+                LFixed(p95, 3); LComma();
+                LFixed(worst, 3); LComma();
+                LInt(validN); LComma();
+                LStr(status);
+                gpuPassSummaryW.WriteLine(lineBuf, 0, lp);
+                gpuPassSummaryW.Flush();
+            }
+            gpuPassLakeFrames = 0;
+        }
+
+        static void WriteGpuPassSummaryFooter()
+        {
+            if (gpuPassSummaryW == null) return;
+            gpuPassSummaryW.Flush();
+        }
+
+        static void LoadGpuPassScene(string scenePath)
+        {
+            gpuPassSceneLoading = true;
+            gpuPassLakeT = 0f;
+            EditorSceneManager.LoadSceneInPlayMode(scenePath, new LoadSceneParameters(LoadSceneMode.Single));
+        }
+
+        static void CompleteGpuPass()
+        {
+            gpuPassActive = false;
+            gpuPassCompleted = true;
+#if UNITY_EDITOR
+            SessionState.SetBool("SkiViewGpuPass_Done", true);
+#endif
+            FlushGpuPassClose();
+        }
+
+        static void TickGpuPass(SkiViewGame game)
+        {
+            try
+            {
+                if (gpuPassCompleted || gpuPassFailed) return;
+                if (Application.isBatchMode)
+                {
+                    FailGpuPass("batchmode cannot run -skiviewGpuPass");
+                    return;
+                }
+                EnsureGpuPassInit();
+                if (!gpuPassInitialized || gpuPassFailed) return;
+
+                BindGpuPassBackbuffer(game);
+                if (QualitySettings.GetQualityLevel() != 0) QualitySettings.SetQualityLevel(0, false);
+                var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+                if (urp != null && urp.renderScale != 1.0f) urp.renderScale = 1.0f;
+
+                if (gpuPassSceneLoading) return;
+
+                float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.001f, 0.05f);
+                gpuPassLakeT += dt;
+                game.autopilot = true;
+                DismissTitleIfOpen();
+                if (game.timeScale < 0.99f) game.timeScale = 1f;
+                if (Time.timeScale < 0.99f) Time.timeScale = 1f;
+                if (game.mode == SkiViewGame.Mode.Turn) game.skipTurn = true;
+
+                SampleGpuPassFtm(out double gpuMs, out double cpuRenderMs, out int gpuSrc, out int cpuSrc, out uint ftSamples);
+                double dtMs = Time.unscaledDeltaTime * 1000.0;
+                double tS = Time.realtimeSinceStartupAsDouble - gpuPassStartTime;
+                bool warmup = gpuPassLakeT < GPU_PASS_WARMUP_S;
+                BufferGpuPassFrame(tS, gpuPassLakeT, dtMs, gpuMs, gpuSrc, cpuRenderMs, cpuSrc, ftSamples, warmup);
+                gpuPassFrameIndex++;
+
+                if (gpuPassLakeT >= GPU_PASS_SLALOM_S)
+                {
+                    FlushGpuPassLake();
+                    gpuPassLakeIdx++;
+                    if (gpuPassLakeIdx < GpuPassLakeScenes.Length)
+                        LoadGpuPassScene(GpuPassLakeScenes[gpuPassLakeIdx]);
+                    else
+                        CompleteGpuPass();
+                }
+            }
+            catch (Exception e)
+            {
+                FailGpuPass("TickGpuPass fatal: " + e.Message);
+            }
+        }
+
+        static void FlushGpuPassClose()
+        {
+            if (!gpuPassInitialized) return;
+            if (gpuPassLakeFrames > 0) FlushGpuPassLake();
+            SceneManager.sceneLoaded -= OnGpuPassSceneLoaded;
+            Application.quitting -= FlushAndClose;
+            if (gpuPassFramesW != null) { gpuPassFramesW.Flush(); gpuPassFramesW.Dispose(); gpuPassFramesW = null; }
+            if (gpuPassSummaryW != null) { gpuPassSummaryW.Flush(); gpuPassSummaryW.Dispose(); gpuPassSummaryW = null; }
+            gpuPassInitialized = false;
+            gpuPassActive = false;
+        }
+#endif
+
         public static void FlushAndClose()
         {
+#if UNITY_EDITOR
+            if (gpuPassInitialized)
+            {
+                FlushGpuPassClose();
+                return;
+            }
+#endif
             if (!initialized) return;
             WriteSummary();
             SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -1412,11 +1770,14 @@ namespace SkiView
 #else
         public static bool BenchActive => false;
         public static bool BenchCompleted => false;
+        public static bool GpuPassCompleted => false;
+        public static bool GpuPassFailed => false;
         public static void Tick(SkiViewGame game) { }
         public static void StartBench(SkiViewGame game, bool fixed60 = false) { }
         public static void StopBench() { }
         public static void FlushAndClose() { }
         public static bool EnsureBenchJumpRoute(SkiViewGame game) { return false; }
+        public static void ArmGpuPass(string customOutDir, string customPrefix) { }
 #endif
     }
 }
