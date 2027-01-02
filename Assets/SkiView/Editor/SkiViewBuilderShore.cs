@@ -13,12 +13,12 @@ public static partial class SkiViewBuilder
     /// <summary>b9 (Scott Oct 23): ONE definition of the shared ShoreRock asset. The b6 bank fix regressed because the lake builder
     /// re-wrote the same ShoreRock.mat with Color.white / 0.25 smoothness after the home build, so Ski View's banks went pale (snow /
     /// water) again. Both builders now call this: brown dirt / mud, matte.</summary>
-    internal static Material ShoreRockMat() => EnvMat("ShoreRock", EnvTex("shore_strip_rock.png", false, 1024, true, 512, true), EnvTex("shore_normal.png", true, 512, false, 256), new Color(0.34f, 0.26f, 0.18f), 0.05f, Vector2.one, true, 0.5f, false, 0.7f, false);  // b10.5: dirt, no env reflections
+    internal static Material ShoreRockMat() => EnvMat("ShoreRock", EnvTex("shore_strip_rock.png", false, 1024, true, 512, true), EnvTex("shore_normal.png", true, 512, false, 256), new Color(0.58f, 0.54f, 0.44f), 0.08f, Vector2.one, true, 0.5f, false, 0.7f, false);  // SV_U_colin_waterline_v01: natural warm damp bank, no dark strip
     /// <summary>COLIN-SHOREMUD-206: ONE definition of the shared ShoreMud asset (same pattern as ShoreRockMat / b9).
     /// SkiViewBuilderLakes.LakeShore used to re-write ShoreMud.mat with (0.50, 0.38, 0.27) / 0.12 / env on after the home
     /// BuildShoreline write of (0.30, 0.22, 0.15) / 0.05 / env off, so the last builder won and the pale values shipped.
     /// Both builders now call this. Other lake shore materials are unchanged.</summary>
-    internal static Material ShoreMudMat() => EnvMat("ShoreMud", EnvTex("shore_strip_grass.png", false, 1024, true, 512, true), EnvTex("lawn_normal.png", true, 512, false, 256), new Color(0.30f, 0.22f, 0.15f), 0.05f, Vector2.one, true, 0.5f, false, 0.6f, false);
+    internal static Material ShoreMudMat() => EnvMat("ShoreMud", EnvTex("shore_strip_grass.png", false, 1024, true, 512, true), EnvTex("lawn_normal.png", true, 512, false, 256), new Color(0.48f, 0.54f, 0.34f), 0.05f, Vector2.one, true, 0.5f, false, 0.6f, false);  // SV_U_colin_waterline_v01: natural grass-to-damp-earth bank
 
     static void BuildShoreline(Venue v, Transform root, Terrain terrain)
     {
@@ -27,7 +27,7 @@ public static partial class SkiViewBuilder
         var lines = ShoreLines();
         float H(float x, float z) => terrain.SampleHeight(new Vector3(x, 0, z)) + terrain.transform.position.y;
         var rockM = ShoreRockMat();
-        var grassM = EnvMat("ShoreGrass", EnvTex("shore_strip_grass.png", false, 1024, true, 512, true), EnvTex("lawn_normal.png", true, 512, false, 256), new Color(0.38f, 0.50f, 0.26f), 0.03f, Vector2.one, true, 0.5f, false, 0.6f, false);
+        var grassM = EnvMat("ShoreGrass", EnvTex("shore_strip_grass.png", false, 1024, true, 512, true), EnvTex("lawn_normal.png", true, 512, false, 256), new Color(0.46f, 0.60f, 0.32f), 0.04f, Vector2.one, true, 0.5f, false, 0.6f, false);
 
         // Scott Oct 23: the turn islands get a brown dirt/mud bank at the waterline (no grey rip-rap)
         var mudM = ShoreMudMat();
@@ -98,7 +98,7 @@ public static partial class SkiViewBuilder
     static void ScatterRocks(Terrain terrain, List<Vector4> pts)
     {
         if (terrain == null || pts.Count == 0) return;
-        var mat = EnvMat("RipRap", EnvTex("shore_color.jpg", false, 1024, false, 512), EnvTex("shore_normal.png", true, 512, false, 256), new Color(0.32f, 0.28f, 0.25f), 0.05f, Vector2.one, spec: true);
+        var mat = EnvMat("RipRap", EnvTex("shore_color.jpg", false, 1024, false, 512), EnvTex("shore_normal.png", true, 512, false, 256), new Color(0.54f, 0.52f, 0.48f), 0.06f, Vector2.one, spec: false);  // SV_U_colin_waterline_v01: natural weathered stone
         var td = terrain.terrainData;
         var protos = new List<TreePrototype>(td.treePrototypes);
         int first = protos.Count;

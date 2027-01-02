@@ -415,6 +415,7 @@ public static partial class SkiViewBuilder
                 a[y, x, 0] = c.r / s; a[y, x, 1] = c.g / s; a[y, x, 2] = c.b / s; a[y, x, 3] = c.a / s;
             }
         td.SetAlphamaps(0, 0, a);
+        SmoothWaterlineAlphamaps(td, v.terrain.ymin, v.lake.id, v.lake.style);
         EditorUtility.SetDirty(td); AssetDatabase.SaveAssets();
         var tgo = Terrain.CreateTerrainGameObject(td);
         tgo.name = "Terrain"; tgo.transform.SetParent(root, false);
@@ -423,6 +424,111 @@ public static partial class SkiViewBuilder
         t.materialTemplate = AssetDatabase.LoadAssetAtPath<Material>(MAT + "TerrainLit.mat");
         t.heightmapPixelError = 4; t.basemapDistance = 20000; t.drawInstanced = true; t.shadowCastingMode = ShadowCastingMode.TwoSided;
         return t;
+    }
+
+
+    // SV_U_colin_waterline_v02: smooth height-driven waterline splatmap band (0.5-1.5 m damp earth/sand -> grass)
+    // Uses separable radius-6 3-pass blur on height to eliminate 3.1 m heightmap sawtooth on Saguaro,
+    // removes dark waterline bands on Heron Marsh / Cedar Bend, and replaces Heron Marsh far-bank grey-brown strip with green grass.
+    internal static void SmoothWaterlineAlphamaps(TerrainData td, float ymin, string lakeId, string style)
+    {
+        int ar = td.alphamapResolution;
+        var a = td.GetAlphamaps(0, 0, ar, ar);
+        var hGrid = new float[ar, ar];
+        for (int y = 0; y < ar; y++)
+            for (int x = 0; x < ar; x++)
+                hGrid[y, x] = td.GetInterpolatedHeight((x + 0.5f) / ar, (y + 0.5f) / ar) + ymin;
+
+        // Separable 3-pass radius-6 box blur (approximates wide Gaussian) -> silky smooth contour, zero sawtooth!
+        var tmp = new float[ar, ar];
+        var hSmooth = hGrid;
+        int rad = 6;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            for (int y = 0; y < ar; y++)
+            {
+                float sum = 0f; int cnt = 0;
+                for (int k = 0; k <= rad && k < ar; k++) { sum += hSmooth[y, k]; cnt++; }
+                for (int x = 0; x < ar; x++)
+                {
+                    if (x + rad < ar && x > 0) { sum += hSmooth[y, x + rad]; cnt++; }
+                    if (x - rad - 1 >= 0) { sum -= hSmooth[y, x - rad - 1]; cnt--; }
+                    tmp[y, x] = sum / cnt;
+                }
+            }
+            var dst = new float[ar, ar];
+            for (int x = 0; x < ar; x++)
+            {
+                float sum = 0f; int cnt = 0;
+                for (int k = 0; k <= rad && k < ar; k++) { sum += tmp[k, x]; cnt++; }
+                for (int y = 0; y < ar; y++)
+                {
+                    if (y + rad < ar && y > 0) { sum += tmp[y + rad, x]; cnt++; }
+                    if (y - rad - 1 >= 0) { sum -= tmp[y - rad - 1, x]; cnt--; }
+                    dst[y, x] = sum / cnt;
+                }
+            }
+            hSmooth = dst;
+        }
+
+        var aOut = new float[ar, ar, 4];
+        bool isDesert = style == "desert" || lakeId == "saguaro";
+        bool isHeron = lakeId == "heronmarsh";
+
+        for (int y = 0; y < ar; y++)
+        {
+            for (int x = 0; x < ar; x++)
+            {
+                float h = hSmooth[y, x];
+                float w0 = a[y, x, 0], w1 = a[y, x, 1], w2 = a[y, x, 2], w3 = a[y, x, 3];
+
+                if (isDesert)
+                {
+                    // Saguaro: Layer 0 = Alfalfa (green), Layer 1 = Granite (warm tan sand), Layer 2 = DesertFloor, Layer 3 = Gravel
+                    // Smooth, narrow damp-sand band (y=-0.10 to +0.20 m) feathering smoothly into green bank grass
+                    if (h < 0.90f)
+                    {
+                        float sandBand = 1f - Mathf.SmoothStep(-0.08f, 0.22f, h);
+                        float desertKeep = Mathf.Clamp01((w2 - 0.45f) * 2.2f) * Mathf.SmoothStep(0.35f, 0.80f, h);
+                        w1 = sandBand * 0.65f;
+                        w3 = sandBand * 0.20f;
+                        w2 = desertKeep;
+                        w0 = Mathf.Max(0f, 1f - w1 - w3 - w2);
+                    }
+                }
+                else
+                {
+                    // Heron Marsh & Cedar Bend: Layer 0 = Lawn, Layer 1 = Rough grass, Layer 2 = Forest floor, Layer 3 = Gravel/damp earth
+                    float dampBand = 1f - Mathf.SmoothStep(-0.05f, 0.20f, h);
+                    if (h < 0.70f)
+                    {
+                        float grassMix = 1f - dampBand;
+                        float roughRatio = Mathf.Clamp01(w1 / Mathf.Max(0.001f, w0 + w1));
+                        w3 = dampBand * 0.68f;
+                        w0 = grassMix * (1f - roughRatio * 0.40f) + dampBand * 0.32f;
+                        w1 = grassMix * (roughRatio * 0.40f);
+                        w2 = isHeron ? 0f : w2 * Mathf.SmoothStep(0.35f, 0.70f, h);
+                    }
+                    else if (isHeron)
+                    {
+                        // Eliminate Heron Marsh wide's flat grey-brown strip behind the far-bank grass
+                        float excess = w3 + w2 * 0.85f;
+                        w3 = 0f;
+                        w2 = w2 * 0.15f;
+                        w0 = w0 + excess * 0.60f;
+                        w1 = w1 + excess * 0.40f;
+                    }
+                }
+
+                float sum = w0 + w1 + w2 + w3 + 1e-5f;
+                aOut[y, x, 0] = w0 / sum;
+                aOut[y, x, 1] = w1 / sum;
+                aOut[y, x, 2] = w2 / sum;
+                aOut[y, x, 3] = w3 / sum;
+            }
+        }
+        td.SetAlphamaps(0, 0, aOut);
+        EditorUtility.SetDirty(td);
     }
 
     // ------------------------------------------------------------------ water
@@ -620,7 +726,7 @@ public static partial class SkiViewBuilder
         else
             grassM = ShoreMudMat();   // COLIN-SHOREMUD-206: shared owner; do not rewrite ShoreMud.mat with the pale 0.50/0.12/env-on values
         if (desertS)
-            rockM = EnvMat("ShoreDesertWet", EnvTex("sand_white_color.jpg", false, 1024, false, 512), EnvTex("sand_white_normal.png", true, 512, false, 256), new Color(0.46f, 0.37f, 0.29f), 0.22f, new Vector2(0.35f, 0.35f));
+            rockM = EnvMat("ShoreDesertWet", EnvTex("sand_white_color.jpg", false, 1024, false, 512), EnvTex("sand_white_normal.png", true, 512, false, 256), new Color(0.68f, 0.60f, 0.48f), 0.10f, new Vector2(0.35f, 0.35f));   // SV_U_colin_waterline_v01: warm damp desert sand
         var rip = new List<Vector2>(); if (v.riprap != null) for (int i = 0; i + 1 < v.riprap.Length; i += 2) rip.Add(new Vector2(v.riprap[i], v.riprap[i + 1]));
         bool NearRip(Vector2 p) { foreach (var q in rip) if ((q - p).sqrMagnitude < 9f) return true; return false; }
         var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var tRock = new List<int>(); var tGrass = new List<int>();
@@ -644,7 +750,7 @@ public static partial class SkiViewBuilder
                 for (int c = 0; c < 4; c++)
                 {
                     Vector2 w = p + n * off[c];
-                    float y = c == 0 ? -0.35f : c == 1 ? 0.06f : c == 2 ? Mathf.Max(H(w.x, w.y), 0.12f) + 0.10f : H(w.x, w.y) + 0.04f;
+                    float y = c == 0 ? -0.35f : c == 1 ? 0.02f : c == 2 ? H(w.x, w.y) + 0.03f : H(w.x, w.y) + 0.02f;   // SV_U_colin_waterline_v01: natural sloping bank, no raised lip/wall
                     verts.Add(new Vector3(w.x, y, w.y)); uvs.Add(new Vector2(u, vv[c]));
                 }
                 if (baseRow >= 0) { var tl = rock ? tRock : tGrass; for (int c = 0; c < 3; c++) { int a = baseRow + c, b = baseRow + c + 1, a2 = row + c, b2 = row + c + 1; tl.Add(a); tl.Add(b); tl.Add(a2); tl.Add(b); tl.Add(b2); tl.Add(a2); } }
