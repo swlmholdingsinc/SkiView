@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace SkiView
 {
@@ -177,6 +179,7 @@ namespace SkiView
             }
             else r.renderMode = ParticleSystemRenderMode.Billboard;
             r.maxParticleSize = SpraySizeCap;   // Unity default is 0.5; baked lake scenes serialize 2
+            RegisterSpraySystem(ps);
             return ps;
         }
 
@@ -747,7 +750,7 @@ namespace SkiView
                 noise.octaveCount = 2;
             }
             capQ = -1f;
-            clampCacheUntilFrame = -1;
+            clampDirty = true;
             SprayTexGuard.Audit("wall125-ensure");   // ART-1 audit (-spraytexaudit only)
             if (!wall125.isPlaying) wall125.Play();   // COLIN-TW1: runtime-created system; do not rely on playOnAwake after AddComponent
             if (!wallEdge125.isPlaying) wallEdge125.Play();
@@ -769,7 +772,8 @@ namespace SkiView
             EnsureProSprayTuning();
             ApplyInstanceBudget125();
             ClampOwnSizes125();
-            clampCacheUntilFrame = -1;
+            RegisterSpraySystem(sheet); RegisterSpraySystem(rooster); RegisterSpraySystem(foam); RegisterSpraySystem(legs); RegisterSpraySystem(mist);
+            RegisterSpraySystem(wall125); RegisterSpraySystem(wallEdge125);
         }
 
         void ClampOwnSizes125()
@@ -943,9 +947,42 @@ namespace SkiView
         static int[] clampPrevPri;
         static int[] clampPrevOtherMax;
         static int clampPrevN;
-        static int clampCacheUntilFrame = -1;
         static int clampLateFrame = -1;
         static ParticleSystem.Particle[] clampBuf;
+        static List<ParticleSystem> sprayRegistry;
+        static bool clampDirty = true;
+        static bool registryWarmed;
+        static int registryScene = int.MinValue;
+
+        static void EnsureSprayRegistryList()
+        {
+            if (sprayRegistry == null) sprayRegistry = new List<ParticleSystem>(256);
+        }
+
+        /// <summary>Runtime particle systems call this when they are created. Capacity is reserved up front so a steady frame does not grow the list.</summary>
+        public static void RegisterSpraySystem(ParticleSystem ps)
+        {
+            if (ps == null) return;
+            EnsureSprayRegistryList();
+            for (int i = 0; i < sprayRegistry.Count; i++) if (sprayRegistry[i] == ps) return;
+            sprayRegistry.Add(ps);
+            clampDirty = true;
+        }
+
+        static void WarmSprayRegistry()
+        {
+            EnsureSprayRegistryList();
+            int scene = SceneManager.GetActiveScene().handle;
+            if (registryWarmed && scene == registryScene) return;
+            registryWarmed = true;
+            registryScene = scene;
+            sprayRegistry.Clear();
+            clampDirty = true;
+            // One scan at level load. Steady frames read the registry and do not call FindObjectsByType.
+            var found = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            int n = found != null ? found.Length : 0;
+            for (int i = 0; i < n; i++) RegisterSpraySystem(found[i]);
+        }
 
         static bool NameHas(string nm, string token) => nm != null && nm.IndexOf(token, System.StringComparison.OrdinalIgnoreCase) >= 0;
 
@@ -986,8 +1023,8 @@ namespace SkiView
             return false;
         }
 
-        /// <summary>Call when ramp / water FX are spawned after start so the next clamp re-scans immediately.</summary>
-        public static void NotifySprayFxChanged() { clampCacheUntilFrame = -1; }
+        /// <summary>Call when ramp / water FX are spawned after start so the next clamp rebuilds from the registry.</summary>
+        public static void NotifySprayFxChanged() { clampDirty = true; }
 
         /// <summary>Run the final cap pass now. RampWaterFx calls this after Emit so PerfLog.Tick (end of Update) sees the caps.</summary>
         public static void ClampSprayFxNow() { ApplyFinalSprayClamp(); }
@@ -1070,11 +1107,9 @@ namespace SkiView
 
         static void RefreshClampCache()
         {
-            int frame = Time.frameCount;
-            if (clampPs != null && frame < clampCacheUntilFrame) return;
-            // Include inactive so a ramp spawned or toggled after start is still capped before it emits.
-            var found = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            int n = found != null ? found.Length : 0;
+            WarmSprayRegistry();
+            if (!clampDirty && clampPs != null) return;
+            int n = sprayRegistry.Count;
             int cap = Mathf.Max(n, 32);
             int keep = clampPs != null ? clampN : 0;
             if (clampPrevPs == null || clampPrevPs.Length < Mathf.Max(keep, cap))
@@ -1106,7 +1141,7 @@ namespace SkiView
             clampN = 0;
             for (int i = 0; i < n; i++)
             {
-                var ps = found[i];
+                var ps = sprayRegistry[i];
                 if (ps == null) continue;
                 int prev = -1;
                 for (int p = 0; p < clampPrevN; p++) if (clampPrevPs[p] == ps) { prev = p; break; }
@@ -1132,7 +1167,7 @@ namespace SkiView
                 clampOtherMax[clampN] = kind == KindOther ? OtherSprayMax(nm) : 320;
                 clampN++;
             }
-            clampCacheUntilFrame = frame + 8;   // cheap periodic re-scan; FindObjects only on refresh, not every frame
+            clampDirty = false;
         }
 
         static int CountAlive(byte kind, bool matchKind)
