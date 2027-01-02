@@ -82,7 +82,7 @@ namespace SkiView
                 go.transform.position = t.position; go.transform.localScale = Vector3.one * d0;
                 go.AddComponent<MeshFilter>().sharedMesh = sphere;
                 var r = go.AddComponent<MeshRenderer>(); r.allowOcclusionWhenDynamic = false;
-                r.sharedMaterial = (turn || gate) ? orange : guide ? guideM : preM;
+                r.sharedMaterial = (turn || gate || pre) ? orange : guideM;
                 int tIdx = -1; if (turn && t.name.Length == 5 && t.name[4] >= '1' && t.name[4] <= '6') tIdx = t.name[4] - '1';
                 buoyVis.Add(new Vis { t = go.transform, basePos = t.position, baseScale = Vector3.one * d0, big = turn || gate, wl = t.position.y + d0 * 0.5f - (turn ? 0.09f : 0.115f), turnIdx = tIdx });
             }
@@ -126,8 +126,8 @@ namespace SkiView
             foreach (var mr in course.GetComponentsInChildren<MeshRenderer>(true))
             {
                 if (mr == null || !mr.name.EndsWith("_vis")) continue;
-                bool turn = mr.name.StartsWith("Turn"), gate = mr.name.StartsWith("Gate");
-                if (!turn && !gate) continue;
+                bool turn = mr.name.StartsWith("Turn"), gate = mr.name.StartsWith("Gate"), pre = mr.name.StartsWith("PreGate");
+                if (!turn && !gate && !pre) continue;
                 mr.SetPropertyBlock(null);
                 mr.sharedMaterial = orange;
             }
