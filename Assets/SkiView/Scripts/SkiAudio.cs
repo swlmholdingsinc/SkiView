@@ -30,6 +30,7 @@ namespace SkiView
         float rpm01, rpmVel, lastSpeed, loadBump, skierLoad, offThrottle, camBoat, camSkier, camAmb, duckBoat, duckSkier, duckAmb, duckMusic;
         Camera audioCam; int musicArg = -1; string sfxArg; bool sfxArgRead;
         float duckUntil, duckRelease = 1.2f, dBoat, dSkier, dAmb, dMusic;
+        bool ambBedClip;
         float sprayPrev, sprayEnv, roosterEnv, ropeLoadEnv, ropeLoadPrev; bool ropeWasSlack;
         int ui = 0; float plowT = -1f, sinkPlungeAt = -1f, washAt = -1f, throttleUpT = -1f;
         float dopplerRestoreAt = -1f; SkiViewGame.CamMode camModePrev; bool camModeInit;
@@ -603,6 +604,7 @@ namespace SkiView
             for (int i = 0; i < ambSrcs.Length; i++) ambSrcs[i].Stop();
             if (c == null) return;
             ambA.clip = c; ambB.clip = c; ambA.loop = ambB.loop = false;
+            ambBedClip = c.name.StartsWith("amb_bed_");
             float cl = ReadyLen(c); ambA.time = cl > 2f ? Random.Range(0f, cl * 0.5f) : 0f; ambA.volume = 0f; ambA.Play(); ambOnA = true;
             ambSwapAt = cl > 2f ? Time.time + (cl - ambA.time) - 1f : 0f;
         }
@@ -610,7 +612,7 @@ namespace SkiView
         {
             if (ambA.clip == null) return;
             float boatMph = game.BoatSpeed * 2.237f, side = boatMph > 20f ? -3f : boatMph < 10f ? 0f : -3f * (boatMph - 10f) / 10f;   // boat over ambient
-            float target = Db((ambA.clip.name.StartsWith("amb_bed_") ? -6f : -14f) + GAmb + side);   // pass 5/8: amb_bed_* beds at Src -6 (Master only), old amb_lake_* at -14
+            float target = Db((ambBedClip ? -6f : -14f) + GAmb + side);   // pass 5/8: amb_bed_* beds at Src -6 (Master only), old amb_lake_* at -14
             var on = ambOnA ? ambA : ambB; var off = ambOnA ? ambB : ambA;
             if (ambSwapAt > 0f && Time.time >= ambSwapAt) { off.time = 0f; off.volume = 0f; off.Play(); ambOnA = !ambOnA; var t = on; on = off; off = t; float ocl = ReadyLen(on.clip); ambSwapAt = ocl > 2f ? Time.time + ocl - 1f : 0f; }
             on.volume = Mathf.MoveTowards(on.volume, target, dt / 1.0f * Mathf.Max(target, 0.05f));

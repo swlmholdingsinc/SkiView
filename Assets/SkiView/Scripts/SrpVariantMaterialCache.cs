@@ -38,11 +38,14 @@ namespace SkiView
         {
             foreach (var kv in cache)
             {
-                if (kv.Value != null)
+                if (kv.Value == null) continue;
+                foreach (var mat in kv.Value.Values)
                 {
-                    if (Application.isPlaying) UnityEngine.Object.Destroy(kv.Value);
-                    else UnityEngine.Object.DestroyImmediate(kv.Value);
+                    if (mat == null) continue;
+                    if (Application.isPlaying) UnityEngine.Object.Destroy(mat);
+                    else UnityEngine.Object.DestroyImmediate(mat);
                 }
+                kv.Value.Clear();
             }
             cache.Clear();
             baseLookup.Clear();

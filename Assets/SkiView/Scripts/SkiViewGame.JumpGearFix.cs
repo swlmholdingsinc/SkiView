@@ -51,21 +51,39 @@ namespace SkiView
         {
             TrimJumpTorso(dt);
             if (!JumpGearOn || rig == null || rig.animator == null) return;
-            var an = rig.animator;
-            foreach (var (ski, fb, tb) in new[] { (jumpSkiL, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes), (jumpSkiR, HumanBodyBones.RightFoot, HumanBodyBones.RightToes) })
+            LockOneJumpBoot(jumpSkiL, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes);
+            LockOneJumpBoot(jumpSkiR, HumanBodyBones.RightFoot, HumanBodyBones.RightToes);
+        }
+
+        void LockOneJumpBoot(Transform ski, HumanBodyBones fb, HumanBodyBones tb)
+        {
+            if (ski == null || !ski.gameObject.activeInHierarchy || rig == null) return;
+            var foot = RigBone(fb); var toe = RigBone(tb);
+            var boot = JumpBoot(ski); if (foot == null || boot == null) return;
+            if (toe != null)
             {
-                if (ski == null || !ski.gameObject.activeInHierarchy) continue;
-                var foot = an.GetBoneTransform(fb); var toe = an.GetBoneTransform(tb);
-                var boot = ski.Find("Boot"); if (foot == null || boot == null) continue;
-                if (toe != null)
-                {
-                    Vector3 cur = toe.position - foot.position;
-                    Vector3 want = ski.forward * cur.magnitude * 0.9f - ski.up * Mathf.Max(0f, rig.ankleAboveSole - 0.02f);
-                    foot.rotation = Quaternion.FromToRotation(cur, want) * foot.rotation;
-                }
-                Vector3 ankle = boot.position + boot.rotation * new Vector3(0f, 0.012f + rig.ankleAboveSole, 0.068f);   // unscaled offset (boot may be scaled)
-                ski.position += foot.position - ankle;
+                Vector3 cur = toe.position - foot.position;
+                Vector3 want = ski.forward * cur.magnitude * 0.9f - ski.up * Mathf.Max(0f, rig.ankleAboveSole - 0.02f);
+                foot.rotation = Quaternion.FromToRotation(cur, want) * foot.rotation;
             }
+            Vector3 ankle = boot.position + boot.rotation * new Vector3(0f, 0.012f + rig.ankleAboveSole, 0.068f);   // unscaled offset (boot may be scaled)
+            ski.position += foot.position - ankle;
+        }
+
+        Transform jumpBootL, jumpBootR; Transform jumpBootOwnerL, jumpBootOwnerR;
+        Transform JumpBoot(Transform ski)
+        {
+            if (ski == jumpSkiL)
+            {
+                if (jumpBootOwnerL != ski) { jumpBootOwnerL = ski; jumpBootL = ski != null ? ski.Find("Boot") : null; }
+                return jumpBootL;
+            }
+            if (ski == jumpSkiR)
+            {
+                if (jumpBootOwnerR != ski) { jumpBootOwnerR = ski; jumpBootR = ski != null ? ski.Find("Boot") : null; }
+                return jumpBootR;
+            }
+            return ski != null ? ski.Find("Boot") : null;
         }
 
         /// <summary>#125: the keyframe torso angles are WORLD, from vertical. The rig's hinge (jumpPitchDeg) does not map 1:1 to the
@@ -75,7 +93,7 @@ namespace SkiView
         void TrimJumpTorso(float dt)
         {
             if (rig == null || rig.animator == null || skier == null) return;
-            var hp = rig.animator.GetBoneTransform(HumanBodyBones.Hips); var nk = rig.animator.GetBoneTransform(HumanBodyBones.Neck);
+            var hp = RigBone(HumanBodyBones.Hips); var nk = RigBone(HumanBodyBones.Neck);
             if (hp == null || nk == null) return;
             Vector3 d = nk.position - hp.position; Vector3 f = skier.forward; f.y = 0f; if (f.sqrMagnitude < 1e-6f) return; f.Normalize();
             TorsoWorldDeg = Mathf.Atan2(Vector3.Dot(d, f), d.y) * Mathf.Rad2Deg;
