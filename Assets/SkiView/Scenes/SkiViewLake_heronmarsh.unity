@@ -150987,11 +150987,11 @@ Terrain:
   serializedVersion: 6
   m_TerrainData: {fileID: 15600000, guid: 45a715d9390e277a180cb4f1c6b40a69, type: 2}
   m_TreeDistance: 1200
-  m_TreeBillboardDistance: 155
-  m_TreeCrossFadeLength: 15
+  m_TreeBillboardDistance: 180
+  m_TreeCrossFadeLength: 0
   m_TreeMaximumFullLODCount: 120
-  m_DetailObjectDistance: 80
-  m_DetailObjectDensity: 1
+  m_DetailObjectDistance: 240
+  m_DetailObjectDensity: 0.85
   m_HeightmapPixelError: 8
   m_SplatMapDistance: 20000
   m_HeightmapMinimumLODSimplification: 0

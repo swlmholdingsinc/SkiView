@@ -144449,8 +144449,8 @@ Terrain:
   serializedVersion: 6
   m_TerrainData: {fileID: 15600000, guid: 3ea963f3f9ed23af6bc055db4e7deecc, type: 2}
   m_TreeDistance: 1200
-  m_TreeBillboardDistance: 155
-  m_TreeCrossFadeLength: 15
+  m_TreeBillboardDistance: 180
+  m_TreeCrossFadeLength: 0
   m_TreeMaximumFullLODCount: 120
   m_DetailObjectDistance: 80
   m_DetailObjectDensity: 1
