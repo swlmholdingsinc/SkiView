@@ -204,7 +204,7 @@ public static partial class SkiViewBuilder
 
         // ---------- water: film sheeting down the surface, drips off the top edge, droplets at the foot, foam along the waterline
         var spr = SprayMaterial();
-        var film = SkiSpray.MakeSystem("Ramp_WaterFilm", go.transform, spr, 1200, 2.4f, 0f, new Vector2(0.008f, 0.02f), 0.45f, 1.2f, true);
+        var film = SkiSpray.MakeSystem("Ramp_WaterFilm", go.transform, spr, 180, 2.4f, 0f, new Vector2(0.008f, 0.02f), 0.45f, 1.2f, true);
         film.transform.localPosition = S(0, Ls - 0.12f) + slope * Vector3.up * 0.012f;
         film.transform.localRotation = Quaternion.LookRotation((S(0, 0) - S(0, Ls)).normalized, slope * Vector3.up);
         {
@@ -214,14 +214,14 @@ public static partial class SkiViewBuilder
             var em = film.emission; em.rateOverTime = 350f;
             var r = film.GetComponent<ParticleSystemRenderer>(); r.velocityScale = 0.06f; r.lengthScale = 2.5f;
         }
-        var drips = SkiSpray.MakeSystem("Ramp_EdgeDrips", go.transform, spr, 600, 0.9f, 1f, new Vector2(0.01f, 0.025f), 0.55f, 1f, true);
+        var drips = SkiSpray.MakeSystem("Ramp_EdgeDrips", go.transform, spr, 80, 0.9f, 1f, new Vector2(0.01f, 0.025f), 0.55f, 1f, true);
         drips.transform.localPosition = new Vector3(0, H - 0.03f, 0.05f); drips.transform.localRotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
         { var sh = drips.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(rd.width, 0.01f, 0.01f); var mm = drips.main; mm.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.35f); var em = drips.emission; em.rateOverTime = 260f; }
-        var foot = SkiSpray.MakeSystem("Ramp_FootSplash", go.transform, spr, 600, 0.55f, 1f, new Vector2(0.012f, 0.03f), 0.5f, 1.1f, true);
+        var foot = SkiSpray.MakeSystem("Ramp_FootSplash", go.transform, spr, 80, 0.55f, 1f, new Vector2(0.012f, 0.03f), 0.5f, 1.1f, true);
         foot.transform.localPosition = S(0, 0.05f); foot.transform.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.back);
         { var sh = foot.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(rd.width, 0.05f, 0.01f); var mm = foot.main; mm.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 1.1f); var em = foot.emission; em.rateOverTime = 320f; }
         builtRampFx.AddRange(new[] { film, drips, foot });
-        builtRampFoam = SkiSpray.MakeFlatSystem("Ramp_WaterlineFoam", go.transform, SprayMaterial("foam"), 900, 3.0f, new Vector2(0.18f, 0.42f), 0.4f, 1.8f);
+        builtRampFoam = SkiSpray.MakeFlatSystem("Ramp_WaterlineFoam", go.transform, SprayMaterial("foam"), 120, 3.0f, new Vector2(0.18f, 0.42f), 0.4f, 1.8f);
         { var mm = builtRampFoam.main; mm.simulationSpace = ParticleSystemSimulationSpace.World; }
         // waterline polyline (world): toe, both aprons where they cross the water, the front skirt
         var wlp = new List<Vector3>();

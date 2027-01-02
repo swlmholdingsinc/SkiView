@@ -934,7 +934,7 @@ namespace SkiView
         static int clampLateFrame = -1;
         static ParticleSystem.Particle[] clampBuf;
 
-        static bool NameHas(string nm, string token) => nm != null && nm.IndexOf(token, System.StringComparison.Ordinal) >= 0;
+        static bool NameHas(string nm, string token) => nm != null && nm.IndexOf(token, System.StringComparison.OrdinalIgnoreCase) >= 0;
 
         static bool IsWakeName(string nm) =>
             NameHas(nm, "Boat") || NameHas(nm, "Wake") || NameHas(nm, "Prop");
@@ -950,6 +950,34 @@ namespace SkiView
             if (NameHas(nm, "Spray_Mist") || nm == "SprayMist") return true;
             return false;
         }
+
+        /// <summary>Spray / foam / water FX, including ramp systems spawned after start. Wake names stay in the wake bucket.</summary>
+        static bool IsSprayFoamWaterFx(ParticleSystem ps, string nm)
+        {
+            if (ps == null) return false;
+            if (IsSkierSprayName(nm) || IsWakeName(nm)) return true;
+            if (NameHas(nm, "Spray") || NameHas(nm, "Foam") || NameHas(nm, "Ramp") || NameHas(nm, "Crash")
+                || NameHas(nm, "Plow") || NameHas(nm, "Mist") || NameHas(nm, "Film") || NameHas(nm, "Drip")
+                || NameHas(nm, "Splash") || NameHas(nm, "Droplet") || NameHas(nm, "WaterLook") || NameHas(nm, "Rooster"))
+                return true;
+            var tag = ps.gameObject.tag;
+            if (NameHas(tag, "Spray") || NameHas(tag, "Foam") || NameHas(tag, "Water")) return true;
+            var t = ps.transform;
+            for (int i = 0; i < 6 && t != null; i++, t = t.parent)
+            {
+                if (t.GetComponent<SkiSpray>() != null) return true;
+                string pn = t.name;
+                if (NameHas(pn, "JumpRamp") || NameHas(pn, "SkierWaterFx") || NameHas(pn, "Spray") || NameHas(pn, "Foam"))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>Call when ramp / water FX are spawned after start so the next clamp re-scans immediately.</summary>
+        public static void NotifySprayFxChanged() { clampCacheUntilFrame = -1; }
+
+        /// <summary>Run the final cap pass now. RampWaterFx calls this after Emit so PerfLog.Tick (end of Update) sees the caps.</summary>
+        public static void ClampSprayFxNow() { ApplyFinalSprayClamp(); }
 
         static int SprayPriority(string nm)
         {
@@ -1031,7 +1059,8 @@ namespace SkiView
         {
             int frame = Time.frameCount;
             if (clampPs != null && frame < clampCacheUntilFrame) return;
-            var found = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            // Include inactive so a ramp spawned or toggled after start is still capped before it emits.
+            var found = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             int n = found != null ? found.Length : 0;
             if (clampPs == null || clampPs.Length < n)
             {
@@ -1047,7 +1076,10 @@ namespace SkiView
                 var ps = found[i];
                 if (ps == null) continue;
                 string nm = ps.name;
-                byte kind = IsWakeName(nm) ? KindWake : (IsSkierSprayName(nm) ? KindSkier : KindOther);
+                // Keep every ParticleSystem in the cache so the 10-system cap matches PerfLog, including ramp FX
+                // spawned after start. Spray/foam/water names and JumpRamp children are treated as water FX.
+                bool waterFx = IsSprayFoamWaterFx(ps, nm);
+                byte kind = IsWakeName(nm) ? KindWake : (IsSkierSprayName(nm) || (waterFx && ps.GetComponentInParent<SkiSpray>() != null) ? KindSkier : KindOther);
                 clampPs[clampN] = ps;
                 clampR[clampN] = ps.GetComponent<ParticleSystemRenderer>();
                 clampKind[clampN] = kind;
@@ -1055,7 +1087,7 @@ namespace SkiView
                 clampOtherMax[clampN] = kind == KindOther ? OtherSprayMax(nm) : 320;
                 clampN++;
             }
-            clampCacheUntilFrame = frame + 20;
+            clampCacheUntilFrame = frame + 8;   // cheap periodic re-scan; FindObjects only on refresh, not every frame
         }
 
         static int CountAlive(byte kind, bool matchKind)

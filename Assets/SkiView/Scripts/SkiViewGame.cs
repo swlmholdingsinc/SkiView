@@ -1211,6 +1211,7 @@ namespace SkiView
             }
 
             WaterFx();
+            SkiSpray.ClampSprayFxNow();   // after ramp/crash/plow Emit, before PerfLog.Tick
             if (mode == Mode.Fallen) FloatFallenSki();
             // water shader globals
             Shader.SetGlobalFloat(ID_Time, presenting ? iCurSimTime : simTime);   // P1a: wake/splash stamps are raw sim time
