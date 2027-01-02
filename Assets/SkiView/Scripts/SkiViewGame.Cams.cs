@@ -353,7 +353,7 @@ namespace SkiView
             if (!string.IsNullOrEmpty(n) && float.TryParse(n, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) && v >= 0.005f && v <= 1f) diag11Near = v;
             string c = SkiViewArgs.Get("cam"); c = c == null ? "" : c.Trim().ToLowerInvariant();
             shortsCamSide11 = c == "shorts" || c == "fullbody" ? 1 : c == "shortsr" || c == "fullbodyr" ? -1 : 0;
-            Debug.Log("[SkiView] diagcam11 cam=" + (c.Length > 0 ? c : "-") + " nearclip_override=" + (diag11Near > 0f ? diag11Near.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) : "off") + " shorts=" + shortsCamSide11);
+            if (DiagLog) Debug.Log("[SkiView] diagcam11 cam=" + (c.Length > 0 ? c : "-") + " nearclip_override=" + (diag11Near > 0f ? diag11Near.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) : "off") + " shorts=" + shortsCamSide11);
         }
         Transform Diag11Bone(ref Transform t, string name)
         {
@@ -390,7 +390,7 @@ namespace SkiView
             if (diag11LogN == 299 || diag11LogN == 1199)   // dev11 lowaa probe: which camera does Camera.main return after LAKE READY, and does it carry URP data?
             {
                 var m = Camera.main; int tagged = 0; foreach (var c in Camera.allCameras) if (c.CompareTag("MainCamera")) tagged++;
-                Debug.Log("[SkiView] diagcam11 lowaaprobe f=" + Time.frameCount + " Camera.main=" + (m != null ? m.name + " id=" + m.GetInstanceID() + " urp=" + (m.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() != null) + " depth=" + m.depth : "null")
+                if (DiagLog) Debug.Log("[SkiView] diagcam11 lowaaprobe f=" + Time.frameCount + " Camera.main=" + (m != null ? m.name + " id=" + m.GetInstanceID() + " urp=" + (m.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() != null) + " depth=" + m.depth : "null")
                     + " gameCam=" + cam.name + " tag=" + cam.tag + " id=" + cam.GetInstanceID() + " urp=" + (cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() != null)
                     + " aa=" + (cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() is var u && u != null ? u.antialiasing + "/" + u.antialiasingQuality : "na") + " taggedEnabled=" + tagged + " allCameras=" + Camera.allCamerasCount);
             }
@@ -400,7 +400,7 @@ namespace SkiView
             var la = Diag11Bone(ref diag11LArm, "mixamorig:LeftArm"); var lf = Diag11Bone(ref diag11LFore, "mixamorig:LeftForeArm"); var lh = Diag11Bone(ref diag11LHand, "mixamorig:LeftHand");
             string D(Transform t) => t == null ? "na" : Vector3.Distance(cp, t.position).ToString("0.000", ci);
             string Z(Transform t) => t == null ? "na" : Vector3.Dot(t.position - cp, cfw).ToString("0.000", ci);
-            Debug.Log("[SkiView] diagcam11 shot=" + shot + " f=" + Time.frameCount + " near=" + cam.nearClipPlane.ToString("0.000", ci) + " fov=" + cam.fieldOfView.ToString("0.0", ci)
+            if (DiagLog) Debug.Log("[SkiView] diagcam11 shot=" + shot + " f=" + Time.frameCount + " near=" + cam.nearClipPlane.ToString("0.000", ci) + " fov=" + cam.fieldOfView.ToString("0.0", ci)
                 + " camToLeftArm_m=" + D(la) + " depth_LeftArm=" + Z(la) + " depth_LeftForeArm=" + Z(lf) + " depth_LeftHand=" + Z(lh) + " override=" + (diag11Near > 0f ? "on" : "off"));
         }
 #else

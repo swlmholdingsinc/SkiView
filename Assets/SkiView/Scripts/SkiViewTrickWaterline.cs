@@ -19,6 +19,7 @@ namespace SkiView
             var go = new GameObject("SkiViewTrickWaterline") { hideFlags = HideFlags.HideAndDontSave }; DontDestroyOnLoad(go); go.AddComponent<SkiViewTrickWaterline>();
         }
         static string F(float v) => v.ToString("0.000", IC);
+        public static bool DiagLog = false;
         void Update()
         {
             if (Time.unscaledTime < next) return; next = Time.unscaledTime + 0.5f;
@@ -38,13 +39,13 @@ namespace SkiView
                 if (rf != null) { ry = Mathf.DeltaAngle(skiYaw, rf.eulerAngles.y); rFootY = rf.position.y - b.max.y; }
             }
             if (Time.timeSinceLevelLoad > 1f && !applied && bot < 0f && top < 0.30f) d.Add(top);   // on-water samples only (airborne tricks excluded)
-            if (logs < 14) { logs++; Debug.Log("[SkiView] trickwl t=" + F(Time.timeSinceLevelLoad) + " waterY=" + F(wy) + " deckTop-water=" + F(top) + " hullMin-water=" + F(bot) + " skiLocalY=" + F(ts.localPosition.y) + " skiYaw=" + F(skiYaw) + " frontFootYawVsSki=" + F(fy) + " rearFootYawVsSki=" + F(ry) + " frontFootAboveDeck=" + F(fFootY) + " rearFootAboveDeck=" + F(rFootY) + (water == null ? " (no SkiView/Water renderer, y=0)" : "")); }
+            if (logs < 14) { logs++; if (DiagLog) Debug.Log("[SkiView] trickwl t=" + F(Time.timeSinceLevelLoad) + " waterY=" + F(wy) + " deckTop-water=" + F(top) + " hullMin-water=" + F(bot) + " skiLocalY=" + F(ts.localPosition.y) + " skiYaw=" + F(skiYaw) + " frontFootYawVsSki=" + F(fy) + " rearFootYawVsSki=" + F(ry) + " frontFootAboveDeck=" + F(fFootY) + " rearFootAboveDeck=" + F(rFootY) + (water == null ? " (no SkiView/Water renderer, y=0)" : "")); }
             if (!applied && d.Count >= 6)
             {
                 applied = true; var s = new List<float>(d); s.Sort(); float med = s[s.Count / 2];
                 float dy = Mathf.Clamp(TargetAbove - med, 0f, 0.30f);
                 ts.position += Vector3.up * dy;
-                Debug.Log("[SkiView] trickwl APPLY medianDeckTop-water=" + F(med) + " lift=" + F(dy) + " -> deckTop-water=" + F(med + dy) + " newSkiLocalY=" + F(ts.localPosition.y));
+                if (DiagLog) Debug.Log("[SkiView] trickwl APPLY medianDeckTop-water=" + F(med) + " lift=" + F(dy) + " -> deckTop-water=" + F(med + dy) + " newSkiLocalY=" + F(ts.localPosition.y));
             }
         }
     }

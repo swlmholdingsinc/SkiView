@@ -360,6 +360,7 @@ namespace SkiView
             return c;
         }
 
+        public static bool DiagLog = false;
         void LateUpdate()
         {
             if (!Enabled) return;   // off: no systems, no globals, no work
@@ -378,7 +379,7 @@ namespace SkiView
 
             if (s.Phase != W1CutPhase.None)
             {
-                Debug.Log($"[SkiView] w1cut phase={s.Phase} side={s.Side} edge={s.Edge01:0.00} deg={s.EdgeDeg:0.0} speed={s.SpeedMs:0.00} load={s.Load01:0.00} omega={s.Omega01:0.00} frame={s.Frame}");
+                if (DiagLog) Debug.Log($"[SkiView] w1cut phase={s.Phase} side={s.Side} edge={s.Edge01:0.00} deg={s.EdgeDeg:0.0} speed={s.SpeedMs:0.00} load={s.Load01:0.00} omega={s.Omega01:0.00} frame={s.Frame}");
                 loggedOn = true;
             }
 

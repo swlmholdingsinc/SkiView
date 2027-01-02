@@ -299,7 +299,7 @@ namespace SkiView
             bool desktop = !Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer;   // Colin 05 / Holly 2.3: phones + WebGL stay cutout
             int on = desktop && !Env6nOff("SKIVIEW_A2C6N") && EffMsaa6n(cam) > 1 ? 1 : 0;
             if (on == a2cScreen6n) return; a2cScreen6n = on; SetA2C6n(on == 1);
-            Debug.Log($"[SkiView] 6d2n a2c screen={(on == 1 ? "ON" : "OFF")} effMSAA={EffMsaa6n(cam)} mats={mHairA2C6n.Count} (lash/brow + hair cards; SKIVIEW_A2C6N)");
+            if (SkiViewGame.DiagLog) Debug.Log($"[SkiView] 6d2n a2c screen={(on == 1 ? "ON" : "OFF")} effMSAA={EffMsaa6n(cam)} mats={mHairA2C6n.Count} (lash/brow + hair cards; SKIVIEW_A2C6N)");
         }
 
         // ======================= 6d2n3 EYECATCH6N3 (Diego, Nov 27 2026; Holly v4c README 3; Justin 644bb2f9: 211 gate = LDR Neutral, so this lives in OUR scripts) =======================
@@ -873,9 +873,9 @@ namespace SkiView
                 for (int si = 0; si < tm.Length; si++) { if (tm[si] == corneaHole6n3) twHoles++; else if (si < tw.sharedMesh.subMeshCount) twReal += (int)(tw.sharedMesh.GetIndexCount(si) / 3); }
             }
             int drawnTris = tris - twAll + twReal, drawnDraws = draws - twHoles, drawnHead = mhTris - twAll + twReal;
-            Debug.Log($"[SkiView] 6d2i budget cam={camMode} athlete={AthleteIdx} skier_tris={tris} no_gear_tris={tris - gearTris} gear_tris={gearTris} draws={draws} mh_tris={mhTris} mh_draws={mhDraws} mh={(mhShown211 ? 1 : 0)}{lodInfo}");
+            if (DiagLog) Debug.Log($"[SkiView] 6d2i budget cam={camMode} athlete={AthleteIdx} skier_tris={tris} no_gear_tris={tris - gearTris} gear_tris={gearTris} draws={draws} mh_tris={mhTris} mh_draws={mhDraws} mh={(mhShown211 ? 1 : 0)}{lodInfo}");
             { bool hero = camMode == CamMode.FaceCloseUp || (camMode == CamMode.CloseChase && HeroCloseChase6n()) || ForceLod211 == 0;   // 6d2n: one explicit non-hero gate line (Justin: head <= 8k, skier <= 22k outside face/close chase)
-              Debug.Log($"[SkiView] 6d2n budget hero={(hero ? 1 : 0)} cam={camMode} camDist={heroDist6n:0.00} m (hero <= {HERO6N_DIST:0.0}) forced={mhForced211} head_tris={drawnHead} skier_tris={drawnTris} gate={(hero ? "EXEMPT" : (drawnHead <= 8000 && drawnTris <= 22000 ? "PASS" : "FAIL"))} gate drawn_tris={drawnTris} drawn_draws={drawnDraws} (raw tris={tris} raw draws={draws}; twin counted {twAll} drawn {twReal}, {twHoles} disabled slots)"); }
+              if (DiagLog) Debug.Log($"[SkiView] 6d2n budget hero={(hero ? 1 : 0)} cam={camMode} camDist={heroDist6n:0.00} m (hero <= {HERO6N_DIST:0.0}) forced={mhForced211} head_tris={drawnHead} skier_tris={drawnTris} gate={(hero ? "EXEMPT" : (drawnHead <= 8000 && drawnTris <= 22000 ? "PASS" : "FAIL"))} gate drawn_tris={drawnTris} drawn_draws={drawnDraws} (raw tris={tris} raw draws={draws}; twin counted {twAll} drawn {twReal}, {twHoles} disabled slots)"); }
         }
 
         // 6d2n7 LODLOG (Nora/Colin: which skier LOD does a plate camera see?): per enabled camera, the root LODGroup's active LOD (forced or by

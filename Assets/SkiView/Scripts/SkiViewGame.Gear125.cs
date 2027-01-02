@@ -28,7 +28,7 @@ namespace SkiView
         // Off: env SKIVIEW_ARMPITR211=0 or arg -noarmpitR. Default ON.
         const string ARMPITR_KEY211 = "SK_armpit_R_corrective";
         static int armpitR211 = -1;
-        static bool ArmpitROn211 { get { if (armpitR211 < 0) { bool off = System.Environment.GetEnvironmentVariable("SKIVIEW_ARMPITR211") == "0" || System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a == "-noarmpitR"); armpitR211 = off ? 0 : 1; Debug.Log("[SkiView] armpitR211 " + (off ? "OFF" : "ON") + " (body SK_armpit_R_corrective, w = Smooth(-fwdR, 25, 35)) (SKIVIEW_ARMPITR211 / -noarmpitR), 6d2l"); } return armpitR211 == 1; } }
+        static bool ArmpitROn211 { get { if (armpitR211 < 0) { bool off = System.Environment.GetEnvironmentVariable("SKIVIEW_ARMPITR211") == "0" || System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a == "-noarmpitR"); armpitR211 = off ? 0 : 1; if (DiagLog) Debug.Log("[SkiView] armpitR211 " + (off ? "OFF" : "ON") + " (body SK_armpit_R_corrective, w = Smooth(-fwdR, 25, 35)) (SKIVIEW_ARMPITR211 / -noarmpitR), 6d2l"); } return armpitR211 == 1; } }
         readonly List<SkinnedMeshRenderer> armpitSmr211 = new List<SkinnedMeshRenderer>(); readonly List<int> armpitIdx211 = new List<int>();
         Animator armpitAnim211; string armpitIdxTxt211 = ""; float armpitLastW211 = -1f, armpitNextLog211; int armpitLastFd211 = -1;
         void ArmpitR211(float fwdR)
@@ -43,14 +43,14 @@ namespace SkiView
                     armpitSmr211.Add(smr); armpitIdx211.Add(ix); sb.Append(sb.Length > 0 ? " " : "").Append(smr.name.Contains("LOD1") ? "L1" : smr.name.Contains("LOD2") ? "L2" : smr.name.Contains("LOD0") ? "L0" : smr.name).Append('=').Append(ix);
                 }
                 armpitIdxTxt211 = sb.Length > 0 ? sb.ToString() : "none";
-                Debug.Log("[SkiView] armpitR211 bound key=" + ARMPITR_KEY211 + " idx " + armpitIdxTxt211 + " on " + rig.animator.name);
+                if (DiagLog) Debug.Log("[SkiView] armpitR211 bound key=" + ARMPITR_KEY211 + " idx " + armpitIdxTxt211 + " on " + rig.animator.name);
                 // 6d2m armpitR CHECK: per SMR under the rider, key index (Unity 0-based; Nora's Blender numbering counts Basis), non-zero delta count and max |delta|
                 foreach (var smr in rig.animator.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
                     var m = smr.sharedMesh; if (m == null) continue; int ix = m.GetBlendShapeIndex(ARMPITR_KEY211);
                     string st = "no-key";
                     if (ix >= 0) { var dv = new Vector3[m.vertexCount]; m.GetBlendShapeFrameVertices(ix, m.GetBlendShapeFrameCount(ix) - 1, dv, new Vector3[m.vertexCount], new Vector3[m.vertexCount]); int nz = 0; float mx = 0f; for (int k = 0; k < dv.Length; k++) { float d = dv[k].magnitude; if (d > 1e-5f) nz++; if (d > mx) mx = d; } st = string.Format(System.Globalization.CultureInfo.InvariantCulture, "idx={0}/{1} frames={2} nzVerts={3}/{4} maxDelta={5:0.0000}m", ix, m.blendShapeCount, m.GetBlendShapeFrameCount(ix), nz, m.vertexCount, mx); }
-                    Debug.Log("[SkiView] armpitR211 CHECK smr=" + smr.name + " mesh=" + m.name + " " + st + " enabled=" + smr.enabled + " active=" + smr.gameObject.activeInHierarchy);
+                    if (DiagLog) Debug.Log("[SkiView] armpitR211 CHECK smr=" + smr.name + " mesh=" + m.name + " " + st + " enabled=" + smr.enabled + " active=" + smr.gameObject.activeInHierarchy);
                 }
             }
             float w = SkierCorrectiveShapes.Rank3CorrectivesPc ? SkierCorrectiveShapes.Smooth(-fwdR, 25f, 35f) * 100f : 0f;   // rank #3: armpitR211 off on phone/WebGL (write 0 so a prior weight does not stick)
@@ -64,8 +64,8 @@ namespace SkiView
             if (dump || (Mathf.Abs(w - armpitLastW211) >= 5f && Time.unscaledTime >= armpitNextLog211))
             {
                 armpitLastFd211 = fdA; armpitLastW211 = w; armpitNextLog211 = Time.unscaledTime + 1f;
-                Debug.Log(string.Format(System.Globalization.CultureInfo.InvariantCulture, "[SkiView] armpitR211 ON key={0} idx {1} f={2} fwdR={3:0.0} w={4:0.0}", ARMPITR_KEY211, armpitIdxTxt211, fdOnA ? fdA.ToString() : "fc" + Time.frameCount, fwdR, w));
-                if (dump && fdA <= 7) { var rb = new System.Text.StringBuilder(); for (int i = 0; i < armpitSmr211.Count; i++) { var s = armpitSmr211[i]; if (s == null) continue; rb.Append(' ').Append(s.name).Append(":vis=").Append(s.isVisible ? 1 : 0).Append(",en=").Append(s.enabled ? 1 : 0).Append(",w=").Append(s.GetBlendShapeWeight(armpitIdx211[i]).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)); } Debug.Log("[SkiView] armpitR211 CHECK f=" + fdA + rb); }   // 6d2m: which SMR renders and its weight readback
+                if (DiagLog) Debug.Log(string.Format(System.Globalization.CultureInfo.InvariantCulture, "[SkiView] armpitR211 ON key={0} idx {1} f={2} fwdR={3:0.0} w={4:0.0}", ARMPITR_KEY211, armpitIdxTxt211, fdOnA ? fdA.ToString() : "fc" + Time.frameCount, fwdR, w));
+                if (dump && fdA <= 7) { var rb = new System.Text.StringBuilder(); for (int i = 0; i < armpitSmr211.Count; i++) { var s = armpitSmr211[i]; if (s == null) continue; rb.Append(' ').Append(s.name).Append(":vis=").Append(s.isVisible ? 1 : 0).Append(",en=").Append(s.enabled ? 1 : 0).Append(",w=").Append(s.GetBlendShapeWeight(armpitIdx211[i]).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)); } if (DiagLog) Debug.Log("[SkiView] armpitR211 CHECK f=" + fdA + rb); }   // 6d2m: which SMR renders and its weight readback
             }
         }
 

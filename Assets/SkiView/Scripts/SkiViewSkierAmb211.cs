@@ -49,6 +49,7 @@ namespace SkiView
             }
         }
 
+        public static bool DiagLog = false;
         void LateUpdate()
         {
             if (!on) return;
@@ -59,7 +60,7 @@ namespace SkiView
             SphericalHarmonicsL2 s0; if (probes) LightProbes.GetInterpolatedProbe(t.position + Vector3.up * 1.2f, rs[0], out s0); else s0 = RenderSettings.ambientProbe;
             sh[0] = Desat(s0, k); mpb ??= new MaterialPropertyBlock();
             for (int i = 0; i < rs.Count; i++) { var r = rs[i]; if (r == null) continue; if (r.lightProbeUsage != LightProbeUsage.CustomProvided) r.lightProbeUsage = LightProbeUsage.CustomProvided; r.GetPropertyBlock(mpb); mpb.CopySHCoefficientArraysFrom(sh); r.SetPropertyBlock(mpb); }
-            if (logged < 3 && (Time.frameCount % 600 == 90)) { logged++; Debug.Log($"[SkiView] skieramb211 f{Time.frameCount} k={k:0.00} renderers={rs.Count} src={(probes ? "probes" : "ambientProbe")} L0 rgb=({s0[0, 0]:0.000},{s0[1, 0]:0.000},{s0[2, 0]:0.000})->({sh[0][0, 0]:0.000},{sh[0][1, 0]:0.000},{sh[0][2, 0]:0.000})"); }
+            if (logged < 3 && (Time.frameCount % 600 == 90)) { logged++; if (DiagLog) Debug.Log($"[SkiView] skieramb211 f{Time.frameCount} k={k:0.00} renderers={rs.Count} src={(probes ? "probes" : "ambientProbe")} L0 rgb=({s0[0, 0]:0.000},{s0[1, 0]:0.000},{s0[2, 0]:0.000})->({sh[0][0, 0]:0.000},{sh[0][1, 0]:0.000},{sh[0][2, 0]:0.000})"); }
         }
 
         void OnDisable() { for (int i = 0; i < rs.Count; i++) if (rs[i] != null) rs[i].lightProbeUsage = usage[i]; }

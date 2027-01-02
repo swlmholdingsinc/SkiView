@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -9,14 +8,23 @@ using UnityEngine.Rendering.Universal;
 using SkiView;
 
 /// <summary>
-/// Batchmode entry point for Blake's proxy perf gate v2:
+/// Headless batchmode entry point for Blake's proxy perf gate v2:
 ///   Unity.exe -batchmode -projectPath ... -executeMethod SkiViewBenchRunner.Run -skiviewBench
-/// Runs with graphics on (no -nographics), iOS build target, Mobile quality tier, 2868x1320 Game view,
-/// enters Play Mode, runs the deterministic Bench route across all 13 lakes + cedarbend soak, flushes CSVs,
-/// and exits with EditorApplication.Exit(0) (or Exit(1) on hard timeout).
+/// Zero visible Editor windows (never calls EditorWindow.GetWindow); renders the bench camera to an
+/// offscreen 2868x1320 RenderTexture so MainWindowHandle stays 0 and IsWindowVisible stays false.
 /// </summary>
+[InitializeOnLoad]
 public static class SkiViewBenchRunner
 {
+    static SkiViewBenchRunner()
+    {
+        if (SessionState.GetBool("SkiViewBench_Active", false))
+        {
+            startedAt = double.Parse(SessionState.GetString("SkiViewBench_Start", "0"), CultureInfo.InvariantCulture);
+            hardTimeoutS = double.Parse(SessionState.GetString("SkiViewBench_Timeout", "3600"), CultureInfo.InvariantCulture);
+            EditorApplication.update += PollBench;
+        }
+    }
     static double startedAt;
     static double hardTimeoutS = 3600.0;
     static bool exiting;
@@ -38,82 +46,59 @@ public static class SkiViewBenchRunner
         return false;
     }
 
-    static void SetGameViewResolution(int width, int height)
+    static float ParseFloatArg(string flag, string envVar, float fallback)
     {
-        try
-        {
-            var gvSizesType = typeof(Editor).Assembly.GetType("UnityEditor.GameViewSizes");
-            var singleType = typeof(ScriptableSingleton<>).MakeGenericType(gvSizesType);
-            var instance = singleType.GetProperty("instance").GetValue(null, null);
-            var currentGroup = gvSizesType.GetProperty("currentGroup").GetValue(instance, null);
-            var groupType = currentGroup.GetType();
-            var getTotalCount = groupType.GetMethod("GetTotalCount");
-            var getGameViewSize = groupType.GetMethod("GetGameViewSize");
-            int total = (int)getTotalCount.Invoke(currentGroup, null);
-            int targetIdx = -1;
-            for (int i = 0; i < total; i++)
-            {
-                var sz = getGameViewSize.Invoke(currentGroup, new object[] { i });
-                int w = (int)sz.GetType().GetProperty("width").GetValue(sz, null);
-                int h = (int)sz.GetType().GetProperty("height").GetValue(sz, null);
-                if (w == width && h == height) { targetIdx = i; break; }
-            }
-            if (targetIdx < 0)
-            {
-                var gvSizeType = typeof(Editor).Assembly.GetType("UnityEditor.GameViewSize");
-                var gvSizeTypeEnum = typeof(Editor).Assembly.GetType("UnityEditor.GameViewSizeType");
-                var fixedRes = Enum.Parse(gvSizeTypeEnum, "FixedResolution");
-                var newSize = Activator.CreateInstance(gvSizeType, fixedRes, width, height, $"iPhone_{width}x{height}");
-                groupType.GetMethod("AddCustomSize").Invoke(currentGroup, new object[] { newSize });
-                targetIdx = (int)getTotalCount.Invoke(currentGroup, null) - 1;
-            }
-            var gvType = typeof(Editor).Assembly.GetType("UnityEditor.GameView");
-            var gv = EditorWindow.GetWindow(gvType, false, null, false);
-            var selProp = gvType.GetProperty("selectedSizeIndex", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            if (selProp != null && gv != null) selProp.SetValue(gv, targetIdx, null);
-            Debug.Log($"[SkiViewBenchRunner] Game view set to {width}x{height} (idx={targetIdx})");
-        }
-        catch (Exception ex)
-        {
-            Debug.LogWarning("[SkiViewBenchRunner] SetGameViewResolution fallback: " + ex.Message);
-        }
+        string s = GetArg(flag) ?? (envVar != null ? Environment.GetEnvironmentVariable(envVar) : null);
+        if (!string.IsNullOrEmpty(s) && float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v))
+            return v;
+        return fallback;
+    }
+
+    static int ParseIntArg(string flag, string envVar, int fallback)
+    {
+        string s = GetArg(flag) ?? (envVar != null ? Environment.GetEnvironmentVariable(envVar) : null);
+        if (!string.IsNullOrEmpty(s) && int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v))
+            return v;
+        return fallback;
     }
 
     public static void Run()
     {
+        // Keep headless Unity log compact (<50 KB) by suppressing verbose stack traces on LogType.Log
+        Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+        Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
+
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.iOS)
-        {
-            Debug.Log("[SkiViewBenchRunner] Switching active build target to iOS...");
             EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.iOS, BuildTarget.iOS);
-        }
 
         // Mobile quality tier (index 0) and URP renderScale = 1.0
         QualitySettings.SetQualityLevel(0, true);
         if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             urp.renderScale = 1.0f;
 
-        SetGameViewResolution(2868, 1320);
+        double toVal = ParseFloatArg("-skiviewTimeoutS", "SKIVIEW_BENCH_TIMEOUT_S", 3600f);
+        if (toVal > 10.0) hardTimeoutS = toVal;
 
-        string toStr = GetArg("-skiviewTimeoutS") ?? Environment.GetEnvironmentVariable("SKIVIEW_BENCH_TIMEOUT_S");
-        if (!string.IsNullOrEmpty(toStr) && double.TryParse(toStr, NumberStyles.Float, CultureInfo.InvariantCulture, out double tv) && tv > 10.0)
-            hardTimeoutS = tv;
-
-        float soakS = -1f;
-        string soakStr = GetArg("-skiviewSoakS") ?? Environment.GetEnvironmentVariable("SKIVIEW_BENCH_SOAK_S");
-        if (!string.IsNullOrEmpty(soakStr) && float.TryParse(soakStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float sv) && sv > 0f)
-            soakS = sv;
+        float soakS   = ParseFloatArg("-skiviewSoakS",   "SKIVIEW_BENCH_SOAK_S",   -1f);
+        float idleS   = ParseFloatArg("-skiviewIdleS",   "SKIVIEW_BENCH_IDLE_S",   -1f);
+        float slalomS = ParseFloatArg("-skiviewSlalomS", "SKIVIEW_BENCH_SLALOM_S", -1f);
+        float trickS  = ParseFloatArg("-skiviewTrickS",  "SKIVIEW_BENCH_TRICK_S",  -1f);
+        float jumpS   = ParseFloatArg("-skiviewJumpS",   "SKIVIEW_BENCH_JUMP_S",   -1f);
+        int maxLakes  = ParseIntArg("-skiviewLakes",     "SKIVIEW_BENCH_LAKES",    -1);
 
         bool cap60 = HasArg("-skiviewCapture60") || Environment.GetEnvironmentVariable("SKIVIEW_BENCH_CAPTURE60") == "1";
         string outDir = GetArg("-skiviewPerfDir") ?? Environment.GetEnvironmentVariable("SKIVIEW_PERFLOG_DIR");
         string prefix = GetArg("-skiviewPerfPrefix") ?? Environment.GetEnvironmentVariable("SKIVIEW_PERFLOG_PREFIX");
 
-        SkiViewPerfLog.ArmBench(outDir, prefix, cap60, soakS);
+        SkiViewPerfLog.ArmBench(outDir, prefix, cap60, soakS, idleS, slalomS, trickS, jumpS, maxLakes);
         EditorSceneManager.OpenScene("Assets/SkiView/Scenes/SkiViewLake.unity");
 
         startedAt = EditorApplication.timeSinceStartup;
+        SessionState.SetBool("SkiViewBench_Active", true);
+        SessionState.SetString("SkiViewBench_Start", startedAt.ToString("R", CultureInfo.InvariantCulture));
+        SessionState.SetString("SkiViewBench_Timeout", hardTimeoutS.ToString("R", CultureInfo.InvariantCulture));
         exiting = false;
         EditorApplication.update += PollBench;
-        Debug.Log($"[SkiViewBenchRunner] Entering Play Mode (timeout={hardTimeoutS:F0}s, capture60={cap60})");
         EditorApplication.isPlaying = true;
     }
 
@@ -127,7 +112,7 @@ public static class SkiViewBenchRunner
             EditorApplication.update -= PollBench;
             SkiViewPerfLog.FlushAndClose();
             EditorApplication.isPlaying = false;
-            Debug.Log($"[SkiViewBenchRunner] Bench completed cleanly in {elapsed:F1}s -> Exit(0)");
+            SessionState.SetBool("SkiViewBench_Active", false);
             EditorApplication.Exit(0);
         }
         else if (elapsed >= hardTimeoutS)
@@ -137,6 +122,7 @@ public static class SkiViewBenchRunner
             SkiViewPerfLog.FlushAndClose();
             EditorApplication.isPlaying = false;
             Debug.LogError($"[SkiViewBenchRunner] Hard timeout ({hardTimeoutS:F0}s) reached -> Exit(1)");
+            SessionState.SetBool("SkiViewBench_Active", false);
             EditorApplication.Exit(1);
         }
     }

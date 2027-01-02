@@ -17,8 +17,8 @@ namespace SkiView
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            if (System.Environment.GetEnvironmentVariable("SKIVIEW_W2M3FIX") == "0") { Debug.Log("[SkiView] w2m3fix OFF"); return; }
-            var go = new GameObject("SkiViewW2M3Fix"); DontDestroyOnLoad(go); go.AddComponent<SkiViewW2M3Fix>(); Debug.Log("[SkiView] w2m3fix ON (W2F 2k ski mats, crest decal scale)");
+            if (System.Environment.GetEnvironmentVariable("SKIVIEW_W2M3FIX") == "0") { if (DiagLog) Debug.Log("[SkiView] w2m3fix OFF"); return; }
+            var go = new GameObject("SkiViewW2M3Fix"); DontDestroyOnLoad(go); go.AddComponent<SkiViewW2M3Fix>(); if (DiagLog) Debug.Log("[SkiView] w2m3fix ON (W2F 2k ski mats, crest decal scale)");
         }
         static readonly System.Collections.Generic.Dictionary<string, Material> cache = new System.Collections.Generic.Dictionary<string, Material>();
         static Texture2D T(string n) => Resources.Load<Texture2D>("SkisW2/" + n);
@@ -31,16 +31,17 @@ namespace SkiView
             if (alb != null) m.SetTexture("_BaseMap", alb); m.SetColor("_BaseColor", Color.white);
             if (nrm != null) { m.SetTexture("_BumpMap", nrm); m.SetFloat("_BumpScale", 1f); m.EnableKeyword("_NORMALMAP"); }
             if (ms != null) { m.SetTexture("_MetallicGlossMap", ms); m.SetFloat("_Metallic", 1f); m.SetFloat("_Smoothness", 1f); m.EnableKeyword("_METALLICSPECGLOSSMAP"); }
-            Debug.Log("[SkiView] w2m3fix mat " + m.name + " set=" + set + " alb=" + (alb != null) + " nrm=" + (nrm != null) + " ms=" + (ms != null));
+            if (DiagLog) Debug.Log("[SkiView] w2m3fix mat " + m.name + " set=" + set + " alb=" + (alb != null) + " nrm=" + (nrm != null) + " ms=" + (ms != null));
             cache[key + "|" + src.name] = m; cache[key] = m; return m;
         }
+        public static bool DiagLog = false;
         void LateUpdate()
         {
             if (Time.unscaledTime < next) return; next = Time.unscaledTime + 0.5f;
             if (game == null) game = FindFirstObjectByType<SkiViewGame>(); if (game == null || game.skier == null) return;
             foreach (var r in game.skier.GetComponentsInChildren<Renderer>(false))
             {
-                if (r.name.StartsWith("SeeleyCrest_")) { var s = r.bounds.size; if (Mathf.Max(s.x, Mathf.Max(s.y, s.z)) > 1f) { var t = r.transform; float k = 0.23f / Mathf.Max(s.x, Mathf.Max(s.y, s.z)); t.localScale *= k; Debug.Log("[SkiView] w2m3fix crest decal " + t.parent.name + "/" + t.name + " was " + s.ToString("0.00") + " m -> x" + k.ToString("0.0000", IC)); } continue; }
+                if (r.name.StartsWith("SeeleyCrest_")) { var s = r.bounds.size; if (Mathf.Max(s.x, Mathf.Max(s.y, s.z)) > 1f) { var t = r.transform; float k = 0.23f / Mathf.Max(s.x, Mathf.Max(s.y, s.z)); t.localScale *= k; if (DiagLog) Debug.Log("[SkiView] w2m3fix crest decal " + t.parent.name + "/" + t.name + " was " + s.ToString("0.00") + " m -> x" + k.ToString("0.0000", IC)); } continue; }
                 if (!(r is MeshRenderer)) continue;
                 var mats = r.sharedMaterials; bool ch = false;
                 for (int i = 0; i < mats.Length; i++)
@@ -58,13 +59,13 @@ namespace SkiView
                     foreach (var mf in v.GetComponentsInChildren<MeshFilter>(false)) if (mf.name.StartsWith("BindingsV3_LOD0") && mf.sharedMesh != null)
                     { var b = mf.GetComponent<Renderer>().bounds; var lo = game.ski.InverseTransformPoint(b.min); var hi = game.ski.InverseTransformPoint(b.max);
                       var fb = game.ski.Find("FrontBoot"); var rb = game.ski.Find("RearBoot"); var vf = v.Find("FrontBoot"); var vr = v.Find("RearBoot");
-                      Debug.Log("[SkiView] w2m3fix seat " + v.name + " bindings ski-local z " + Mathf.Min(lo.z, hi.z).ToString("0.000", IC) + ".." + Mathf.Max(lo.z, hi.z).ToString("0.000", IC) + " kitFront z=" + (fb != null ? fb.localPosition.z.ToString("0.000", IC) : "-") + " kitRear z=" + (rb != null ? rb.localPosition.z.ToString("0.000", IC) : "-") + " V3 FrontBoot z=" + (vf != null ? game.ski.InverseTransformPoint(vf.position).z.ToString("0.000", IC) : "-") + " V3 RearBoot z=" + (vr != null ? game.ski.InverseTransformPoint(vr.position).z.ToString("0.000", IC) : "-")); }
+                      if (DiagLog) Debug.Log("[SkiView] w2m3fix seat " + v.name + " bindings ski-local z " + Mathf.Min(lo.z, hi.z).ToString("0.000", IC) + ".." + Mathf.Max(lo.z, hi.z).ToString("0.000", IC) + " kitFront z=" + (fb != null ? fb.localPosition.z.ToString("0.000", IC) : "-") + " kitRear z=" + (rb != null ? rb.localPosition.z.ToString("0.000", IC) : "-") + " V3 FrontBoot z=" + (vf != null ? game.ski.InverseTransformPoint(vf.position).z.ToString("0.000", IC) : "-") + " V3 RearBoot z=" + (vr != null ? game.ski.InverseTransformPoint(vr.position).z.ToString("0.000", IC) : "-")); }
             }
             if (!boatLogged && game.boat != null)
             {
                 boatLogged = true;
                 foreach (var mf in game.boat.GetComponentsInChildren<MeshFilter>(true)) { var me = mf.sharedMesh; if (me == null || !mf.name.StartsWith("SkiBoat")) continue; var mr = mf.GetComponent<Renderer>();
-                    for (int i = 0; i < me.subMeshCount; i++) { var sb = me.GetSubMesh(i).bounds; Debug.Log("[SkiView] w2m3fix boat " + mf.name + " sub" + i + " " + (mr != null && i < mr.sharedMaterials.Length && mr.sharedMaterials[i] != null ? mr.sharedMaterials[i].name : "-") + " ctr " + sb.center.ToString("0.00") + " size " + sb.size.ToString("0.00") + " idx " + me.GetSubMesh(i).indexCount); } }
+                    for (int i = 0; i < me.subMeshCount; i++) { var sb = me.GetSubMesh(i).bounds; if (DiagLog) Debug.Log("[SkiView] w2m3fix boat " + mf.name + " sub" + i + " " + (mr != null && i < mr.sharedMaterials.Length && mr.sharedMaterials[i] != null ? mr.sharedMaterials[i].name : "-") + " ctr " + sb.center.ToString("0.00") + " size " + sb.size.ToString("0.00") + " idx " + me.GetSubMesh(i).indexCount); } }
             }
         }
     }

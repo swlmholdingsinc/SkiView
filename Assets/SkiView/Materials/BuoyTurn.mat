@@ -25,7 +25,6 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
-  - _EMISSION
   - _ENVIRONMENTREFLECTIONS_OFF
   - _SPECULARHIGHLIGHTS_OFF
   m_InvalidKeywords: []
@@ -133,7 +132,7 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 0.0452, b: 0.003, a: 1}
-    - _Color: {r: 1, g: 0.0452, b: 0.003, a: 1}
+    - _Color: {r: 1, g: 0.045199975, b: 0.003, a: 1}
     - _EmissionColor: {r: 0.35, g: 0.0158, b: 0.0011, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []

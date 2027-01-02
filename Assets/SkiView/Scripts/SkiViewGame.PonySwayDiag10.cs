@@ -6,12 +6,14 @@ namespace SkiView
     // (_PonySway, _PonyWeightSrc) and the magnitude of the global spring offset _SkiPonySway written by Mh12PonySwayTick.
     public class SkiPonySwayDiag10 : MonoBehaviour
     {
+        public static bool Enabled = false;
         static readonly int ID = Shader.PropertyToID("_SkiPonySway");
         int n; float maxMm;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Boot() { var go = new GameObject("SkiPonySwayDiag10"); go.hideFlags = HideFlags.HideAndDontSave; DontDestroyOnLoad(go); go.AddComponent<SkiPonySwayDiag10>(); }
+        static void Boot() { if (!Enabled) return; var go = new GameObject("SkiPonySwayDiag10"); go.hideFlags = HideFlags.HideAndDontSave; DontDestroyOnLoad(go); go.AddComponent<SkiPonySwayDiag10>(); }
         void LateUpdate()
         {
+            if (!Enabled) return;
             Vector4 v = Shader.GetGlobalVector(ID); float mm = new Vector3(v.x, v.y, v.z).magnitude * 1000f; if (mm > maxMm) maxMm = mm;
             if (++n % 30 != 0) return;
             string mats = "";

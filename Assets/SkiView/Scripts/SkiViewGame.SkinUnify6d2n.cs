@@ -73,7 +73,7 @@ namespace SkiView
                     if (k == "skinprobe") ProbeOn = v != "0";
                 }
             }
-            Debug.Log($"[SkiView] 6d2n skinunify tint={TintOn} wet={WetKey} n6wet={(wetAbs >= 0f ? wetAbs.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "base")} skinprobe={ProbeOn}");
+            if (DiagLog) Debug.Log($"[SkiView] 6d2n skinunify tint={TintOn} wet={WetKey} n6wet={(wetAbs >= 0f ? wetAbs.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "base")} skinprobe={ProbeOn}");
         }
 
         public static SkinUnify6d2n Attach()
@@ -86,6 +86,7 @@ namespace SkiView
             return c;
         }
 
+        public static bool DiagLog = false;
         void LateUpdate()
         {
             var g = FindFirstObjectByType<SkiViewGame>();
@@ -118,7 +119,7 @@ namespace SkiView
             if (!LoggedOnce)
             {
                 LoggedOnce = true;
-                Debug.Log($"[SkiView] 6d2n skinunify applied head={nHead} body={nBody} otherHumanSkin={nOther} probesReenabled={nProbe} wet={WetKey} n6wet={N6Wet():0.00} wetAge={N6WetAge():0} legacyScale={WetKeyScaleTxt()} tint={TintOn} " +
+                if (DiagLog) Debug.Log($"[SkiView] 6d2n skinunify applied head={nHead} body={nBody} otherHumanSkin={nOther} probesReenabled={nProbe} wet={WetKey} n6wet={N6Wet():0.00} wetAge={N6WetAge():0} legacyScale={WetKeyScaleTxt()} tint={TintOn} " +
                           $"_Wetness head={(headW < 0f ? "-" : headW.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))} body={(bodyW < 0f ? "-" : bodyW.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))} other={(otherW < 0f ? "-" : otherW.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))}. " +
                           "Head maps stay T_OSPREY_Skin_*; body maps stay T_SkiView_V3skier_Skin_* until Holly's unified 2K set. Neck seam is albedo, not shader.");
             }
