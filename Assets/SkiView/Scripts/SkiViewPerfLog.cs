@@ -402,22 +402,38 @@ namespace SkiView
             return IsInstanceClone(mat);
         }
 
-        static int FindPassIndex(Shader sh, string a, string b, string c)
+        static int FindPassIndex(Material mat, string a, string b, string c)
         {
-            if (sh == null) return -1;
-            int p = sh.FindPass(a);
+            if (mat == null || mat.passCount <= 0) return -1;
+            int p = FindPassIndexOne(mat, a);
             if (p >= 0) return p;
-            if (b != null)
+            p = FindPassIndexOne(mat, b);
+            if (p >= 0) return p;
+            return FindPassIndexOne(mat, c);
+        }
+
+        static int FindPassIndexOne(Material mat, string name)
+        {
+            if (mat == null || string.IsNullOrEmpty(name)) return -1;
+            int p = mat.FindPass(name);
+            if (p >= 0 && p < mat.passCount) return p;
+            int n = mat.passCount;
+            for (int i = 0; i < n; i++)
             {
-                p = sh.FindPass(b);
-                if (p >= 0) return p;
-            }
-            if (c != null)
-            {
-                p = sh.FindPass(c);
-                if (p >= 0) return p;
+                string pn = mat.GetPassName(i);
+                if (!string.IsNullOrEmpty(pn) && string.Equals(pn, name, StringComparison.OrdinalIgnoreCase))
+                    return i;
             }
             return -1;
+        }
+
+        static bool MaterialPassEnabled(Material mat, int pass, string lightMode)
+        {
+            if (mat == null || pass < 0 || pass >= mat.passCount) return false;
+            if (!string.IsNullOrEmpty(lightMode) && !mat.GetShaderPassEnabled(lightMode)) return false;
+            string passName = mat.GetPassName(pass);
+            if (!string.IsNullOrEmpty(passName) && !mat.GetShaderPassEnabled(passName)) return false;
+            return true;
         }
 
         static int VariantPassKey(Material mat, int pass)
@@ -440,27 +456,37 @@ namespace SkiView
         static int PassKeyOf(Material mat)
         {
             if (mat == null || mat.shader == null) return 0;
-            int pass = FindPassIndex(mat.shader, "UniversalForward", "ForwardLit", "SRPDefaultUnlit");
-            if (pass < 0) pass = 0;
-            if (!mat.GetShaderPassEnabled(mat.shader.GetPassName(pass))) return 0;
+            int pass = FindPassIndex(mat, "UniversalForward", "ForwardLit", "SRPDefaultUnlit");
+            string mode = "UniversalForward";
+            if (pass < 0)
+            {
+                pass = 0;
+                mode = mat.passCount > 0 ? mat.GetPassName(0) : null;
+            }
+            else if (mat.FindPass("UniversalForward") != pass)
+            {
+                mode = mat.FindPass("ForwardLit") == pass ? "ForwardLit" : "SRPDefaultUnlit";
+            }
+            if (!MaterialPassEnabled(mat, pass, mode)) return 0;
             return VariantPassKey(mat, pass);
         }
 
         static int DepthPassKeyOf(Material mat)
         {
             if (mat == null || mat.shader == null) return 0;
-            int pass = FindPassIndex(mat.shader, "DepthOnly", "DepthNormals", null);
+            int pass = FindPassIndex(mat, "DepthOnly", "DepthNormals", null);
             if (pass < 0) return 0;
-            if (!mat.GetShaderPassEnabled(mat.shader.GetPassName(pass))) return 0;
+            string mode = mat.FindPass("DepthOnly") == pass ? "DepthOnly" : "DepthNormals";
+            if (!MaterialPassEnabled(mat, pass, mode)) return 0;
             return VariantPassKey(mat, pass);
         }
 
         static int ShadowPassKeyOf(Material mat)
         {
             if (mat == null || mat.shader == null) return 0;
-            int pass = mat.shader.FindPass("ShadowCaster");
+            int pass = FindPassIndex(mat, "ShadowCaster", null, null);
             if (pass < 0) return 0;
-            if (!mat.GetShaderPassEnabled("ShadowCaster")) return 0;
+            if (!MaterialPassEnabled(mat, pass, "ShadowCaster")) return 0;
             return VariantPassKey(mat, pass);
         }
 
@@ -988,6 +1014,8 @@ namespace SkiView
             for (int u = 0; u < cachedUiSetPass; u++)
                 VoteKey(gMainKey, gMainVote, ref gMainN, 0x0C1A0001 + u, OWNER_RUNTIME);
 
+            // Each variant x pass is stored once globally, then assigned to a single owner.
+            // Summing independent per-owner unique counts would double-count shared URP variants.
             AssignVotes(gMainVote, gMainN, ownerMatN);
             for (int o = 0; o < 4; o++) mainSetPass += ownerMatN[o];
 
