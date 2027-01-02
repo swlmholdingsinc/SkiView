@@ -270,6 +270,9 @@ namespace SkiView
             if (AthleteIdx >= 0) SetAthlete(AthleteIdx);   // r5b: re-assert after Args/ApplySetup
             if (rig) rig.ResetSmoothing();   // #125 DT0-HOLD-v1: init snaps the rig smoothers
             ApplyVisuals(true);
+#if SKIVIEW_PERFLOG
+            SkiViewPerfLog.Tick(this);
+#endif
         }
 
         static float Heading(Vector3 f) => Mathf.Atan2(f.x, f.z);
