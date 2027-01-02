@@ -1414,9 +1414,26 @@ namespace SkiView
                     AlignSkiV3207(t);
             if (pop >= 1f)
             {
-                float low = SkiBottomY(ski);
-                if (low < 0.05f) ski.position += Vector3.up * (0.05f - low);
+                // Bindings hang below the deck, so the assembly bottom can sit on the clip while the deck floats.
+                // Seat the ski deck itself just above the waterline clip.
+                float low = SkiDeckBottomY(ski);
+                const float seat = 0.050f;
+                if (!float.IsPositiveInfinity(low) && (low < seat - 0.003f || low > seat + 0.008f))
+                    ski.position += Vector3.up * (seat - low);
             }
+        }
+
+        static float SkiDeckBottomY(Transform skiT)
+        {
+            float low = float.PositiveInfinity;
+            var rs = skiT.GetComponentsInChildren<Renderer>();
+            for (int i = 0; i < rs.Length; i++)
+            {
+                if (rs[i] == null || !rs[i].enabled || rs[i] is ParticleSystemRenderer) continue;
+                if (!rs[i].name.StartsWith("SkiV3_LOD", System.StringComparison.Ordinal)) continue;
+                low = Mathf.Min(low, rs[i].bounds.min.y);
+            }
+            return low;
         }
 
         static float SkiBottomY(Transform skiT)

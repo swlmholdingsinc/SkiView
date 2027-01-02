@@ -27,6 +27,7 @@ namespace SkiView
                 if (col != null) col.terrainData = copy;
                 RaiseBed(terrain);
                 SlopeShoreTerrain(terrain);
+                PaintShoreLawn(terrain);
                 SetBackTrees(terrain, game);
                 PlantIslandTrees(terrain, game);
                 PlantShoreBelt(terrain);
@@ -118,6 +119,44 @@ namespace SkiView
             }
             if (sloped > 0) td.SetHeights(0, 0, h);
             Debug.Log($"[SkiView] lake finish bank: sloped {sloped} shore samples");
+        }
+
+        /// <summary>The waterline splat is a dark gravel or shore-rock band, and from the rider cameras that band reads as a retaining wall.
+        /// Paint the sloped bank as lawn so the grass runs into the water.</summary>
+        static void PaintShoreLawn(Terrain terrain)
+        {
+            var td = terrain.terrainData;
+            var layers = td.terrainLayers;
+            if (layers == null || layers.Length == 0) return;
+            int lawn = -1;
+            for (int i = 0; i < layers.Length; i++)
+            {
+                if (layers[i] == null) continue;
+                string n = layers[i].name;
+                if (n.IndexOf("Lawn", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Grass", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                { lawn = i; break; }
+            }
+            if (lawn < 0) lawn = 0;
+            int aw = td.alphamapWidth, ah = td.alphamapHeight, ln = td.alphamapLayers;
+            if (aw < 2 || ah < 2 || lawn >= ln) return;
+            float[,,] map = td.GetAlphamaps(0, 0, aw, ah);
+            float y0 = terrain.transform.position.y;
+            int painted = 0;
+            for (int z = 0; z < ah; z++)
+            for (int x = 0; x < aw; x++)
+            {
+                float wy = y0 + td.GetInterpolatedHeight(x / (float)(aw - 1), z / (float)(ah - 1));
+                if (wy < -0.08f || wy > 1.65f) continue;
+                float shore = 1f - Mathf.InverseLerp(0.15f, 1.65f, wy);
+                shore = Mathf.Clamp01(shore);
+                if (shore < 0.08f) continue;
+                for (int l = 0; l < ln; l++)
+                    map[z, x, l] = Mathf.Lerp(map[z, x, l], l == lawn ? 1f : 0f, shore);
+                painted++;
+            }
+            if (painted > 0) td.SetAlphamaps(0, 0, map);
+            Debug.Log($"[SkiView] lake finish bank: painted {painted} shore samples as lawn");
         }
 
         static void SetBackTrees(Terrain terrain, SkiViewGame game)
@@ -365,11 +404,11 @@ namespace SkiView
                     for (int i = 0; i < lip.Length; i++)
                     {
                         Vector3 w = lipTf.TransformPoint(lip[i]);
-                        if (w.y <= 0.28f) continue;
+                        if (w.y <= 0.12f) continue;
                         Vector3 inland = w - lakeCenter;
                         inland.y = 0f;
-                        if (inland.sqrMagnitude > 1f) w += inland.normalized * Mathf.Min(2.4f, w.y * 1.4f);
-                        w.y = 0.05f;
+                        if (inland.sqrMagnitude > 1f) w += inland.normalized * Mathf.Min(3.6f, 0.8f + w.y * 1.6f);
+                        w.y = 0.04f;
                         lip[i] = lipTf.InverseTransformPoint(w);
                         pulled++;
                     }
@@ -384,6 +423,19 @@ namespace SkiView
                 if (fr != null) fr.enabled = true;
             }
             Debug.Log($"[SkiView] lake finish shore: eased {n} lip vertices");
+            var finishGo = GameObject.Find("ShorelineEdgingFinish");
+            var finishR = finishGo != null ? finishGo.GetComponent<Renderer>() : null;
+            if (finishR != null)
+            {
+                Bounds fb = finishR.bounds;
+                Debug.Log($"[SkiView] lake finish shore mesh minY={fb.min.y:0.00} maxY={fb.max.y:0.00} size={fb.size.ToString("F1")}");
+                // A finish strip that is still taller than a lawn lip reads as the retaining wall the ease was meant to remove.
+                if (fb.size.y > 0.22f || fb.max.y > 0.28f)
+                {
+                    finishR.enabled = false;
+                    Debug.Log("[SkiView] lake finish: hid the remaining shore wall mesh");
+                }
+            }
         }
 
         /// <summary>Static batching can keep drawing the baked shore wall after its renderer is disabled.</summary>
