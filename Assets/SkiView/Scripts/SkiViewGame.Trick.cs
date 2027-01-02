@@ -292,6 +292,7 @@ namespace SkiView
             ApplyJumpSkis();
             SetHair125(true); SetGear125(true);
             SetHair125(false); SetGear125(false);
+            if (solidRends == null) solidRends = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
         }
 
         void ApplyTrickSki(bool on)

@@ -1668,28 +1668,76 @@ namespace SkiView
             cam.transform.position = p;
         }
 
+        struct CachedTree216 { public float wx, wz, radiusSq, groundY, topY; }
+        [System.NonSerialized] TerrainData cachedTreeTd;
+        [System.NonSerialized] int cachedTreeCount = -1;
+        [System.NonSerialized] CachedTree216[] cachedTrees;
+        [System.NonSerialized] int[] treeGridHeads, treeGridNext;
+        [System.NonSerialized] int treeGridW, treeGridH;
+        [System.NonSerialized] float treeGridMinX, treeGridMinZ;
+        const float TreeGridCell = 8f;
+
+        void RebuildTreeGrid(Terrain terrain, TerrainData td)
+        {
+            cachedTreeTd = td;
+            int n = td.treeInstanceCount;
+            cachedTreeCount = n;
+            if (n <= 0) { cachedTrees = System.Array.Empty<CachedTree216>(); treeGridHeads = null; treeGridNext = null; return; }
+            var trees = td.treeInstances;   // single load-time read; 0 B/frame thereafter
+            Vector3 origin = terrain.transform.position;
+            Vector3 size = td.size;
+            cachedTrees = new CachedTree216[trees.Length];
+            treeGridMinX = origin.x;
+            treeGridMinZ = origin.z;
+            treeGridW = Mathf.Max(1, Mathf.CeilToInt(size.x / TreeGridCell));
+            treeGridH = Mathf.Max(1, Mathf.CeilToInt(size.z / TreeGridCell));
+            int cells = treeGridW * treeGridH;
+            treeGridHeads = new int[cells];
+            for (int c = 0; c < cells; c++) treeGridHeads[c] = -1;
+            treeGridNext = new int[trees.Length];
+            for (int i = 0; i < trees.Length; i++)
+            {
+                var t = trees[i];
+                float wx = origin.x + t.position.x * size.x;
+                float wz = origin.z + t.position.z * size.z;
+                float r = 1.15f * Mathf.Max(0.6f, t.widthScale);
+                float g = terrain.SampleHeight(new Vector3(wx, 0f, wz)) + origin.y;
+                cachedTrees[i] = new CachedTree216 { wx = wx, wz = wz, radiusSq = r * r, groundY = g, topY = g + 7.5f * Mathf.Max(0.6f, t.heightScale) };
+                int cx = Mathf.Clamp((int)((wx - treeGridMinX) / TreeGridCell), 0, treeGridW - 1);
+                int cz = Mathf.Clamp((int)((wz - treeGridMinZ) / TreeGridCell), 0, treeGridH - 1);
+                int cell = cz * treeGridW + cx;
+                treeGridNext[i] = treeGridHeads[cell];
+                treeGridHeads[cell] = i;
+            }
+        }
+
         /// <summary>Terrain trees usually have no collider, so a sphere cast misses them. Treat the lens as blocked inside a crown.</summary>
         bool CameraInsideTree(Vector3 p)
         {
             var terrain = Terrain.activeTerrain;
             if (terrain == null || terrain.terrainData == null) return false;
             var td = terrain.terrainData;
-            var trees = td.treeInstances;
-            if (trees == null || trees.Length == 0) return false;
-            Vector3 origin = terrain.transform.position;
-            Vector3 size = td.size;
-            for (int i = 0; i < trees.Length; i++)
+            int n = td.treeInstanceCount;
+            if (n <= 0) return false;
+            if (td != cachedTreeTd || n != cachedTreeCount) RebuildTreeGrid(terrain, td);
+            if (treeGridHeads == null) return false;
+            int cx = (int)Mathf.Floor((p.x - treeGridMinX) / TreeGridCell);
+            int cz = (int)Mathf.Floor((p.z - treeGridMinZ) / TreeGridCell);
+            int x0 = Mathf.Max(0, cx - 1), x1 = Mathf.Min(treeGridW - 1, cx + 1);
+            int z0 = Mathf.Max(0, cz - 1), z1 = Mathf.Min(treeGridH - 1, cz + 1);
+            for (int gz = z0; gz <= z1; gz++)
             {
-                var t = trees[i];
-                float wx = origin.x + t.position.x * size.x;
-                float wz = origin.z + t.position.z * size.z;
-                float dx = p.x - wx, dz = p.z - wz;
-                if (dx * dx + dz * dz > 20f) continue;   // crowns stay inside ~4.5 m; skip the far trees
-                float radius = 1.15f * Mathf.Max(0.6f, t.widthScale);
-                if (dx * dx + dz * dz > radius * radius) continue;
-                float ground = terrain.SampleHeight(new Vector3(wx, 0f, wz)) + origin.y;
-                float top = ground + 7.5f * Mathf.Max(0.6f, t.heightScale);
-                if (p.y > ground + 0.4f && p.y < top) return true;
+                int row = gz * treeGridW;
+                for (int gx = x0; gx <= x1; gx++)
+                {
+                    for (int i = treeGridHeads[row + gx]; i >= 0; i = treeGridNext[i])
+                    {
+                        var t = cachedTrees[i];
+                        float dx = p.x - t.wx, dz = p.z - t.wz;
+                        if (dx * dx + dz * dz > t.radiusSq) continue;
+                        if (p.y > t.groundY + 0.4f && p.y < t.topY) return true;
+                    }
+                }
             }
             return false;
         }
