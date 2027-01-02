@@ -103,6 +103,10 @@ namespace SkiView
         /// <summary>Render the reflection now (also used by the headless capture before each shot).</summary>
         public void RenderNow()
         {
+            // Temporary override (Blake perf gate v2): disable planar reflection on every tier until Colin water v03 removes it.
+            Shader.DisableKeyword(KW_PLANAR); Shader.SetGlobalFloat(ID_On, 0f);
+            return;
+#pragma warning disable CS0162
             UpdatePose();
             if (reflCam == null || rt == null) return;
             var req = new UniversalRenderPipeline.SingleCameraRequest { destination = rt };
@@ -121,14 +125,13 @@ namespace SkiView
             Shader.EnableKeyword(KW_PLANAR); Shader.SetGlobalTexture(ID_Tex, rt); Shader.SetGlobalFloat(ID_On, 1f); Shader.SetGlobalFloat(ID_Flip, forceFlipY ? 1f : 0f);
         }
 
+#pragma warning restore CS0162
         void LateUpdate()
         {
             // play mode: once per frame after the game camera has moved (execution order 1000), outside the render loop
             if (!Application.isPlaying) return;
-            // SV_U_colin_waterpkg_v01: no planar reflection on Low/Med phones; High tier enables _SKIVIEW_PLANAR_REFLECTION.
-            bool allowPlanar = SkiViewQuality.Reflections && !ForceOff && !IsMobileTier && SkiViewQuality.Current == SkiViewQuality.Preset.High;
-            if (!allowPlanar) { Shader.DisableKeyword(KW_PLANAR); Shader.SetGlobalFloat(ID_On, 0f); return; }
-            RenderNow();
+            // Temporary override (Blake perf gate v2): force all tiers onto non-planar cubemap/probe + Fresnel path until Colin water v03.
+            Shader.DisableKeyword(KW_PLANAR); Shader.SetGlobalFloat(ID_On, 0f); return;
         }
     }
 }
