@@ -411,27 +411,86 @@ namespace SkiView
         static void HideRipRapTrees()
         {
             var terrain = Terrain.activeTerrain;
-            if (terrain == null || terrain.terrainData == null) return;
-            var td = terrain.terrainData;
-            var protos = td.treePrototypes;
-            if (protos == null || protos.Length == 0) return;
-            var keep = new List<TreeInstance>(td.treeInstanceCount);
-            int removed = 0;
-            foreach (var ti in td.treeInstances)
+            if (terrain != null && terrain.terrainData != null)
             {
-                int idx = ti.prototypeIndex;
-                string prefab = idx >= 0 && idx < protos.Length && protos[idx].prefab != null ? protos[idx].prefab.name : "";
-                if (prefab.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) >= 0
-                    || prefab.IndexOf("Riprap", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                var td = terrain.terrainData;
+                var protos = td.treePrototypes;
+                if (protos != null && protos.Length > 0)
                 {
-                    removed++;
-                    continue;
+                    var rockProto = new bool[protos.Length];
+                    for (int i = 0; i < protos.Length; i++)
+                    {
+                        var prefab = protos[i].prefab;
+                        string prefabName = prefab != null ? prefab.name : "";
+                        bool rock = prefabName.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) >= 0
+                            || prefabName.IndexOf("Riprap", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (!rock && prefab != null)
+                        {
+                            foreach (var rend in prefab.GetComponentsInChildren<Renderer>(true))
+                            {
+                                if (rend == null || rend.sharedMaterial == null) continue;
+                                string mn = rend.sharedMaterial.name;
+                                if (mn.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) >= 0
+                                    || mn.IndexOf("ShoreRock", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                                { rock = true; break; }
+                            }
+                        }
+                        rockProto[i] = rock;
+                        if (rock) Debug.Log($"[SkiView] lake finish riprap prototype {i} {prefabName}");
+                    }
+                    var keep = new List<TreeInstance>(td.treeInstanceCount);
+                    int removed = 0;
+                    foreach (var ti in td.treeInstances)
+                    {
+                        int idx = ti.prototypeIndex;
+                        if (idx >= 0 && idx < rockProto.Length && rockProto[idx]) { removed++; continue; }
+                        keep.Add(ti);
+                    }
+                    if (removed > 0)
+                    {
+                        td.treeInstances = keep.ToArray();
+                        terrain.Flush();
+                    }
+                    Debug.Log($"[SkiView] lake finish: removed {removed} riprap rocks from the bank");
                 }
-                keep.Add(ti);
             }
-            if (removed == 0) return;
-            td.treeInstances = keep.ToArray();
-            Debug.Log($"[SkiView] lake finish: removed {removed} riprap rocks from the bank");
+            int hidden = 0;
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (r == null || !r.enabled || r is Terrain) continue;
+                string n = r.name;
+                bool rock = n.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!rock && r.sharedMaterial != null)
+                    rock = r.sharedMaterial.name.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!rock) continue;
+                r.enabled = false;
+                hidden++;
+            }
+            if (hidden > 0) Debug.Log($"[SkiView] lake finish: hid {hidden} riprap rock renderers");
+            PaintShoreRockAsBank();
+        }
+
+        /// <summary>The shoreline rock submesh still reads as a gray retaining wall after the lip is eased. Paint that strip as bank.</summary>
+        static void PaintShoreRockAsBank()
+        {
+            var finish = GameObject.Find("ShorelineEdgingFinish");
+            if (finish == null) return;
+            var rend = finish.GetComponent<Renderer>();
+            if (rend == null) return;
+            var mats = rend.materials;
+            bool changed = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var m = mats[i];
+                if (m == null) continue;
+                string n = m.name;
+                if (n.IndexOf("ShoreRock", System.StringComparison.OrdinalIgnoreCase) < 0
+                    && n.IndexOf("RipRap", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.27f, 0.36f, 0.16f, 1f));
+                if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(0.27f, 0.36f, 0.16f, 1f));
+                changed = true;
+            }
+            if (changed) rend.materials = mats;
         }
 
         /// <summary>A shoreline strip that is still a vertical rock face reads as a retaining wall. Hide those faces so the lawn meets the water.</summary>

@@ -180,7 +180,7 @@ namespace SkiView
         /// <summary>Depth for the in-water pose: the sink before a DWS, then the DWS itself.</summary>
         float WaterDepth => mode == Mode.Sink ? SinkDepth : DwsDepth;
         bool WaterPose => mode == Mode.Sink || mode == Mode.DeepStart;
-        float DwsDepth => mode == Mode.DeepStart ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.20f, dwsDuration * 0.94f, actionT)) : 0f;   // stay chest-deep through the first pull, then rise onto the ski
+        float DwsDepth => mode == Mode.DeepStart ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.85f, dwsDuration * 0.94f, actionT)) : 0f;   // stay chest-deep through the first pull, then rise onto the ski
         bool inited;
         Vector3 skierPos, skierPrev, skierVel, boatPos, boatFwd;
         readonly Vector4[] wake = new Vector4[40];
@@ -663,7 +663,7 @@ namespace SkiView
                 {
                     if (!impactDone) { impactPos = flat + fallFace * 0.9f; }
                     Vector3 side = Vector3.Cross(Vector3.up, fallFace);
-                    skiFloatPos = impactPos - side * 1.5f - fallFace * 0.2f; skiFloatDir = (fallFace - side * 0.6f).normalized;
+                    skiFloatPos = impactPos - side * 2.6f - fallFace * 0.4f; skiFloatDir = (fallFace - side * 0.35f).normalized;
                 }
                 if (actionT > 1.6f) splash[1] = new Vector4(flat.x, flat.z, simTime - (actionT - 1.6f), -1f);   // treading: rings around him
                 if (impactDone && JumpGearOn) JumpSkisFloat(flat);
@@ -1368,12 +1368,13 @@ namespace SkiView
                 if (deckRs[i] == null || !deckRs[i].enabled || deckRs[i] is ParticleSystemRenderer) continue;
                 deck = Mathf.Max(deck, deckRs[i].bounds.max.y);
             }
-            if (deck > -0.03f) ski.position += Vector3.down * (deck + 0.05f);
+            // Clear water still shows a deck that sits just under the film. Keep the whole ski below the surface until the skier planes.
+            if (deck > -0.12f) ski.position += Vector3.down * (deck + 0.14f);
             // Bounds can lag a frame behind the mesh. While the sit is still deep, keep the ski origin well under the film.
-            if (WaterDepth > 0.35f && ski.position.y > -0.42f)
+            if (WaterDepth > 0.28f && ski.position.y > -0.58f)
             {
                 Vector3 sunk = ski.position;
-                sunk.y = -0.42f - 0.18f * WaterDepth;
+                sunk.y = -0.58f - 0.16f * WaterDepth;
                 ski.position = sunk;
             }
         }

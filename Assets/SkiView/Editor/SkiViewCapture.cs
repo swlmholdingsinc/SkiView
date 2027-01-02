@@ -518,7 +518,7 @@ public static partial class SkiViewCapture
                 StepUntil(game, () => game.jphase == SkiViewGame.JPhase.Flight && game.JumpT >= 0.08f, 2f, 1f / 60f);
                 Shot(cam, game, "jump_4_takeoff", () => { Vector3 c = lip + side * 14f + fwd * 2.0f + Vector3.up * 2.2f; c = ClearSolidCam(c, Sk(0.6f)); cam.transform.position = c; cam.transform.LookAt(Vector3.Lerp(Sk(0.6f), lip, 0.25f)); cam.fieldOfView = Fov(c, Sk(0.6f), 8f); });
             }
-            StepUntil(game, () => game.jphase == SkiViewGame.JPhase.Flight && game.JumpVel.y <= 0.4f && game.skier != null && game.skier.position.y > 1.4f && Vector3.Dot(game.skier.position - lip, fwd) > 6f, 3f, 1f / 60f);
+            StepUntil(game, () => game.jphase == SkiViewGame.JPhase.Flight && game.JumpVel.y <= 0.4f && game.skier != null && game.skier.position.y > 2.2f && Vector3.Dot(game.skier.position - lip, fwd) > 10f, 3f, 1f / 60f);
             if (rc.stills)
             {
                 if (rc.name == "ideal")
@@ -541,11 +541,14 @@ public static partial class SkiViewCapture
                         // Stand the lens over the water, opposite the ramp houses, so the side frame is the flight and not the deck.
                         Vector3 waterSide = sv;
                         if (Vector3.Dot(waterSide, side) > 0f) waterSide = -waterSide;
-                        Vector3 c = at + waterSide * 8f + Vector3.up * 0.25f;
-                        if (c.y < 1.6f) c.y = 1.6f;
+                        Vector3 flight = game.JumpVel; flight.y = 0f;
+                        if (flight.sqrMagnitude < 0.01f) flight = fwd;
+                        flight.Normalize();
+                        Vector3 c = at + waterSide * 12f - flight * 1.5f + Vector3.up * 0.6f;
+                        if (c.y < 2.2f) c.y = 2.2f;
                         cam.transform.position = c;
                         cam.transform.LookAt(at);
-                        cam.fieldOfView = Fov(c, at, 4.2f);
+                        cam.fieldOfView = Fov(c, at, 5.0f);
                         Vector3 vp = cam.WorldToViewportPoint(at);
                         Debug.Log($"[SkiView] jump5b cam={c.ToString("F2")} at={at.ToString("F2")} skierY={game.SkierPos.y:0.00} phase={game.jphase} vp=({vp.x:0.00},{vp.y:0.00},{vp.z:0.0})");
                     });

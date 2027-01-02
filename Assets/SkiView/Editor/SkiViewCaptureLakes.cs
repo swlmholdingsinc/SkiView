@@ -800,6 +800,7 @@ public static partial class SkiViewCapture
         RiderShots();
         JumpShots();
         LakeShots("heronmarsh");
+        LakeShots("saguaro");
         Debug.Log("[SkiView] waterline recheck shots done");
     }
 
