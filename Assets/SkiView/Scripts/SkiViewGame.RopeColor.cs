@@ -128,8 +128,10 @@ namespace SkiView
             EnsureRopeUnlit211();
             if (ropeMatRt != null)
             {
-                if (ropeMatRt.HasProperty("_BaseColor")) ropeMatRt.SetColor("_BaseColor", c);
-                if (ropeMatRt.HasProperty("_Color")) ropeMatRt.SetColor("_Color", c);
+                // Keep Nora's charcoal base color (linear 0.0116, 0.0116, 0.013 -> sRGB ~28,28,30) while vertex color stays white.
+                Color matCol = (c == Color.white) ? new Color(0.0116f, 0.0116f, 0.013f, 1f).gamma : c;
+                if (ropeMatRt.HasProperty("_BaseColor")) ropeMatRt.SetColor("_BaseColor", matCol);
+                if (ropeMatRt.HasProperty("_Color")) ropeMatRt.SetColor("_Color", matCol);
                 rope.sharedMaterial = ropeMatRt;
             }
             ropeColorIdx = i;
