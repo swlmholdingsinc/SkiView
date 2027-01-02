@@ -234,7 +234,7 @@ namespace SkiView
                     sr.renderMode = ParticleSystemRenderMode.Stretch;
                     sr.velocityScale = 0.075f;
                     sr.lengthScale = 2.15f;
-                    sr.maxParticleSize = 0.32f;
+                    sr.maxParticleSize = 0.16f;
                     var dropTex = WallCoreTex125();
                     if (dropTex != null && sr.sharedMaterial != null && sr.sharedMaterial.HasProperty("_BaseMap"))
                     {
